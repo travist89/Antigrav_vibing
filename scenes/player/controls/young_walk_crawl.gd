@@ -33,7 +33,7 @@ static func get_display_name() -> String:
 static func get_controls_help() -> String:
 	return (
 		"WASD: Walk  |  Hold SHIFT or LMB: Crawl up steep slopes  |  SPACE: Hop\n"
-		+ "Y: Toggle Young / Middle Age  |  0-5: Switch Character  |  RMB Drag: Camera  |  R: Respawn"
+		+ "F12 / ~: Switch Age & Character  |  RMB Drag: Camera  |  R: Respawn"
 	)
 
 
