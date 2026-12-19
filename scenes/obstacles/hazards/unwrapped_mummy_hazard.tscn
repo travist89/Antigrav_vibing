@@ -1,0 +1,40 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scenes/obstacles/hazards/unwrapped_mummy_hazard.gd" id="1_umummy"]
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_hit"]
+radius = 0.95
+
+[node name="UnwrappedMummyHazard" type="Node3D"]
+script = ExtResource("1_umummy")
+hazard_name = "Scary Unwrapped Mummy"
+tier = 7
+prefer_third_leg = false
+aggro_radius = 13.5
+move_speed = 5.0
+lunge_speed = 12.8
+bite_impulse = 35.0
+tug_force = 95.0
+latch_duration = 2.4
+bite_cooldown = 2.4
+shake_linear_threshold = 14.0
+shake_angular_threshold = 11.5
+patrol_radius = 2.6
+
+[node name="HitArea" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.92, 0.1)
+collision_layer = 0
+collision_mask = 2
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HitArea"]
+shape = SubResource("SphereShape3D_hit")
+
+[node name="VisualRoot" type="Node3D" parent="."]
+
+[node name="UpperBodyPivot" type="Node3D" parent="VisualRoot"]
+
+[node name="JawUpper" type="Node3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.62, 0.08)
+
+[node name="JawLower" type="Node3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.54, 0.07)

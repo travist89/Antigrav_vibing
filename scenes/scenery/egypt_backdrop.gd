@@ -7,6 +7,7 @@ extends Node3D
 ## Loads directly from disk via Image.load_from_file (with ResourceLoader fallback for exports)
 ## so fresh checkouts launched via `godot --path .` always render at full 4K immediately.
 const CACTUS_SCENE := preload("res://scenes/scenery/desert_cactus.tscn")
+const OFFPATH_LANDMARKS := preload("res://scenes/scenery/offpath_landmarks.gd")
 const LAYERED_SKY_SHADER := preload("res://scenes/scenery/egypt_layered_sky.gdshader")
 const SKYBOX_DIR := "res://assets/textures/skybox"
 const CLOUD_LAYER_PATH := "res://assets/textures/skybox/clouds_4k.png"
@@ -46,6 +47,11 @@ const CUBEMAP_FACE_FILES: Array[String] = [
 func _ready() -> void:
 	call_deferred("_apply_hd_egypt_sky_and_lighting")
 	_build_background_cacti()
+	_build_offpath_landmarks()
+
+
+static func get_mountain_clearance_x(z: float) -> float:
+	return 22.0 + clampf((-z - 5.0) / 160.0, 0.0, 1.0) * 34.0
 
 
 func _load_image_from_res(res_path: String) -> Image:
@@ -200,13 +206,20 @@ func _build_background_cacti() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 420691337
 
-	for i in range(30):
+	for i in range(34):
 		var side := -1.0 if (i % 2 == 0) else 1.0
-		var x := side * rng.randf_range(16.0, 72.0)
-		var z := rng.randf_range(14.0, -165.0)
+		var z := rng.randf_range(-180.0, 16.0)
+		var sc := rng.randf_range(1.1, 2.5)
+		var min_x := get_mountain_clearance_x(z) + 1.2 * sc
+		var x := side * rng.randf_range(min_x, maxf(min_x + 12.0, 110.0))
 		var cactus := CACTUS_SCENE.instantiate() as Node3D
 		cactus.position = Vector3(x, -2.0, z)
-		var sc := rng.randf_range(1.1, 2.5)
 		cactus.scale = Vector3(sc, sc, sc)
 		cactus.rotation_degrees = Vector3(0.0, rng.randf_range(0.0, 360.0), rng.randf_range(-5.0, 5.0))
 		add_child(cactus)
+
+
+func _build_offpath_landmarks() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 91337420
+	OFFPATH_LANDMARKS.build_landmarks(self, rng)

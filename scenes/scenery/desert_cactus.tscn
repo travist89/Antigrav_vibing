@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=11 format=3]
 
 [sub_resource type="StandardMaterial3D" id="Mat_cactus"]
 albedo_color = Color(0.22, 0.52, 0.24, 1)
@@ -36,6 +36,21 @@ height = 0.22
 radial_segments = 8
 rings = 4
 
+[sub_resource type="PhysicsMaterial" id="PhysMat_cactus"]
+friction = 0.85
+
+[sub_resource type="CapsuleShape3D" id="Shape_trunk"]
+radius = 0.34
+height = 3.2
+
+[sub_resource type="CapsuleShape3D" id="Shape_arm_horiz"]
+radius = 0.22
+height = 1.05
+
+[sub_resource type="CapsuleShape3D" id="Shape_arm_vert"]
+radius = 0.22
+height = 1.35
+
 [node name="DesertCactus" type="Node3D"]
 
 [node name="Trunk" type="MeshInstance3D" parent="."]
@@ -61,3 +76,28 @@ mesh = SubResource("Mesh_arm_vert")
 [node name="TopFlower" type="MeshInstance3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.12, 0)
 mesh = SubResource("Mesh_flower")
+
+[node name="CactusBody" type="StaticBody3D" parent="."]
+collision_layer = 1
+collision_mask = 0
+physics_material_override = SubResource("PhysMat_cactus")
+
+[node name="TrunkCol" type="CollisionShape3D" parent="CactusBody"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
+shape = SubResource("Shape_trunk")
+
+[node name="LeftArmOutCol" type="CollisionShape3D" parent="CactusBody"]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, -0.58, 1.55, 0)
+shape = SubResource("Shape_arm_horiz")
+
+[node name="LeftArmUpCol" type="CollisionShape3D" parent="CactusBody"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.96, 2.08, 0)
+shape = SubResource("Shape_arm_vert")
+
+[node name="RightArmOutCol" type="CollisionShape3D" parent="CactusBody"]
+transform = Transform3D(0, 1, 0, -1, 0, 0, 0, 0, 1, 0.56, 1.9, 0)
+shape = SubResource("Shape_arm_horiz")
+
+[node name="RightArmUpCol" type="CollisionShape3D" parent="CactusBody"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.94, 2.45, 0)
+shape = SubResource("Shape_arm_vert")

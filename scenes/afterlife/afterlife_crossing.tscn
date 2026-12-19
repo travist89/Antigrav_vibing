@@ -1,0 +1,53 @@
+[gd_scene load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://scenes/afterlife/afterlife_crossing.gd" id="1_crossing"]
+[ext_resource type="PackedScene" path="res://scenes/afterlife/afterlife_boat.tscn" id="2_boat"]
+[ext_resource type="PackedScene" path="res://scenes/afterlife/osiris_ferryman.tscn" id="3_osiris"]
+[ext_resource type="Script" path="res://scenes/afterlife/afterlife_ghosts.gd" id="4_ghosts"]
+[ext_resource type="Shader" path="res://scenes/afterlife/duat_water.gdshader" id="5_water_shader"]
+[ext_resource type="PackedScene" path="res://scenes/afterlife/water_mummy_swarm.tscn" id="6_swarm"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMat_duat_water"]
+shader = ExtResource("5_water_shader")
+shader_parameter/scroll_speed = 4.8
+shader_parameter/wave_amplitude = 0.065
+shader_parameter/ripple_scale = 0.28
+shader_parameter/glow_intensity = 1.65
+shader_parameter/soul_current_strength = 1.35
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_water"]
+material = SubResource("ShaderMat_duat_water")
+size = Vector2(260, 260)
+subdivide_width = 64
+subdivide_depth = 64
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_water"]
+size = Vector3(260, 20, 260)
+
+[node name="AfterlifeCrossing" type="Node3D"]
+script = ExtResource("1_crossing")
+
+[node name="AfterlifeBoat" parent="." instance=ExtResource("2_boat")]
+
+[node name="OsirisFerryman" parent="." instance=ExtResource("3_osiris")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.95, -4.4)
+
+[node name="AfterlifeGhosts" type="Node3D" parent="."]
+script = ExtResource("4_ghosts")
+
+[node name="WaterPlane" type="MeshInstance3D" parent="."]
+mesh = SubResource("PlaneMesh_water")
+material_override = SubResource("ShaderMat_duat_water")
+
+[node name="WaterHazardArea" type="Area3D" parent="."]
+collision_layer = 0
+collision_mask = 2
+monitorable = false
+
+[node name="WaterCollisionShape" type="CollisionShape3D" parent="WaterHazardArea"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -10, 0)
+shape = SubResource("BoxShape3D_water")
+
+[node name="ScrollingRiverWorld" type="Node3D" parent="."]
+
+[node name="WaterMummySwarm" parent="." instance=ExtResource("6_swarm")]

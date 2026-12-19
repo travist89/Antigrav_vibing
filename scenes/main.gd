@@ -10,15 +10,54 @@ const ArtManagerScript = preload("res://scenes/art/art_manager.gd")
 @onready var control_switcher: CanvasLayer = $ControlSwitcher
 @onready var art_switcher: CanvasLayer = $ArtSwitcher
 @onready var art_fx_root: Node3D = $ArtFxRoot
+@onready var world_environment: WorldEnvironment = $WorldEnvironment
+@onready var directional_light: DirectionalLight3D = $DirectionalLight3D
+@onready var afterlife_crossing: Node3D = $AfterlifeCrossing
+@onready var afterlife_overlay: CanvasLayer = $AfterlifeOverlay
 
 var _art_manager: Variant = null
+var _active_art_index: int = 7
+var _art_defaults_captured: bool = false
+var _in_respawn: bool = false
+var _duat_env: Environment = null
 
 
 func _ready() -> void:
-	player.stats_updated.connect(hud.on_player_stats_updated)
-	player.tool_hud_updated.connect(hud.on_tool_hud_updated)
-	player.summit_reached.connect(hud.on_summit_reached)
-	hill.player_reached_summit.connect(player.notify_summit_reached)
+	if player != null and hud != null:
+		player.stats_updated.connect(hud.on_player_stats_updated)
+		player.tool_hud_updated.connect(hud.on_tool_hud_updated)
+		player.summit_reached.connect(hud.on_summit_reached)
+
+	if hill != null:
+		if hill.has_signal("player_reached_summit") and player != null:
+			hill.player_reached_summit.connect(player.notify_summit_reached)
+		if hill.has_method("configure_player"):
+			hill.configure_player(player)
+		if hill.has_signal("player_left_main_path"):
+			hill.player_left_main_path.connect(_on_player_left_main_path)
+
+	if player != null:
+		if player.has_signal("death_sky_launch_started"):
+			player.death_sky_launch_started.connect(_on_death_sky_launch_started)
+		if player.has_signal("sky_launch_completed"):
+			player.sky_launch_completed.connect(_on_sky_launch_completed)
+		if player.has_signal("manual_respawn_requested"):
+			player.manual_respawn_requested.connect(_respawn_from_afterlife)
+
+	if afterlife_crossing != null:
+		afterlife_crossing.visible = false
+		afterlife_crossing.process_mode = Node.PROCESS_MODE_DISABLED
+		if afterlife_crossing.has_signal("osiris_dialogue_changed"):
+			afterlife_crossing.osiris_dialogue_changed.connect(_on_osiris_dialogue_changed)
+		if afterlife_crossing.has_signal("player_fell_in_water"):
+			afterlife_crossing.player_fell_in_water.connect(_on_afterlife_water_fell)
+		if afterlife_crossing.has_signal("crossing_completed"):
+			afterlife_crossing.crossing_completed.connect(_respawn_from_afterlife)
+		if afterlife_crossing.has_signal("water_grab_completed"):
+			afterlife_crossing.water_grab_completed.connect(_respawn_from_afterlife)
+
+	if afterlife_overlay != null and afterlife_overlay.has_method("hide_overlay"):
+		afterlife_overlay.hide_overlay()
 
 	if switcher != null:
 		switcher.prototype_selected.connect(_on_prototype_selected)
@@ -38,8 +77,15 @@ func _ready() -> void:
 
 
 func _init_default_art_style() -> void:
-	_art_manager.capture_defaults(self)
-	_on_art_style_selected(7)
+	if _art_manager == null:
+		return
+	if not _art_defaults_captured:
+		_art_manager.capture_defaults(self)
+		_art_defaults_captured = true
+	if _is_player_climbing():
+		_on_art_style_selected(_active_art_index)
+	else:
+		_update_art_switcher_ui(_active_art_index)
 
 
 func _on_prototype_selected(index: int) -> void:
@@ -61,6 +107,183 @@ func _on_control_scheme_selected(index: int) -> void:
 func _on_art_style_selected(index: int) -> void:
 	if _art_manager == null or art_fx_root == null:
 		return
-	var info: Dictionary = _art_manager.apply_style(self, art_fx_root, index)
+	var max_idx: int = maxi(0, _art_manager.ART_STYLES.size() - 1)
+	_active_art_index = clampi(index, 0, max_idx)
+
+	# Preserve Duat underworld WorldEnvironment while outside CLIMBING state.
+	if not _is_player_climbing():
+		_update_art_switcher_ui(_active_art_index)
+		return
+
+	if not _art_defaults_captured:
+		_art_manager.capture_defaults(self)
+		_art_defaults_captured = true
+
+	var info: Dictionary = _art_manager.apply_style(self, art_fx_root, _active_art_index)
 	if art_switcher != null:
-		art_switcher.set_active_art_style(index, str(info.get("name", "")), str(info.get("vibe", "")))
+		art_switcher.set_active_art_style(_active_art_index, str(info.get("name", "")), str(info.get("vibe", "")))
+
+
+func _is_player_climbing() -> bool:
+	if player == null or not player.has_method("get_player_state"):
+		return true
+	return int(player.get_player_state()) == 0
+
+
+func _update_art_switcher_ui(index: int) -> void:
+	if art_switcher == null or _art_manager == null:
+		return
+	var clamped: int = clampi(index, 0, _art_manager.ART_STYLES.size() - 1)
+	if clamped == 0:
+		art_switcher.set_active_art_style(
+			0,
+			"0. Default 6x4K Egypt Sky",
+			"Chef's pristine 6x4K golden-hour Egypt cubemap skybox & drifting 4K cloud dome"
+		)
+		return
+	var style_script: Variant = _art_manager.ART_STYLES[clamped]
+	if style_script != null:
+		art_switcher.set_active_art_style(
+			clamped,
+			str(style_script.get_display_name()),
+			str(style_script.get_vibe())
+		)
+
+
+func _on_player_left_main_path(reason: String) -> void:
+	if player != null and player.has_method("trigger_sky_launch_death"):
+		player.trigger_sky_launch_death(reason)
+
+
+func _on_death_sky_launch_started(reason: String) -> void:
+	var trimmed := reason.strip_edges()
+	var alert_msg := trimmed if not trimmed.is_empty() else "OFF THE PATH! LAUNCHED TO THE DUAT!"
+	if hud != null:
+		if hud.has_method("clear_transient_alerts"):
+			hud.clear_transient_alerts()
+		if hud.has_method("show_transient_alert"):
+			hud.show_transient_alert(alert_msg)
+	if afterlife_overlay != null and afterlife_overlay.has_method("show_death_banner"):
+		afterlife_overlay.show_death_banner(reason)
+
+
+func _on_sky_launch_completed() -> void:
+	# Ensure hill default art environment is snapshotted before applying Duat lighting.
+	if not _art_defaults_captured and _art_manager != null:
+		_art_manager.capture_defaults(self)
+		_art_defaults_captured = true
+
+	if hill != null:
+		hill.visible = false
+		hill.process_mode = Node.PROCESS_MODE_DISABLED
+
+	if art_fx_root != null:
+		art_fx_root.visible = false
+
+	_apply_duat_environment()
+
+	if afterlife_crossing != null:
+		afterlife_crossing.visible = true
+		afterlife_crossing.process_mode = Node.PROCESS_MODE_INHERIT
+		if afterlife_crossing.has_method("start_crossing"):
+			afterlife_crossing.start_crossing(player)
+
+	if afterlife_overlay != null and afterlife_overlay.has_method("play_fade_in"):
+		afterlife_overlay.play_fade_in(0.5)
+
+
+func _on_osiris_dialogue_changed(line: String) -> void:
+	if afterlife_overlay != null and afterlife_overlay.has_method("set_osiris_dialogue"):
+		afterlife_overlay.set_osiris_dialogue(line)
+
+
+func _on_afterlife_water_fell(_player_pos: Vector3) -> void:
+	var msg := "DRAGGED INTO THE DUAT BY MUMMY MOUTHS!"
+	if afterlife_overlay != null and afterlife_overlay.has_method("show_death_banner"):
+		afterlife_overlay.show_death_banner(msg)
+	if hud != null and hud.has_method("show_transient_alert"):
+		hud.show_transient_alert(msg)
+
+
+func _respawn_from_afterlife() -> void:
+	if _in_respawn:
+		return
+	var state: int = int(player.get_player_state()) if (player != null and player.has_method("get_player_state")) else 0
+	var crossing_visible: bool = afterlife_crossing != null and afterlife_crossing.visible
+	if state == 0 and not crossing_visible:
+		return
+
+	_in_respawn = true
+
+	# 1. Hide AfterlifeOverlay & reset/disable AfterlifeCrossing.
+	if afterlife_overlay != null and afterlife_overlay.has_method("hide_overlay"):
+		afterlife_overlay.hide_overlay()
+	if afterlife_crossing != null:
+		if afterlife_crossing.has_method("reset_crossing"):
+			afterlife_crossing.reset_crossing()
+		afterlife_crossing.visible = false
+		afterlife_crossing.process_mode = Node.PROCESS_MODE_DISABLED
+
+	# 2. Re-enable SisyphusHill and ArtFxRoot.
+	if hill != null:
+		hill.visible = true
+		hill.process_mode = Node.PROCESS_MODE_INHERIT
+	if art_fx_root != null:
+		art_fx_root.visible = true
+
+	# 3. Reset hill course state (rolling boulders, wheelbarrows, biting hazards, path monitor).
+	if hill != null and hill.has_method("reset_course_state"):
+		hill.reset_course_state()
+
+	# 4. Respawn player cleanly back to StartPad.
+	if player != null and player.has_method("respawn_to_hill_start"):
+		player.respawn_to_hill_start()
+
+	# 5. Restore active [M] art style (only once defaults were captured) & clear transient HUD alerts.
+	if _art_defaults_captured and _art_manager != null and art_fx_root != null:
+		var info: Dictionary = _art_manager.apply_style(self, art_fx_root, _active_art_index)
+		if art_switcher != null:
+			art_switcher.set_active_art_style(_active_art_index, str(info.get("name", "")), str(info.get("vibe", "")))
+
+	if hud != null and hud.has_method("clear_transient_alerts"):
+		hud.clear_transient_alerts()
+
+	_in_respawn = false
+
+
+func _apply_duat_environment() -> void:
+	if _duat_env == null:
+		var sky_mat := ProceduralSkyMaterial.new()
+		sky_mat.sky_top_color = Color(0.02, 0.03, 0.09, 1.0)
+		sky_mat.sky_horizon_color = Color(0.05, 0.17, 0.19, 1.0)
+		sky_mat.ground_bottom_color = Color(0.01, 0.03, 0.04, 1.0)
+		sky_mat.ground_horizon_color = Color(0.04, 0.14, 0.16, 1.0)
+		sky_mat.sun_angle_max = 12.0
+
+		var sky := Sky.new()
+		sky.sky_material = sky_mat
+
+		var env := Environment.new()
+		env.background_mode = Environment.BG_SKY
+		env.sky = sky
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_color = Color(0.16, 0.44, 0.40, 1.0)
+		env.ambient_light_energy = 0.72
+		env.tonemap_mode = Environment.TONE_MAPPER_ACES
+		env.fog_enabled = true
+		env.fog_light_color = Color(0.06, 0.22, 0.24, 1.0)
+		env.fog_density = 0.0075
+		env.fog_aerial_perspective = 0.35
+		env.glow_enabled = true
+		env.glow_intensity = 0.65
+		env.glow_bloom = 0.22
+		_duat_env = env
+
+	if world_environment != null:
+		world_environment.environment = _duat_env
+
+	if directional_light != null:
+		directional_light.light_color = Color(0.62, 0.90, 0.80, 1.0)
+		directional_light.light_energy = 0.78
+		directional_light.shadow_enabled = true
+		directional_light.rotation_degrees = Vector3(-42.0, 28.0, 0.0)

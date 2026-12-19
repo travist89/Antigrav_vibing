@@ -10,30 +10,36 @@ offset_left = 18.0
 offset_top = 18.0
 offset_right = 278.0
 offset_bottom = 136.0
+mouse_filter = 2
 
 [node name="VBox" type="VBoxContainer" parent="StatsPanel"]
 layout_mode = 2
+mouse_filter = 2
 theme_override_constants/separation = 4
 
 [node name="EditionLabel" type="Label" parent="StatsPanel/VBox"]
 layout_mode = 2
+mouse_filter = 2
 theme_override_font_sizes/font_size = 12
 text = "18TH BIRTHDAY EDITION — THIRD LEG"
 
 [node name="AltitudeLabel" type="Label" parent="StatsPanel/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
+mouse_filter = 2
 theme_override_font_sizes/font_size = 20
 text = "Altitude: 0.0 m"
 
 [node name="BestLabel" type="Label" parent="StatsPanel/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
+mouse_filter = 2
 text = "Best: 0.0 m"
 
 [node name="TumblesLabel" type="Label" parent="StatsPanel/VBox"]
 unique_name_in_owner = true
 layout_mode = 2
+mouse_filter = 2
 text = "Painful Tumbles: 0"
 
 [node name="HeaveContainer" type="VBoxContainer" parent="."]
@@ -48,11 +54,13 @@ offset_right = 280.0
 offset_bottom = -18.0
 grow_horizontal = 2
 grow_vertical = 0
+mouse_filter = 2
 
 [node name="AlertLabel" type="Label" parent="HeaveContainer"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
+mouse_filter = 2
 theme_override_colors/font_color = Color(1, 0.45, 0.22, 1)
 theme_override_font_sizes/font_size = 18
 horizontal_alignment = 1
@@ -61,12 +69,14 @@ text = ""
 [node name="BraceLabel" type="Label" parent="HeaveContainer"]
 unique_name_in_owner = true
 layout_mode = 2
+mouse_filter = 2
 horizontal_alignment = 1
 text = "BRACING (ANCHORED + EXTRA PULL)"
 
 [node name="ToolStatusLabel" type="Label" parent="HeaveContainer"]
 unique_name_in_owner = true
 layout_mode = 2
+mouse_filter = 2
 theme_override_colors/font_color = Color(0.42, 0.95, 0.48, 1)
 theme_override_font_sizes/font_size = 15
 horizontal_alignment = 1
@@ -75,6 +85,7 @@ text = "THIRD LEG CRADLED IN WHEELBARROW!"
 [node name="HeaveTitle" type="Label" parent="HeaveContainer"]
 unique_name_in_owner = true
 layout_mode = 2
+mouse_filter = 2
 horizontal_alignment = 1
 text = "LMB DRAG LEG  |  QUICK HEAVE [SPACE]"
 
@@ -82,6 +93,7 @@ text = "LMB DRAG LEG  |  QUICK HEAVE [SPACE]"
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 22)
 layout_mode = 2
+mouse_filter = 2
 value = 100.0
 show_percentage = false
 
@@ -94,10 +106,12 @@ offset_top = -170.0
 offset_right = 345.0
 offset_bottom = -18.0
 grow_vertical = 0
+mouse_filter = 2
 
 [node name="ControlsLabel" type="Label" parent="ControlsPanel"]
 unique_name_in_owner = true
 layout_mode = 2
+mouse_filter = 2
 text = "Loading controls..."
 
 [node name="VictoryBanner" type="Label" parent="."]
@@ -111,6 +125,7 @@ offset_top = 36.0
 offset_right = 260.0
 offset_bottom = 96.0
 grow_horizontal = 2
+mouse_filter = 2
 theme_override_font_sizes/font_size = 32
 horizontal_alignment = 1
 text = "YOU DRAGGED IT TO THE SUMMIT!"

@@ -25,6 +25,13 @@ const SCHEME_CLASSES := [
 	SCHEME_10,
 ]
 
+enum PlayerState {
+	CLIMBING = 0,
+	SKY_LAUNCH_DEATH = 1,
+	AFTERLIFE_FERRY = 2,
+	WATER_GRABBED = 3,
+}
+
 ## Exposed physics tuning parameters for rapid squad playtesting.
 @export_group("Body & Third Leg Masses")
 @export var torso_mass: float = 2.6
@@ -35,6 +42,10 @@ const SCHEME_CLASSES := [
 @export_group("Tumble & Respawn")
 @export var fall_drop_for_tumble: float = 3.5
 @export var respawn_y_threshold: float = -12.0
+
+@export_group("Sky-Launch Death")
+@export var sky_launch_duration: float = 2.1
+@export var sky_launch_up_velocity: float = 36.0
 
 signal stats_updated(
 	altitude: float,
@@ -47,6 +58,9 @@ signal stats_updated(
 )
 signal tool_hud_updated(prompt_text: String, powerup_active: bool, alert_text: String)
 signal summit_reached()
+signal death_sky_launch_started(reason: String)
+signal sky_launch_completed()
+signal manual_respawn_requested()
 
 @onready var torso: RigidBody3D = $Torso
 @onready var giant_thigh: RigidBody3D = $GiantThigh
@@ -58,6 +72,7 @@ signal summit_reached()
 @onready var grab_target_marker: MeshInstance3D = $GrabTargetMarker
 
 var _spawn_transforms: Dictionary = {}
+var _baseline_damping: Dictionary = {}
 var _torso_mat: PhysicsMaterial
 var _tether_mat: StandardMaterial3D
 var _best_altitude: float = 0.0
@@ -65,6 +80,10 @@ var _peak_since_tumble: float = 0.0
 var _tumbles: int = 0
 var _won: bool = false
 var _start_y: float = 0.0
+
+var _player_state: int = PlayerState.CLIMBING
+var _sky_launch_timer: float = 0.0
+var _sky_launch_completed_emitted: bool = false
 
 # Active Control Scheme instance
 var _scheme_index: int = -1
@@ -91,6 +110,10 @@ func _ready() -> void:
 
 	for body in _all_bodies():
 		_spawn_transforms[body] = body.global_transform
+		_baseline_damping[body] = {
+			"linear": body.linear_damp,
+			"angular": body.angular_damp,
+		}
 	_start_y = torso.global_position.y
 
 	if _active_scheme == null:
@@ -124,8 +147,9 @@ func set_control_scheme(index: int) -> Dictionary:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if _active_scheme != null:
-		_active_scheme.handle_input(self, event)
+	if _player_state == PlayerState.CLIMBING or _player_state == PlayerState.AFTERLIFE_FERRY:
+		if _active_scheme != null:
+			_active_scheme.handle_input(self, event)
 
 
 func _physics_process(delta: float) -> void:
@@ -134,33 +158,68 @@ func _physics_process(delta: float) -> void:
 		if _alert_timer <= 0.0:
 			_alert_text = ""
 
-	if Input.is_action_just_pressed("reset_player"):
-		respawn()
-		return
-
 	if _active_wheelbarrow != null and not is_instance_valid(_active_wheelbarrow):
 		_active_wheelbarrow = null
 
-	var nearby_wb := _find_nearby_wheelbarrow()
-	if Input.is_action_just_pressed("interact_tool"):
-		if _active_wheelbarrow != null:
-			_active_wheelbarrow.undock_player("")
-		elif nearby_wb != null:
-			dock_into_wheelbarrow(nearby_wb)
+	match _player_state:
+		PlayerState.SKY_LAUNCH_DEATH:
+			_apply_ragdoll_damping(0.08, 0.15, 0.3)
+			_sky_launch_timer -= delta
+			if _sky_launch_timer <= 0.0 and not _sky_launch_completed_emitted:
+				_sky_launch_completed_emitted = true
+				if camera_rig != null and camera_rig.has_method("set_sky_launch_mode"):
+					camera_rig.set_sky_launch_mode(false)
+				sky_launch_completed.emit()
+			_emit_non_climbing_hud("SKY LAUNCHED!")
+			return
 
-	var hud_state: Dictionary = {
-		"bar_title": "READY",
-		"bar_ratio": 1.0,
-		"status_text": "",
-		"is_bracing": false,
-	}
-	if _active_scheme != null:
-		var res: Variant = _active_scheme.step_physics(self, delta)
-		if typeof(res) == TYPE_DICTIONARY:
-			hud_state = res
+		PlayerState.WATER_GRABBED:
+			_apply_ragdoll_damping(0.15, 0.3, 0.3)
+			_emit_non_climbing_hud("DRAGGED UNDER!")
+			return
 
-	var wb_active: bool = is_wheelbarrow_active()
-	_track_progress_and_tumbles(hud_state, wb_active, nearby_wb != null)
+		PlayerState.AFTERLIFE_FERRY:
+			if Input.is_action_just_pressed("reset_player"):
+				manual_respawn_requested.emit()
+				return
+			var ferry_hud: Dictionary = {
+				"bar_title": "READY",
+				"bar_ratio": 1.0,
+				"status_text": "",
+				"is_bracing": false,
+			}
+			if _active_scheme != null:
+				var res: Variant = _active_scheme.step_physics(self, delta)
+				if typeof(res) == TYPE_DICTIONARY:
+					ferry_hud = res
+			_emit_ferry_hud(ferry_hud)
+			return
+
+		PlayerState.CLIMBING:
+			if Input.is_action_just_pressed("reset_player"):
+				respawn_to_hill_start()
+				return
+
+			var nearby_wb := _find_nearby_wheelbarrow()
+			if Input.is_action_just_pressed("interact_tool"):
+				if _active_wheelbarrow != null:
+					_active_wheelbarrow.undock_player("")
+				elif nearby_wb != null:
+					dock_into_wheelbarrow(nearby_wb)
+
+			var hud_state: Dictionary = {
+				"bar_title": "READY",
+				"bar_ratio": 1.0,
+				"status_text": "",
+				"is_bracing": false,
+			}
+			if _active_scheme != null:
+				var res: Variant = _active_scheme.step_physics(self, delta)
+				if typeof(res) == TYPE_DICTIONARY:
+					hud_state = res
+
+			var wb_active: bool = is_wheelbarrow_active()
+			_track_progress_and_tumbles(hud_state, wb_active, nearby_wb != null)
 
 
 # --- Helpers exposed to all modular Control Schemes ---
@@ -294,7 +353,7 @@ func _track_progress_and_tumbles(hud_state: Dictionary, wb_active: bool, near_wb
 
 	if torso.global_position.y < respawn_y_threshold:
 		_tumbles += 1
-		respawn()
+		trigger_sky_launch_death("FELL INTO THE ABYSS!")
 		return
 
 	var bar_title: String = str(hud_state.get("bar_title", "READY"))
@@ -312,22 +371,168 @@ func _track_progress_and_tumbles(hud_state: Dictionary, wb_active: bool, near_wb
 	tool_hud_updated.emit(prompt, wb_active, _alert_text)
 
 
-func respawn() -> void:
+func _emit_non_climbing_hud(status_text: String) -> void:
+	stats_updated.emit(0.0, _best_altitude, _tumbles, "DEAD", 0.0, false, status_text)
+	tool_hud_updated.emit("", false, _alert_text)
+
+
+func _emit_ferry_hud(hud_state: Dictionary) -> void:
+	var bar_title: String = str(hud_state.get("bar_title", "READY"))
+	var bar_ratio: float = clampf(float(hud_state.get("bar_ratio", 1.0)), 0.0, 1.0)
+	var is_bracing: bool = bool(hud_state.get("is_bracing", false))
+	var status_text: String = str(hud_state.get("status_text", ""))
+	stats_updated.emit(0.0, _best_altitude, _tumbles, bar_title, bar_ratio, is_bracing, status_text)
+	tool_hud_updated.emit("DUAT FERRY  |  [R] RETURN TO HILL", false, _alert_text)
+
+
+func _apply_ragdoll_damping(lin_damp: float, ang_damp: float, torso_friction: float) -> void:
+	if _torso_mat != null:
+		_torso_mat.friction = torso_friction
+	for body in _all_bodies():
+		body.linear_damp = lin_damp
+		body.angular_damp = ang_damp
+
+
+func get_player_state() -> int:
+	return _player_state
+
+
+func trigger_sky_launch_death(reason: String) -> void:
+	if _player_state != PlayerState.CLIMBING:
+		return
+
+	_player_state = PlayerState.SKY_LAUNCH_DEATH
+	_sky_launch_timer = maxf(0.1, sky_launch_duration)
+	_sky_launch_completed_emitted = false
+
+	hide_tether()
+	if _active_wheelbarrow != null and is_instance_valid(_active_wheelbarrow):
+		_active_wheelbarrow.undock_player("")
+	_active_wheelbarrow = null
+	if is_inside_tree():
+		get_tree().call_group("bite_coordinators", "release_all_hazards")
+
+	if camera_rig != null and camera_rig.has_method("set_sky_launch_mode"):
+		camera_rig.set_sky_launch_mode(true)
+
+	death_sky_launch_started.emit(reason)
+
+	_apply_ragdoll_damping(0.08, 0.15, 0.3)
+
+	var base_vy: float = clampf(sky_launch_up_velocity, 22.0, 48.0)
+	var scatter_dir := Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0))
+	if scatter_dir.length_squared() < 0.01:
+		scatter_dir = Vector2(0.8, 0.6)
+	scatter_dir = scatter_dir.normalized() * randf_range(2.2, 4.5)
+
+	for body in _all_bodies():
+		body.sleeping = false
+		var body_jitter := Vector3(
+			randf_range(-1.2, 1.2),
+			randf_range(-1.5, 1.5),
+			randf_range(-1.2, 1.2)
+		)
+		var vel := Vector3(scatter_dir.x, base_vy, scatter_dir.y) + body_jitter
+		vel.y = clampf(vel.y, 22.0, 48.0)
+		if vel.is_finite():
+			body.linear_velocity = vel
+		var ang := Vector3(
+			randf_range(-7.0, 7.0),
+			randf_range(-5.0, 5.0),
+			randf_range(-8.0, 8.0)
+		)
+		if ang.is_finite():
+			body.angular_velocity = ang
+
+
+func enter_afterlife_ferry(spawn_xform: Transform3D) -> void:
+	if is_inside_tree():
+		get_tree().call_group("bite_coordinators", "release_all_hazards")
 	hide_tether()
 	if _active_wheelbarrow != null and is_instance_valid(_active_wheelbarrow):
 		_active_wheelbarrow.undock_player("")
 	_active_wheelbarrow = null
 	_alert_text = ""
 	_alert_timer = 0.0
-	for body in _all_bodies():
-		body.linear_velocity = Vector3.ZERO
-		body.angular_velocity = Vector3.ZERO
-		body.global_transform = _spawn_transforms[body]
-	get_tree().call_group("resettable_tools", "reset_tool")
-	_peak_since_tumble = 0.0
+
+	_player_state = PlayerState.AFTERLIFE_FERRY
+	_sky_launch_completed_emitted = true
+	if camera_rig != null and camera_rig.has_method("set_sky_launch_mode"):
+		camera_rig.set_sky_launch_mode(false)
+
 	if _active_scheme != null:
 		_active_scheme.deactivate(self)
 		_active_scheme.activate(self)
+
+	_teleport_rig_to(spawn_xform, Vector3.ZERO)
+
+
+func on_water_grabbed() -> void:
+	_player_state = PlayerState.WATER_GRABBED
+	hide_tether()
+	_apply_ragdoll_damping(0.15, 0.3, 0.3)
+
+
+func respawn_to_hill_start() -> void:
+	_player_state = PlayerState.CLIMBING
+	_sky_launch_timer = 0.0
+	_sky_launch_completed_emitted = false
+	if camera_rig != null and camera_rig.has_method("set_sky_launch_mode"):
+		camera_rig.set_sky_launch_mode(false)
+
+	if is_inside_tree():
+		get_tree().call_group("bite_coordinators", "release_all_hazards")
+		get_tree().call_group("resettable_tools", "reset_tool")
+
+	hide_tether()
+	if _active_wheelbarrow != null and is_instance_valid(_active_wheelbarrow):
+		_active_wheelbarrow.undock_player("")
+	_active_wheelbarrow = null
+	_alert_text = ""
+	_alert_timer = 0.0
+	_won = false
+	_peak_since_tumble = 0.0
+
+	if _active_scheme != null:
+		_active_scheme.deactivate(self)
+		_active_scheme.activate(self)
+
+	var start_xform: Transform3D = _spawn_transforms.get(torso, torso.global_transform)
+	_teleport_rig_to(start_xform, Vector3.ZERO)
+
+
+func _teleport_rig_to(target_torso_xform: Transform3D, initial_vel: Vector3) -> void:
+	var base_torso_xform: Transform3D = _spawn_transforms.get(torso, torso.global_transform)
+	var safe_target: Transform3D = target_torso_xform if target_torso_xform.is_finite() else base_torso_xform
+	var delta_xform: Transform3D = safe_target * base_torso_xform.inverse()
+	var safe_vel: Vector3 = initial_vel if initial_vel.is_finite() else Vector3.ZERO
+
+	if _torso_mat != null:
+		_torso_mat.friction = 0.75
+
+	for body in _all_bodies():
+		var rel_xform: Transform3D = _spawn_transforms.get(body, body.global_transform)
+		var new_xform: Transform3D = delta_xform * rel_xform
+		if new_xform.is_finite():
+			body.global_transform = new_xform
+			PhysicsServer3D.body_set_state(body.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, new_xform)
+		body.linear_velocity = safe_vel
+		body.angular_velocity = Vector3.ZERO
+		body.sleeping = false
+		PhysicsServer3D.body_set_state(body.get_rid(), PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY, safe_vel)
+		PhysicsServer3D.body_set_state(body.get_rid(), PhysicsServer3D.BODY_STATE_ANGULAR_VELOCITY, Vector3.ZERO)
+		PhysicsServer3D.body_set_state(body.get_rid(), PhysicsServer3D.BODY_STATE_SLEEPING, false)
+		var damp: Dictionary = _baseline_damping.get(body, {})
+		if not damp.is_empty():
+			body.linear_damp = float(damp["linear"])
+			body.angular_damp = float(damp["angular"])
+
+	if camera_rig != null and camera_rig.has_method("snap_to_target"):
+		camera_rig.snap_to_target()
+
+
+func respawn() -> void:
+	respawn_to_hill_start()
 
 
 func notify_summit_reached() -> void:

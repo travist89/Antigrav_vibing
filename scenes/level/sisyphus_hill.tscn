@@ -37,3 +37,5 @@ mesh = SubResource("Mesh_pad")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.8, 0.02, 1.6)
 
 [node name="ProceduralPyramidRoot" type="Node3D" parent="."]
+
+[node name="SculptedHillRoot" type="Node3D" parent="."]
