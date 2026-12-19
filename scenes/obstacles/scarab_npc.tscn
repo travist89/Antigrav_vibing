@@ -1,0 +1,82 @@
+[gd_scene load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://scenes/obstacles/pyramid_patrol_npc.gd" id="1_npc"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_scarab_shell"]
+albedo_color = Color(0.14, 0.62, 0.58, 1)
+metallic = 0.65
+roughness = 0.25
+
+[sub_resource type="StandardMaterial3D" id="Mat_scarab_gold"]
+albedo_color = Color(0.95, 0.78, 0.22, 1)
+metallic = 0.8
+roughness = 0.28
+
+[sub_resource type="SphereShape3D" id="Shape_body"]
+radius = 0.75
+
+[sub_resource type="SphereShape3D" id="Shape_hit"]
+radius = 0.95
+
+[sub_resource type="SphereMesh" id="Mesh_shell"]
+material = SubResource("Mat_scarab_shell")
+radius = 0.72
+height = 1.05
+
+[sub_resource type="SphereMesh" id="Mesh_head"]
+material = SubResource("Mat_scarab_gold")
+radius = 0.35
+height = 0.55
+
+[sub_resource type="BoxMesh" id="Mesh_pincer"]
+material = SubResource("Mat_scarab_gold")
+size = Vector3(0.14, 0.14, 0.55)
+
+[sub_resource type="BoxMesh" id="Mesh_stripe"]
+material = SubResource("Mat_scarab_gold")
+size = Vector3(0.12, 0.18, 1.35)
+
+[node name="ScarabNPC" type="AnimatableBody3D"]
+collision_layer = 1
+collision_mask = 6
+script = ExtResource("1_npc")
+move_axis = Vector3(0, 0.34, 0.94)
+patrol_distance = 5.2
+move_speed = 1.4
+bob_amplitude = 0.08
+bob_frequency = 8.0
+knockback_impulse = 32.0
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.65, 0)
+shape = SubResource("Shape_body")
+
+[node name="HitArea" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.65, 0)
+collision_layer = 0
+collision_mask = 6
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HitArea"]
+shape = SubResource("Shape_hit")
+
+[node name="VisualRoot" type="Node3D" parent="."]
+
+[node name="Shell" type="MeshInstance3D" parent="VisualRoot"]
+transform = Transform3D(1.05, 0, 0, 0, 0.78, 0, 0, 0, 1.35, 0, 0.55, 0)
+mesh = SubResource("Mesh_shell")
+
+[node name="GoldStripe" type="MeshInstance3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.92, 0)
+mesh = SubResource("Mesh_stripe")
+
+[node name="Head" type="MeshInstance3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.48, 0.82)
+mesh = SubResource("Mesh_head")
+
+[node name="LeftPincer" type="MeshInstance3D" parent="VisualRoot"]
+transform = Transform3D(0.94, 0, -0.34, 0, 1, 0, 0.34, 0, 0.94, -0.26, 0.45, 1.18)
+mesh = SubResource("Mesh_pincer")
+
+[node name="RightPincer" type="MeshInstance3D" parent="VisualRoot"]
+transform = Transform3D(0.94, 0, 0.34, 0, 1, 0, -0.34, 0, 0.94, 0.26, 0.45, 1.18)
+mesh = SubResource("Mesh_pincer")
