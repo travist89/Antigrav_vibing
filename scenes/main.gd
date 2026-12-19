@@ -2,6 +2,7 @@ extends Node3D
 
 const PrototypeManager = preload("res://scenes/player/prototypes/prototype_manager.gd")
 const ArtManagerScript = preload("res://scenes/art/art_manager.gd")
+const LevelManagerScript = preload("res://scenes/levels/level_manager.gd")
 
 @onready var player: Node3D = $BrokenLegPlayer
 @onready var hill: Node3D = $SisyphusHill
@@ -18,9 +19,11 @@ const ArtManagerScript = preload("res://scenes/art/art_manager.gd")
 @onready var debug_menu: CanvasLayer = $MasterDebugMenu
 
 var _art_manager: Variant = null
+var _level_manager: Variant = null
 var _active_art_index: int = 7
 var _active_prototype_index: int = 1
 var _active_age_stage: int = PrototypeManager.AgeStage.MIDDLE_AGE
+var _active_level_index: int = 0
 var _art_defaults_captured: bool = false
 var _in_respawn: bool = false
 var _duat_env: Environment = null
@@ -73,6 +76,8 @@ func _ready() -> void:
 
 	_art_manager = ArtManagerScript.new()
 	var art_names: Array[String] = _art_manager.get_catalog_names()
+	_level_manager = LevelManagerScript.new()
+	var level_labels: Array[String] = _level_manager.get_catalog_labels()
 	if art_switcher != null:
 		if art_switcher.has_method("set_art_style_catalog"):
 			art_switcher.set_art_style_catalog(art_names)
@@ -81,6 +86,12 @@ func _ready() -> void:
 
 	if debug_menu != null:
 		debug_menu.bind_scene(self, player, weather_fx_root, art_names)
+		if debug_menu.has_method("set_level_catalog"):
+			debug_menu.set_level_catalog(level_labels)
+		if debug_menu.has_signal("level_requested"):
+			debug_menu.level_requested.connect(_on_level_selected)
+		if debug_menu.has_signal("milestone_warp_requested"):
+			debug_menu.milestone_warp_requested.connect(_on_milestone_warp_requested)
 		debug_menu.control_scheme_requested.connect(_on_control_scheme_selected)
 		debug_menu.prototype_requested.connect(_on_prototype_selected)
 		if debug_menu.has_signal("age_model_requested"):
@@ -88,8 +99,21 @@ func _ready() -> void:
 		debug_menu.art_style_requested.connect(_on_art_style_selected)
 		debug_menu.floating_switchers_toggled.connect(_set_floating_switchers_visible)
 		# Keep screen clean by default — all options live inside MasterDebugMenu [~ / F12]
-		# while hotkeys (0-5, F1-F10, [ / ]) remain active!
+		# while hotkeys (0-5, F1-F10, [ / ], PgUp/PgDn) remain active!
 		_set_floating_switchers_visible(false)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey:
+		var ke := event as InputEventKey
+		if ke.pressed and not ke.echo and _level_manager != null:
+			var count: int = int(_level_manager.get_level_count())
+			if ke.keycode == KEY_PAGEDOWN:
+				_on_level_selected((_active_level_index + 1) % count)
+				get_viewport().set_input_as_handled()
+			elif ke.keycode == KEY_PAGEUP:
+				_on_level_selected((_active_level_index - 1 + count) % count)
+				get_viewport().set_input_as_handled()
 
 
 func _init_default_art_style() -> void:
@@ -154,8 +178,9 @@ func _on_art_style_selected(index: int) -> void:
 	var max_idx: int = maxi(0, _art_manager.ART_STYLES.size() - 1)
 	_active_art_index = clampi(index, 0, max_idx)
 
-	# Preserve Duat underworld WorldEnvironment while outside CLIMBING state.
-	if not _is_player_climbing():
+	# Preserve Duat underworld WorldEnvironment while outside CLIMBING state,
+	# and preserve bespoke sky environments on Levels 1–10.
+	if not _is_player_climbing() or (_level_manager != null and _level_manager.is_custom_level_active()):
 		_update_art_switcher_ui(_active_art_index)
 		return
 
@@ -219,12 +244,15 @@ func _on_sky_launch_completed() -> void:
 		_art_manager.capture_defaults(self)
 		_art_defaults_captured = true
 
-	if hill != null:
-		hill.visible = false
-		hill.process_mode = Node.PROCESS_MODE_DISABLED
+	if _level_manager != null:
+		_level_manager.hide_active_level_for_afterlife(self)
+	else:
+		if hill != null:
+			hill.visible = false
+			hill.process_mode = Node.PROCESS_MODE_DISABLED
 
-	if art_fx_root != null:
-		art_fx_root.visible = false
+		if art_fx_root != null:
+			art_fx_root.visible = false
 
 	_apply_duat_environment()
 
@@ -270,23 +298,28 @@ func _respawn_from_afterlife() -> void:
 		afterlife_crossing.visible = false
 		afterlife_crossing.process_mode = Node.PROCESS_MODE_DISABLED
 
-	# 2. Re-enable SisyphusHill and ArtFxRoot.
-	if hill != null:
-		hill.visible = true
-		hill.process_mode = Node.PROCESS_MODE_INHERIT
-	if art_fx_root != null:
-		art_fx_root.visible = true
+	# 2. Re-enable active level (custom Levels 1–10 or Level 0 Egypt SisyphusHill).
+	var restored_custom := false
+	if _level_manager != null:
+		restored_custom = bool(_level_manager.restore_active_level_after_afterlife(self))
 
-	# 3. Reset hill course state (rolling boulders, wheelbarrows, biting hazards, path monitor).
-	if hill != null and hill.has_method("reset_course_state"):
-		hill.reset_course_state()
+	if not restored_custom:
+		if hill != null:
+			hill.visible = true
+			hill.process_mode = Node.PROCESS_MODE_INHERIT
+		if art_fx_root != null:
+			art_fx_root.visible = true
+
+		# 3. Reset hill course state (rolling boulders, wheelbarrows, biting hazards, path monitor).
+		if hill != null and hill.has_method("reset_course_state"):
+			hill.reset_course_state()
 
 	# 4. Respawn player cleanly back to StartPad.
 	if player != null and player.has_method("respawn_to_hill_start"):
 		player.respawn_to_hill_start()
 
-	# 5. Restore active [M] art style (only once defaults were captured) & clear transient HUD alerts.
-	if _art_defaults_captured and _art_manager != null and art_fx_root != null:
+	# 5. Restore active [M] art style on Level 0 (Egypt) & clear transient HUD alerts.
+	if not restored_custom and _art_defaults_captured and _art_manager != null and art_fx_root != null:
 		var info: Dictionary = _art_manager.apply_style(self, art_fx_root, _active_art_index)
 		if art_switcher != null:
 			art_switcher.set_active_art_style(_active_art_index, str(info.get("name", "")), str(info.get("vibe", "")))
@@ -333,3 +366,79 @@ func _apply_duat_environment() -> void:
 		directional_light.light_energy = 0.78
 		directional_light.shadow_enabled = true
 		directional_light.rotation_degrees = Vector3(-42.0, 28.0, 0.0)
+
+
+func _on_level_selected(index: int) -> void:
+	if _level_manager == null:
+		return
+	if not _art_defaults_captured and _art_manager != null:
+		_art_manager.capture_defaults(self)
+		_art_defaults_captured = true
+
+	# Ensure afterlife overlay/crossing are hidden cleanly if switching mid-afterlife.
+	if afterlife_overlay != null and afterlife_overlay.has_method("hide_overlay"):
+		afterlife_overlay.hide_overlay()
+	if afterlife_crossing != null:
+		if afterlife_crossing.has_method("reset_crossing"):
+			afterlife_crossing.reset_crossing()
+		afterlife_crossing.visible = false
+		afterlife_crossing.process_mode = Node.PROCESS_MODE_DISABLED
+
+	var info: Dictionary = _level_manager.switch_level(
+		self,
+		index,
+		_on_custom_level_summit,
+		_on_player_left_main_path,
+		_on_milestone_reached
+	)
+	_active_level_index = int(_level_manager.get_active_index())
+
+	if _active_level_index == 0 and _art_manager != null and art_fx_root != null:
+		var art_info: Dictionary = _art_manager.apply_style(self, art_fx_root, _active_art_index)
+		if art_switcher != null:
+			art_switcher.set_active_art_style(_active_art_index, str(art_info.get("name", "")), str(art_info.get("vibe", "")))
+
+	if player != null and player.has_method("respawn_to_hill_start"):
+		player.respawn_to_hill_start()
+
+	if hud != null:
+		if hud.has_method("clear_transient_alerts"):
+			hud.clear_transient_alerts()
+		if hud.has_method("show_transient_alert"):
+			var title := str(info.get("name", "Level"))
+			var m_name := str(info.get("mascot_name", ""))
+			var len_m := int(info.get("length_m", 0))
+			hud.show_transient_alert("%s  (%dm | Mascot: %s)" % [title, len_m, m_name], 5.5)
+
+	if debug_menu != null:
+		if debug_menu.has_method("sync_level_selection"):
+			debug_menu.sync_level_selection(_active_level_index, _level_manager.get_active_milestones())
+
+
+func _on_custom_level_summit() -> void:
+	if player != null and player.has_method("notify_summit_reached"):
+		player.notify_summit_reached()
+
+
+func _on_milestone_reached(milestone_idx: int, title: String, mascot_name: String, message: String) -> void:
+	if hud != null and hud.has_method("show_transient_alert"):
+		hud.show_transient_alert("MILESTONE %d: %s\n%s: \"%s\"" % [milestone_idx, title, mascot_name, message], 6.0)
+
+
+func _on_milestone_warp_requested(pos: Vector3, title: String) -> void:
+	if player == null or not pos.is_finite():
+		return
+	var torso := player.get_node_or_null("Torso") as RigidBody3D
+	if not is_instance_valid(torso):
+		return
+	var target_origin := pos + Vector3(0.0, 1.35, 3.5)
+	var delta_shift := target_origin - torso.global_position
+	for part_name: String in ["Torso", "GiantThigh", "BrokenShin", "GiantFoot"]:
+		var body: RigidBody3D = player.get_node_or_null(part_name) as RigidBody3D
+		if is_instance_valid(body):
+			body.sleeping = false
+			body.linear_velocity = Vector3.ZERO
+			body.angular_velocity = Vector3.ZERO
+			body.global_position += delta_shift
+	if hud != null and hud.has_method("show_transient_alert"):
+		hud.show_transient_alert("WARPED TO %s!" % title, 3.0)

@@ -1,0 +1,915 @@
+extends Node3D
+
+## Shared base class for all long-form Sisyphus climbing levels.
+## Generates a silky-smooth, Jolt-friendly sculpted mountain ribbon (~520-620m long),
+## flat milestone terraces with motivational signs & unique animated 3D mascots,
+## checkpoint wheelbarrows, rolling/slip hazards, summit shrine, and bespoke sky lighting.
+
+signal player_reached_summit()
+signal player_left_main_path(reason: String)
+signal milestone_reached(milestone_index: int, title: String, mascot_name: String, message: String)
+
+const WHEELBARROW_SCENE := preload("res://scenes/props/wheelbarrow.tscn")
+const FUNNY_SIGN_SCENE := preload("res://scenes/obstacles/funny_sign.tscn")
+const SLIP_ZONE_SCENE := preload("res://scenes/obstacles/slip_zone.tscn")
+const BOULDER_SPAWNER_SCENE := preload("res://scenes/obstacles/rolling_boulder_spawner.tscn")
+const MilestoneMascotScript := preload("res://scenes/levels/milestone_mascot.gd")
+
+@export_group("Long Hill Tuning")
+@export var total_length: float = 540.0
+@export var total_height: float = 175.0
+@export var path_half_width: float = 6.2
+@export var ground_friction: float = 0.88
+@export var enable_rolling_hazards: bool = true
+@export var enable_slip_zones: bool = true
+@export var enable_off_path_death: bool = true
+@export var off_path_margin: float = 16.0
+@export var fall_depth_margin: float = 15.0
+
+var _player_node: Node3D = null
+var _course_root: Node3D = null
+var _props_root: Node3D = null
+var _hazards_root: Node3D = null
+var _mascots: Array[Node3D] = []
+var _milestone_records: Array[Dictionary] = []
+var _wheelbarrows: Array[Node3D] = []
+var _summit_pos: Vector3 = Vector3(0.0, 175.0, -545.0)
+var _summit_emitted: bool = false
+var _off_path_emitted: bool = false
+var _off_path_grace: float = 1.5
+
+# Spine lookup arrays sampled uniformly along Z from Z_START (-5.0) to -total_length - 5.0
+const Z_START: float = -5.0
+const SPINE_SAMPLES: int = 240
+var _spine_z: PackedFloat32Array = PackedFloat32Array()
+var _spine_x: PackedFloat32Array = PackedFloat32Array()
+var _spine_y: PackedFloat32Array = PackedFloat32Array()
+var _spine_slope: PackedFloat32Array = PackedFloat32Array()
+var _milestone_ts: PackedFloat32Array = PackedFloat32Array([0.14, 0.30, 0.48, 0.66, 0.83, 1.0])
+
+var _phys_ground: PhysicsMaterial = null
+var _level_env: Environment = null
+
+
+func _ready() -> void:
+	_ensure_containers()
+	if _player_node == null and get_parent() != null:
+		var cand := get_parent().get_node_or_null("BrokenLegPlayer")
+		if cand is Node3D:
+			_player_node = cand as Node3D
+	_build_level()
+
+
+func _ensure_containers() -> void:
+	if _phys_ground == null:
+		_phys_ground = PhysicsMaterial.new()
+		_phys_ground.friction = ground_friction
+
+	if _course_root == null:
+		_course_root = Node3D.new()
+		_course_root.name = "CourseRoot"
+		add_child(_course_root)
+	if _props_root == null:
+		_props_root = Node3D.new()
+		_props_root.name = "PropsRoot"
+		add_child(_props_root)
+	if _hazards_root == null:
+		_hazards_root = Node3D.new()
+		_hazards_root.name = "HazardsRoot"
+		add_child(_hazards_root)
+
+
+## Override in subclasses to build the level using build_long_hill(...) + themed props!
+func _build_level() -> void:
+	pass
+
+
+## Override in subclasses to return metadata for the Level Manager & Debug UI.
+static func get_level_info() -> Dictionary:
+	return {
+		"id": "base",
+		"name": "Unnamed Sisyphus Hill",
+		"subtitle": "An endless uphill struggle.",
+		"mascot_name": "Mascot",
+		"length_m": 540,
+		"height_m": 175,
+	}
+
+
+## Override in subclasses to configure sky, fog, lighting, and atmosphere.
+func apply_level_environment(world_env: WorldEnvironment, sun: DirectionalLight3D) -> void:
+	apply_sky_environment(world_env, sun, {})
+
+
+## Override in subclasses for unique curved hill paths (t in 0..1).
+func _eval_center_x(t: float) -> float:
+	return sin(t * TAU * 1.5) * 18.0 + sin(t * TAU * 0.6) * 10.0
+
+
+## Override in subclasses to tweak hill steepness profile (returns raw 0..1 elevation factor).
+func _eval_height_curve(t: float) -> float:
+	# Smooth S-grade that starts approachable and ramps into an epic final climb.
+	return pow(t, 1.08)
+
+
+## Override in subclasses to return a procedural 3D Node3D for the level's unique mascot.
+func _create_mascot_visual(_milestone_idx: int) -> Node3D:
+	var root := Node3D.new()
+	var mat := make_mat(Color(0.95, 0.82, 0.32), 0.5)
+	add_sphere(root, Vector3(0.0, 0.6, 0.0), 0.45, mat)
+	return root
+
+
+## Override in subclasses to construct a bespoke architectural landmark at each milestone terrace.
+func _build_milestone_landmark(_milestone_idx: int, _title: String, _pos: Vector3, _parent: Node3D) -> void:
+	pass
+
+
+## Override in subclasses to populate scenic props, trees, buildings, arches, and vistas along the entire hill.
+func _populate_level_scenery(_parent: Node3D) -> void:
+	pass
+
+
+## Override in subclasses to add extra custom hazards or interactive obstacles.
+func _populate_level_hazards(_parent: Node3D) -> void:
+	pass
+
+
+func configure_player(player_node: Node3D) -> void:
+	_player_node = player_node
+	for m in _mascots:
+		if is_instance_valid(m) and m.has_method("configure_player"):
+			m.configure_player(player_node)
+
+
+func get_milestone_positions() -> Array[Dictionary]:
+	return _milestone_records.duplicate(true)
+
+
+func get_summit_position() -> Vector3:
+	return _summit_pos
+
+
+func reset_course_state() -> void:
+	_summit_emitted = false
+	_off_path_emitted = false
+	_off_path_grace = 1.6
+
+	if is_instance_valid(_hazards_root):
+		for child in _hazards_root.get_children():
+			if not is_instance_valid(child):
+				continue
+			if "_active_boulders" in child:
+				var active_list: Variant = child.get("_active_boulders")
+				if active_list is Array:
+					for b in active_list:
+						if b != null and is_instance_valid(b):
+							b.queue_free()
+					active_list.clear()
+				if "_timer" in child and "spawn_interval" in child:
+					child.set("_timer", float(child.get("spawn_interval")) * 0.5)
+
+	if is_inside_tree():
+		get_tree().call_group("rolling_boulders", "queue_free")
+		get_tree().call_group("resettable_tools", "reset_tool")
+	else:
+		for wb in _wheelbarrows:
+			if is_instance_valid(wb) and wb.has_method("reset_tool"):
+				wb.reset_tool()
+
+	for m in _mascots:
+		if is_instance_valid(m) and m.has_method("reset_mascot"):
+			m.reset_mascot()
+
+
+func _physics_process(delta: float) -> void:
+	if not enable_off_path_death or _off_path_emitted:
+		return
+	if _off_path_grace > 0.0:
+		_off_path_grace -= delta
+		return
+	if _player_node == null or not is_instance_valid(_player_node):
+		return
+	if _player_node.has_method("get_player_state") and int(_player_node.get_player_state()) != 0:
+		return
+
+	var torso := _player_node.get_node_or_null("Torso") as Node3D
+	if not is_instance_valid(torso):
+		return
+	var p := torso.global_position
+	if not p.is_finite():
+		return
+
+	# Safe on StartPad or near SummitPad
+	if p.z > Z_START - 1.0 and absf(p.x) < 11.0 and p.y > -4.0:
+		return
+
+	var spine := sample_spine(p.z)
+	var cx := float(spine["x"])
+	var sy := float(spine["y"])
+	var hw := float(spine["half_width"])
+
+	if p.y < sy - fall_depth_margin or absf(p.x - cx) > hw + off_path_margin:
+		_off_path_emitted = true
+		player_left_main_path.emit("TUMBLED OFF THE HILL! BACK TO THE DUAT!")
+
+
+## Core builder called by every subclass inside _build_level().
+## cfg keys (all optional with clean defaults):
+##   length, height, half_width, friction
+##   path_color, path_stripe_color, shoulder_color, slope_color, cliff_color, pad_color
+##   roughness, metallic
+##   opening_sign, mascot_name, mascot_accent, mascot_bubble_height
+##   milestones: Array[Dictionary] -> [{title, sign_text, mascot_quote, cheer_quotes, t}]
+##   summit_title, summit_sign_text, summit_mascot_quote, summit_accent
+##   boulder_ts: Array[float], slip_ts: Array[float]
+##   guard_curb_height: float (default 0.38)
+func build_long_hill(cfg: Dictionary) -> void:
+	_ensure_containers()
+	total_length = float(cfg.get("length", total_length))
+	total_height = float(cfg.get("height", total_height))
+	path_half_width = float(cfg.get("half_width", path_half_width))
+	ground_friction = float(cfg.get("friction", ground_friction))
+	_phys_ground.friction = ground_friction
+
+	var milestones_cfg: Array = cfg.get("milestones", [])
+	if not milestones_cfg.is_empty():
+		_milestone_ts.clear()
+		for idx in range(milestones_cfg.size()):
+			var default_t := float(idx + 1) / float(milestones_cfg.size() + 1)
+			_milestone_ts.append(float(milestones_cfg[idx].get("t", default_t)))
+		_milestone_ts.append(1.0)
+
+	# 1. Precompute smooth hill spine with flattened rest terraces at each milestone!
+	_compute_spine()
+
+	# 2. Build StartPad (identical coordinates to Egypt StartPad) + StartWheelbarrow + opening sign.
+	var pad_color: Color = cfg.get("pad_color", cfg.get("path_color", Color(0.55, 0.54, 0.52)))
+	var pad_mat := make_mat(pad_color, float(cfg.get("roughness", 0.88)), float(cfg.get("metallic", 0.0)))
+	add_box(_course_root, Vector3(0.0, -1.0, 1.0), Vector3(path_half_width * 2.0 + 3.0, 2.0, 12.0), pad_mat, Vector3.ZERO, true)
+
+	var start_wb := WHEELBARROW_SCENE.instantiate() as Node3D
+	if start_wb != null:
+		start_wb.name = "StartWheelbarrow"
+		start_wb.position = Vector3(-2.8, 0.02, 1.6)
+		_course_root.add_child(start_wb)
+		_wheelbarrows.append(start_wb)
+
+	var opening_sign := str(cfg.get("opening_sign", "LONG WAY UP!\nDRAG THAT LEG!"))
+	spawn_sign(_course_root, Vector3(path_half_width - 1.2, 0.0, -3.2), opening_sign, -16.0)
+
+	# 3. Build single continuous vertex-colored terrain & road ribbon + Jolt ConcavePolygonShape3D.
+	_build_ribbon_terrain(cfg)
+
+	# 4. Build Milestones (terrace landmark + motivational sign + unique animated mascot + checkpoint wheelbarrows).
+	var mascot_name := str(cfg.get("mascot_name", "Hill Mascot"))
+	var mascot_accent: Color = cfg.get("mascot_accent", Color(1.0, 0.85, 0.25))
+	var mascot_bubble_h := float(cfg.get("mascot_bubble_height", 2.85))
+	_milestone_records.clear()
+
+	for i in range(milestones_cfg.size()):
+		var mc: Dictionary = milestones_cfg[i]
+		var t_val := float(mc.get("t", float(i + 1) / float(milestones_cfg.size() + 1)))
+		var z_val := Z_START - t_val * total_length
+		var sp := sample_spine(z_val)
+		var pos := Vector3(float(sp["x"]), float(sp["y"]), z_val)
+		var title := str(mc.get("title", "Milestone %d" % (i + 1)))
+		var sign_text := str(mc.get("sign_text", title))
+		var mascot_quote := str(mc.get("mascot_quote", "YOU GOT THIS!"))
+		var cheers: Array[String] = []
+		for q in mc.get("cheer_quotes", []):
+			cheers.append(str(q))
+
+		var side := 1.0 if (i % 2 == 0) else -1.0
+		var sign_pos := pos + Vector3(side * (path_half_width - 1.25), 0.0, 1.2)
+		spawn_sign(_course_root, sign_pos, sign_text, -side * 18.0)
+
+		var mascot_pos := pos + Vector3(-side * (path_half_width - 1.65), 0.0, 0.4)
+		_spawn_milestone_mascot(i + 1, title, mascot_pos, mascot_name, mascot_quote, cheers, mascot_accent, mascot_bubble_h)
+
+		# Checkpoint wheelbarrows on milestones 2 & 4 so you can re-equip mid-climb!
+		if i == 1 or i == 3:
+			var wb := WHEELBARROW_SCENE.instantiate() as Node3D
+			if wb != null:
+				wb.position = pos + Vector3(side * 1.8, 0.14, -1.6)
+				_course_root.add_child(wb)
+				_wheelbarrows.append(wb)
+
+		_build_milestone_landmark(i + 1, title, pos, _props_root)
+		_milestone_records.append({
+			"index": i + 1,
+			"title": title,
+			"pos": pos,
+			"progress": t_val,
+		})
+
+	# 5. Build Grand Summit Plaza, Monument, Final Mascot Celebration & Win Area3D!
+	var summit_sp := sample_spine(Z_START - total_length)
+	_summit_pos = Vector3(float(summit_sp["x"]), float(summit_sp["y"]), Z_START - total_length)
+	_build_summit_plaza(cfg, _summit_pos, mascot_name, mascot_accent, mascot_bubble_h)
+	_milestone_records.append({
+		"index": milestones_cfg.size() + 1,
+		"title": str(cfg.get("summit_title", "THE SUMMIT")),
+		"pos": _summit_pos + Vector3(0.0, 0.2, -3.0),
+		"progress": 1.0,
+	})
+
+	# 6. Spawn standard slope hazards (boulders & slip zones).
+	if enable_rolling_hazards:
+		var boulder_ts: Array = cfg.get("boulder_ts", [0.22, 0.40, 0.58, 0.76, 0.91])
+		for idx_b in range(boulder_ts.size()):
+			var bt := float(boulder_ts[idx_b])
+			var bz := Z_START - bt * total_length
+			spawn_rolling_boulder_spawner(bz, lerpf(6.5, 4.0, bt), 2 if bt < 0.5 else 3)
+
+	if enable_slip_zones:
+		var slip_ts: Array = cfg.get("slip_ts", [0.20, 0.38, 0.56, 0.74, 0.89])
+		for st_var in slip_ts:
+			var st := float(st_var)
+			var sz := Z_START - st * total_length
+			spawn_slip_zone(sz, lerpf(22.0, 32.0, st))
+
+	# 7. Populate subclass scenic world & bespoke obstacles!
+	_populate_level_scenery(_props_root)
+	_populate_level_hazards(_hazards_root)
+
+
+func _compute_spine() -> void:
+	_spine_z.resize(SPINE_SAMPLES + 1)
+	_spine_x.resize(SPINE_SAMPLES + 1)
+	_spine_y.resize(SPINE_SAMPLES + 1)
+	_spine_slope.resize(SPINE_SAMPLES + 1)
+
+	# Build warped progress curve so every milestone has a gentle flat rest terrace (~14m long).
+	var raw_y: PackedFloat32Array = PackedFloat32Array()
+	raw_y.resize(SPINE_SAMPLES + 1)
+
+	var accum := 0.0
+	raw_y[0] = 0.0
+	var dt := 1.0 / float(SPINE_SAMPLES)
+	for i in range(1, SPINE_SAMPLES + 1):
+		var t_prev := float(i - 1) * dt
+		var t_curr := float(i) * dt
+		var t_mid := 0.5 * (t_prev + t_curr)
+		var base_dy := _eval_height_curve(t_curr) - _eval_height_curve(t_prev)
+
+		# Smoothly flatten slope near StartPad (t < 0.015) and around each milestone terrace.
+		var flat_mult := 1.0
+		if t_mid < 0.02:
+			flat_mult = smoothstep(0.0, 0.02, t_mid)
+		for mt in _milestone_ts:
+			var d := absf(t_mid - mt)
+			var terrace_half_t := 7.5 / maxf(100.0, total_length)
+			if d < terrace_half_t * 1.8:
+				var f := smoothstep(terrace_half_t * 0.55, terrace_half_t * 1.8, d)
+				flat_mult = minf(flat_mult, lerpf(0.04, 1.0, f))
+
+		accum += maxf(0.0, base_dy) * flat_mult
+		raw_y[i] = accum
+
+	var norm_scale := total_height / maxf(0.001, accum)
+	for i in range(SPINE_SAMPLES + 1):
+		var t := float(i) * dt
+		_spine_z[i] = Z_START - t * total_length
+		# Smoothly blend X away from 0 so StartPad meets the hill seamlessly!
+		var x_blend := smoothstep(0.0, 0.04, t)
+		_spine_x[i] = _eval_center_x(t) * x_blend
+		_spine_y[i] = raw_y[i] * norm_scale
+
+	var step_dz := total_length / float(SPINE_SAMPLES)
+	for i in range(SPINE_SAMPLES + 1):
+		var i0 := maxi(0, i - 1)
+		var i1 := mini(SPINE_SAMPLES, i + 1)
+		var dy := _spine_y[i1] - _spine_y[i0]
+		var dz := float(i1 - i0) * step_dz
+		_spine_slope[i] = atan2(dy, maxf(0.001, dz))
+
+
+func sample_spine(z: float) -> Dictionary:
+	if _spine_z.is_empty():
+		return {
+			"x": 0.0, "y": 0.0, "z": z, "slope_rad": 0.0,
+			"half_width": path_half_width, "progress": 0.0,
+			"normal": Vector3.UP, "forward": Vector3.FORWARD, "right": Vector3.RIGHT,
+		}
+	var t := clampf((Z_START - z) / maxf(1.0, total_length), 0.0, 1.0)
+	var f_idx := t * float(SPINE_SAMPLES)
+	var i0 := clampi(int(floor(f_idx)), 0, SPINE_SAMPLES - 1)
+	var i1 := i0 + 1
+	var frac := clampf(f_idx - float(i0), 0.0, 1.0)
+
+	var x := lerpf(_spine_x[i0], _spine_x[i1], frac)
+	var y := lerpf(_spine_y[i0], _spine_y[i1], frac)
+	var slope := lerpf(_spine_slope[i0], _spine_slope[i1], frac)
+
+	var dx := _spine_x[i1] - _spine_x[i0]
+	var dy := _spine_y[i1] - _spine_y[i0]
+	var dz := _spine_z[i1] - _spine_z[i0]
+	var fwd := Vector3(dx, dy, dz).normalized()
+	if not fwd.is_finite() or fwd.length_squared() < 0.01:
+		fwd = Vector3(0.0, sin(slope), -cos(slope)).normalized()
+	var right := fwd.cross(Vector3.UP).normalized()
+	if right.length_squared() < 0.01:
+		right = Vector3.RIGHT
+	var normal := right.cross(fwd).normalized()
+	if normal.y < 0.0:
+		normal = -normal
+
+	return {
+		"x": x,
+		"y": y,
+		"z": z,
+		"slope_rad": slope,
+		"half_width": path_half_width,
+		"progress": t,
+		"normal": normal,
+		"forward": fwd,
+		"right": right,
+	}
+
+
+func _build_ribbon_terrain(cfg: Dictionary) -> void:
+	var path_col: Color = cfg.get("path_color", Color(0.54, 0.52, 0.49))
+	var stripe_col: Color = cfg.get("path_stripe_color", path_col.lightened(0.18))
+	var shoulder_col: Color = cfg.get("shoulder_color", path_col.darkened(0.20))
+	var slope_col: Color = cfg.get("slope_color", Color(0.32, 0.46, 0.28))
+	var cliff_col: Color = cfg.get("cliff_color", slope_col.darkened(0.32))
+	var curb_h := float(cfg.get("guard_curb_height", 0.34))
+	var hw := path_half_width
+
+	# 13 cross-section profile points (left cliff -> left slope -> curb -> road -> center -> road -> curb -> right slope -> right cliff)
+	var x_offsets: Array[float] = [
+		-hw - 42.0, -hw - 20.0, -hw - 7.5, -hw - 1.4, -hw - 0.55,
+		-hw + 0.1, 0.0, hw - 0.1,
+		hw + 0.55, hw + 1.4, hw + 7.5, hw + 20.0, hw + 42.0
+	]
+	var y_offsets: Array[float] = [
+		-26.0, -9.5, -2.6, 0.15, curb_h,
+		0.0, 0.0, 0.0,
+		curb_h, 0.15, -2.6, -9.5, -26.0
+	]
+
+	var cols := x_offsets.size()
+	var rows := SPINE_SAMPLES + 1
+
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	var grid_verts: Array[Vector3] = []
+	var grid_cols: Array[Color] = []
+	var grid_uvs: Array[Vector2] = []
+	grid_verts.resize(rows * cols)
+	grid_cols.resize(rows * cols)
+	grid_uvs.resize(rows * cols)
+
+	for r in range(rows):
+		var cx := _spine_x[r]
+		var cy := _spine_y[r]
+		var cz := _spine_z[r]
+		var t := float(r) / float(SPINE_SAMPLES)
+		var stripe_band := (r % 6 == 0 or r % 6 == 1)
+
+		# Subtle organic mountain noise ONLY on outer flanking terrain (never on playable road!)
+		for c in range(cols):
+			var ox := x_offsets[c]
+			var oy := y_offsets[c]
+			if c <= 2 or c >= cols - 3:
+				var ridge := sin(cz * 0.075 + ox * 0.11) * 1.9 + cos(cz * 0.17 - ox * 0.06) * 0.95
+				oy += ridge
+
+			var v := Vector3(cx + ox, cy + oy, cz)
+			var col := path_col
+			if c == 6:
+				col = stripe_col if stripe_band else path_col
+			elif c == 5 or c == 7:
+				col = path_col.darkened(0.04 if (r % 2 == 0) else 0.0)
+			elif c == 4 or c == 8 or c == 3 or c == 9:
+				col = shoulder_col
+			elif c == 2 or c == 10:
+				col = slope_col.lerp(shoulder_col, 0.25)
+			elif c == 1 or c == 11:
+				col = slope_col.darkened(0.08 + 0.06 * sin(t * 24.0))
+			else:
+				col = cliff_col
+
+			var idx := r * cols + c
+			grid_verts[idx] = v
+			grid_cols[idx] = col
+			grid_uvs[idx] = Vector2(float(c) / float(cols - 1), t * 60.0)
+
+	var col_faces := PackedVector3Array()
+	col_faces.resize((rows - 1) * (cols - 1) * 6)
+	var f_ptr := 0
+
+	for r in range(rows - 1):
+		for c in range(cols - 1):
+			var i00 := r * cols + c
+			var i10 := r * cols + (c + 1)
+			var i01 := (r + 1) * cols + c
+			var i11 := (r + 1) * cols + (c + 1)
+
+			var v00 := grid_verts[i00]
+			var v10 := grid_verts[i10]
+			var v01 := grid_verts[i01]
+			var v11 := grid_verts[i11]
+
+			# Triangle 1 (upward normal: +X crossed with -Z gives +Y)
+			st.set_color(grid_cols[i00]); st.set_uv(grid_uvs[i00]); st.add_vertex(v00)
+			st.set_color(grid_cols[i01]); st.set_uv(grid_uvs[i01]); st.add_vertex(v01)
+			st.set_color(grid_cols[i10]); st.set_uv(grid_uvs[i10]); st.add_vertex(v10)
+
+			# Triangle 2
+			st.set_color(grid_cols[i10]); st.set_uv(grid_uvs[i10]); st.add_vertex(v10)
+			st.set_color(grid_cols[i01]); st.set_uv(grid_uvs[i01]); st.add_vertex(v01)
+			st.set_color(grid_cols[i11]); st.set_uv(grid_uvs[i11]); st.add_vertex(v11)
+
+			col_faces[f_ptr] = v00; col_faces[f_ptr + 1] = v01; col_faces[f_ptr + 2] = v10
+			col_faces[f_ptr + 3] = v10; col_faces[f_ptr + 4] = v01; col_faces[f_ptr + 5] = v11
+			f_ptr += 6
+
+	st.index()
+	st.generate_normals()
+	var mesh := st.commit()
+
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = float(cfg.get("roughness", 0.88))
+	mat.metallic = float(cfg.get("metallic", 0.04))
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if mesh.get_surface_count() > 0:
+		mesh.surface_set_material(0, mat)
+
+	var mi := MeshInstance3D.new()
+	mi.name = "LongHillMesh"
+	mi.mesh = mesh
+	mi.material_override = mat
+	_course_root.add_child(mi)
+
+	var body := StaticBody3D.new()
+	body.name = "LongHillCollision"
+	body.collision_layer = 1
+	body.collision_mask = 0
+	body.physics_material_override = _phys_ground
+	var shape := ConcavePolygonShape3D.new()
+	shape.set_faces(col_faces)
+	var col_node := CollisionShape3D.new()
+	col_node.shape = shape
+	body.add_child(col_node)
+	_course_root.add_child(body)
+
+
+func _spawn_milestone_mascot(
+	milestone_idx: int,
+	title: String,
+	pos: Vector3,
+	mascot_name: String,
+	quote: String,
+	cheer_quotes: Array[String],
+	accent: Color,
+	bubble_h: float
+) -> Node3D:
+	var mascot := MilestoneMascotScript.new()
+	mascot.name = "Mascot_%d" % milestone_idx
+	mascot.position = pos
+	_course_root.add_child(mascot)
+	var visual := _create_mascot_visual(milestone_idx)
+	mascot.setup(mascot_name, milestone_idx, title, quote, cheer_quotes, visual, accent, bubble_h)
+	mascot.configure_player(_player_node)
+	mascot.mascot_greeted.connect(_on_mascot_greeted)
+	_mascots.append(mascot)
+	return mascot
+
+
+func _on_mascot_greeted(m_idx: int, title: String, m_name: String, message: String) -> void:
+	milestone_reached.emit(m_idx, title, m_name, message)
+
+
+func _build_summit_plaza(
+	cfg: Dictionary,
+	summit_pos: Vector3,
+	mascot_name: String,
+	mascot_accent: Color,
+	bubble_h: float
+) -> void:
+	var pad_len := 18.0
+	var pad_w := path_half_width * 2.0 + 6.0
+	var pad_center := summit_pos + Vector3(0.0, -1.0, -pad_len * 0.5)
+	var accent_col: Color = cfg.get("summit_accent", Color(0.98, 0.82, 0.22))
+	var summit_mat := make_mat(accent_col, 0.35, 0.45)
+
+	var summit := add_box(_course_root, pad_center, Vector3(pad_w, 2.0, pad_len), summit_mat, Vector3.ZERO, true)
+	summit.name = "SummitPad"
+
+	# Grand Victory Arch + Flagpole + Beacon Light
+	var pillar_mat := make_mat(accent_col.lightened(0.15), 0.28, 0.55, accent_col, 0.35)
+	add_cylinder(summit, Vector3(-5.0, 4.5, -3.5), 0.48, 0.62, 7.0, pillar_mat)
+	add_cylinder(summit, Vector3(5.0, 4.5, -3.5), 0.48, 0.62, 7.0, pillar_mat)
+	add_box(summit, Vector3(0.0, 8.2, -3.5), Vector3(11.6, 1.0, 1.3), pillar_mat)
+
+	var flag_mat := make_mat(mascot_accent, 0.4, 0.1, mascot_accent, 0.45)
+	add_cylinder(summit, Vector3(0.0, 10.6, -3.5), 0.09, 0.11, 4.4, make_mat(Color(0.25, 0.25, 0.28), 0.3, 0.8))
+	add_box(summit, Vector3(1.5, 11.8, -3.5), Vector3(2.8, 1.4, 0.12), flag_mat)
+
+	# Win Area3D trigger
+	var area := Area3D.new()
+	area.name = "SummitArea"
+	area.position = Vector3(0.0, 3.0, 0.0)
+	area.collision_layer = 0
+	area.collision_mask = 2
+	var col := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(pad_w - 2.0, 5.0, pad_len - 2.0)
+	col.shape = shape
+	area.add_child(col)
+	area.body_entered.connect(_on_summit_area_body_entered)
+	summit.add_child(area)
+
+	var summit_sign := str(cfg.get("summit_sign_text", "YOU CONQUERED THE PEAK!\n%.0fm CLIMBED!" % summit_pos.y))
+	spawn_sign(_course_root, summit_pos + Vector3(-5.2, 0.0, -5.0), summit_sign, 18.0)
+
+	var summit_quote := str(cfg.get("summit_mascot_quote", "LEGENDARY! SISYPHUS HIMSELF IS APPLAUDING!"))
+	var summit_title := str(cfg.get("summit_title", "THE SUMMIT"))
+	_spawn_milestone_mascot(
+		6,
+		summit_title,
+		summit_pos + Vector3(4.5, 0.0, -5.0),
+		mascot_name,
+		summit_quote,
+		["YOU MADE IT ALL THE WAY UP!", "THE BOULDER BOWS TO YOUR THIRD LEG!"],
+		mascot_accent,
+		bubble_h + 0.3
+	)
+
+
+func _on_summit_area_body_entered(body: Node3D) -> void:
+	if _summit_emitted:
+		return
+	if body != null and (body.collision_layer & 2) != 0:
+		_summit_emitted = true
+		player_reached_summit.emit()
+
+
+# --- Reusable Spawners & Primitives for All 10 Level Subclasses ---
+
+func spawn_sign(parent: Node3D, pos: Vector3, text: String, yaw_deg: float) -> Node3D:
+	var sign_node := FUNNY_SIGN_SCENE.instantiate() as Node3D
+	if sign_node == null:
+		return null
+	sign_node.position = pos
+	sign_node.rotation_degrees = Vector3(0.0, yaw_deg, 0.0)
+	if "sign_text" in sign_node:
+		sign_node.sign_text = text
+	parent.add_child(sign_node)
+	return sign_node
+
+
+func spawn_rolling_boulder_spawner(z: float, interval: float = 5.2, max_boulders: int = 3) -> Node3D:
+	var sp := sample_spine(z)
+	var spawner := BOULDER_SPAWNER_SCENE.instantiate() as Node3D
+	if spawner == null:
+		return null
+	spawner.position = Vector3(float(sp["x"]), float(sp["y"]) + 1.4, z + 0.6)
+	if "spawn_interval" in spawner:
+		spawner.spawn_interval = interval
+	if "spawn_width" in spawner:
+		spawner.spawn_width = float(sp["half_width"]) * 1.15
+	if "max_active_boulders" in spawner:
+		spawner.max_active_boulders = max_boulders
+	_hazards_root.add_child(spawner)
+	return spawner
+
+
+func spawn_slip_zone(z: float, slide_force: float = 26.0) -> Node3D:
+	var sp := sample_spine(z)
+	var up_n: Vector3 = (sp["normal"] as Vector3).normalized()
+	var fwd_down := -(sp["forward"] as Vector3).normalized()
+	var right_n := up_n.cross(fwd_down).normalized()
+	if right_n.length_squared() < 0.01:
+		right_n = Vector3.RIGHT
+	fwd_down = right_n.cross(up_n).normalized()
+
+	var slip := SLIP_ZONE_SCENE.instantiate() as Node3D
+	if slip == null:
+		return null
+	slip.transform = Transform3D(Basis(right_n, up_n, fwd_down), Vector3(float(sp["x"]), float(sp["y"]) + 0.06, z))
+	slip.scale.x = clampf((float(sp["half_width"]) * 1.35) / 7.5, 0.7, 1.35)
+	if "slide_force" in slip:
+		slip.slide_force = slide_force
+	_hazards_root.add_child(slip)
+	return slip
+
+
+func apply_sky_environment(world_env: WorldEnvironment, sun: DirectionalLight3D, cfg: Dictionary) -> void:
+	if _level_env == null:
+		var sky_mat := ProceduralSkyMaterial.new()
+		sky_mat.sky_top_color = cfg.get("sky_top", Color(0.18, 0.45, 0.85))
+		sky_mat.sky_horizon_color = cfg.get("sky_horizon", Color(0.68, 0.82, 0.94))
+		sky_mat.ground_bottom_color = cfg.get("ground_bottom", Color(0.18, 0.22, 0.20))
+		sky_mat.ground_horizon_color = cfg.get("ground_horizon", Color(0.48, 0.56, 0.58))
+		sky_mat.sun_angle_max = float(cfg.get("sun_angle_max", 22.0))
+		sky_mat.energy_multiplier = float(cfg.get("sky_energy", 1.1))
+
+		var sky := Sky.new()
+		sky.sky_material = sky_mat
+
+		var env := Environment.new()
+		env.background_mode = Environment.BG_SKY
+		env.sky = sky
+		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.ambient_light_color = cfg.get("ambient_color", Color(0.55, 0.62, 0.72))
+		env.ambient_light_energy = float(cfg.get("ambient_energy", 0.65))
+		env.tonemap_mode = Environment.TONE_MAPPER_ACES
+		env.fog_enabled = bool(cfg.get("fog_enabled", true))
+		env.fog_light_color = cfg.get("fog_color", Color(0.66, 0.76, 0.86))
+		env.fog_density = float(cfg.get("fog_density", 0.0022))
+		env.fog_aerial_perspective = float(cfg.get("fog_aerial", 0.45))
+		env.glow_enabled = bool(cfg.get("glow_enabled", true))
+		env.glow_intensity = float(cfg.get("glow_intensity", 0.55))
+		env.glow_bloom = float(cfg.get("glow_bloom", 0.16))
+		_level_env = env
+
+	if world_env != null:
+		world_env.environment = _level_env
+
+	if sun != null:
+		sun.light_color = cfg.get("sun_color", Color(1.0, 0.95, 0.86))
+		sun.light_energy = float(cfg.get("sun_energy", 1.35))
+		sun.shadow_enabled = true
+		sun.rotation_degrees = cfg.get("sun_rot_deg", Vector3(-38.0, 28.0, 0.0))
+
+
+func make_mat(
+	color: Color,
+	roughness: float = 0.85,
+	metallic: float = 0.0,
+	emission: Color = Color.BLACK,
+	emission_energy: float = 0.0,
+	alpha: float = 1.0
+) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(color.r, color.g, color.b, alpha)
+	m.roughness = roughness
+	m.metallic = metallic
+	if emission_energy > 0.001:
+		m.emission_enabled = true
+		m.emission = emission
+		m.emission_energy_multiplier = emission_energy
+	if alpha < 0.99:
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	return m
+
+
+func add_box(
+	parent: Node3D,
+	pos: Vector3,
+	box_size: Vector3,
+	mat: Material,
+	rot_deg: Vector3 = Vector3.ZERO,
+	with_collision: bool = false
+) -> Node3D:
+	var bm := BoxMesh.new()
+	bm.size = box_size
+	var mi := MeshInstance3D.new()
+	mi.mesh = bm
+	mi.material_override = mat
+	if not with_collision:
+		mi.position = pos
+		mi.rotation_degrees = rot_deg
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(mi)
+		return mi
+
+	var body := StaticBody3D.new()
+	body.position = pos
+	body.rotation_degrees = rot_deg
+	body.collision_layer = 1
+	body.collision_mask = 0
+	body.physics_material_override = _phys_ground
+	var col := CollisionShape3D.new()
+	var sh := BoxShape3D.new()
+	sh.size = box_size
+	col.shape = sh
+	body.add_child(col)
+	body.add_child(mi)
+	parent.add_child(body)
+	return body
+
+
+func add_cylinder(
+	parent: Node3D,
+	pos: Vector3,
+	top_r: float,
+	bot_r: float,
+	height: float,
+	mat: Material,
+	rot_deg: Vector3 = Vector3.ZERO,
+	with_collision: bool = false
+) -> Node3D:
+	var cm := CylinderMesh.new()
+	cm.top_radius = top_r
+	cm.bottom_radius = bot_r
+	cm.height = height
+	cm.radial_segments = 14
+	var mi := MeshInstance3D.new()
+	mi.mesh = cm
+	mi.material_override = mat
+	if not with_collision:
+		mi.position = pos
+		mi.rotation_degrees = rot_deg
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(mi)
+		return mi
+
+	var body := StaticBody3D.new()
+	body.position = pos
+	body.rotation_degrees = rot_deg
+	body.collision_layer = 1
+	body.collision_mask = 0
+	body.physics_material_override = _phys_ground
+	var col := CollisionShape3D.new()
+	var sh := CylinderShape3D.new()
+	sh.radius = maxf(top_r, bot_r)
+	sh.height = height
+	col.shape = sh
+	body.add_child(col)
+	body.add_child(mi)
+	parent.add_child(body)
+	return body
+
+
+func add_sphere(
+	parent: Node3D,
+	pos: Vector3,
+	radius: float,
+	mat: Material,
+	scale_vec: Vector3 = Vector3.ONE,
+	with_collision: bool = false
+) -> Node3D:
+	var sm := SphereMesh.new()
+	sm.radius = radius
+	sm.height = radius * 2.0
+	sm.radial_segments = 14
+	sm.rings = 8
+	var mi := MeshInstance3D.new()
+	mi.mesh = sm
+	mi.material_override = mat
+	mi.scale = scale_vec
+	if not with_collision:
+		mi.position = pos
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(mi)
+		return mi
+
+	var body := StaticBody3D.new()
+	body.position = pos
+	body.collision_layer = 1
+	body.collision_mask = 0
+	body.physics_material_override = _phys_ground
+	var col := CollisionShape3D.new()
+	var sh := SphereShape3D.new()
+	sh.radius = radius * maxf(scale_vec.x, maxf(scale_vec.y, scale_vec.z))
+	col.shape = sh
+	body.add_child(col)
+	body.add_child(mi)
+	parent.add_child(body)
+	return body
+
+
+func add_capsule(
+	parent: Node3D,
+	pos: Vector3,
+	radius: float,
+	height: float,
+	mat: Material,
+	rot_deg: Vector3 = Vector3.ZERO
+) -> MeshInstance3D:
+	var cm := CapsuleMesh.new()
+	cm.radius = radius
+	cm.height = height
+	var mi := MeshInstance3D.new()
+	mi.mesh = cm
+	mi.material_override = mat
+	mi.position = pos
+	mi.rotation_degrees = rot_deg
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
+
+
+func add_prism(
+	parent: Node3D,
+	pos: Vector3,
+	size: Vector3,
+	mat: Material,
+	rot_deg: Vector3 = Vector3.ZERO
+) -> MeshInstance3D:
+	var pm := PrismMesh.new()
+	pm.size = size
+	var mi := MeshInstance3D.new()
+	mi.mesh = pm
+	mi.material_override = mat
+	mi.position = pos
+	mi.rotation_degrees = rot_deg
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return mi
