@@ -39,10 +39,10 @@ mesh = SubResource("Mesh_board")
 
 [node name="Label3D" type="Label3D" parent="Board"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.075)
-pixel_size = 0.0085
+pixel_size = 0.0045
 text = "KEEP DRAGGING
 YOUR LEG"
-font_size = 40
-outline_size = 8
+font_size = 34
+outline_size = 6
 autowrap_mode = 3
-width = 260.0
+width = 460.0
