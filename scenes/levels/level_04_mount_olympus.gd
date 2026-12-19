@@ -31,6 +31,10 @@ func _build_level() -> void:
 		"crack_emission_color": Color(1.0, 0.84, 0.35),
 		"crack_emission_strength": 0.35,
 		"guard_curb_height": 0.38,
+		"off_path_margin": 0.85,
+		"fall_depth_margin": 2.9,
+		"pad_edge_margin": 0.48,
+		"off_path_death_reason": "CAST OFF THE SACRED WAY! BACK TO TARTARUS!",
 		# White-and-gold veined Greek marble road, gilded bronze centerline, fluted curbs,
 		# terraced olive-stone slopes & dramatic Aegean cliff edges.
 		"path_color": Color(0.92, 0.89, 0.83),
