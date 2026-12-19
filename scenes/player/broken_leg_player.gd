@@ -25,6 +25,7 @@ const SCHEME_CLASSES := [
 	SCHEME_10,
 ]
 
+const DEFAULT_SCHEME_INDEX: int = 3
 const YOUNG_WALK_CRAWL_SCRIPT = preload("res://scenes/player/controls/young_walk_crawl.gd")
 
 enum AgeStage {
@@ -98,7 +99,7 @@ var _is_dismembered: bool = false
 var _pending_joint_reattach: bool = false
 var _last_teleport_xform: Transform3D = Transform3D.IDENTITY
 var _age_stage: int = AgeStage.MIDDLE_AGE
-var _saved_adult_scheme_index: int = 0
+var _saved_adult_scheme_index: int = DEFAULT_SCHEME_INDEX
 var _third_leg_collision_cache: Dictionary = {}
 var _red_fx_root: Node3D = null
 var _red_particles: Array[Dictionary] = []
@@ -146,7 +147,7 @@ func _ready() -> void:
 	_cache_rig_joints()
 
 	if _active_scheme == null:
-		set_control_scheme(0)
+		set_control_scheme(DEFAULT_SCHEME_INDEX)
 
 
 func _apply_masses() -> void:
@@ -174,13 +175,13 @@ func set_age_stage(stage: int) -> Dictionary:
 				"name": str(YOUNG_WALK_CRAWL_SCRIPT.get_display_name()),
 				"help": str(YOUNG_WALK_CRAWL_SCRIPT.get_controls_help()),
 			}
-		return set_control_scheme(maxi(0, _scheme_index))
+		return set_control_scheme(_scheme_index if _scheme_index >= 0 else DEFAULT_SCHEME_INDEX)
 
 	_age_stage = clamped_stage
 
 	if _age_stage == AgeStage.YOUNG:
 		# Save adult scheme so toggling back restores it seamlessly.
-		_saved_adult_scheme_index = maxi(0, _scheme_index)
+		_saved_adult_scheme_index = _scheme_index if _scheme_index >= 0 else DEFAULT_SCHEME_INDEX
 		_set_third_leg_enabled(false)
 		if _active_scheme != null:
 			_active_scheme.deactivate(self)
@@ -193,7 +194,8 @@ func set_age_stage(stage: int) -> Dictionary:
 		}
 	else:
 		_set_third_leg_enabled(true)
-		return set_control_scheme(_saved_adult_scheme_index)
+		var restore_idx: int = _saved_adult_scheme_index if _saved_adult_scheme_index >= 0 else DEFAULT_SCHEME_INDEX
+		return set_control_scheme(restore_idx)
 
 
 func _set_third_leg_enabled(enabled: bool) -> void:

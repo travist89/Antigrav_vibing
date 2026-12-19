@@ -41,27 +41,36 @@ Everyone working on this repo needs the same core toolchain so scenes, physics, 
 
 ---
 
-## Controls
+## Controls (Default: Mario 64 Arcade — `F4`)
 | Input | Action |
 | :--- | :--- |
-| `Left-Click & Drag` | Grab & sling your giant third leg **or** grab a Wheelbarrow / tool |
-| `F` | Snap-load / unload your giant third leg into a nearby **Wheelbarrow Power-Up** (`+95%` speed, `-78%` leg weight, powered uphill drive!) |
-| `W / A / S / D` | Crawl your stubby body uphill / drive powered wheelbarrow |
-| `SHIFT` (hold) | Brace / anchor your torso for extra drag leverage |
-| `SPACE` | **Wheelbarrow Turbo Surge** (when docked) or quick heave on foot |
-| `Q / E` | Whip the third leg left / right |
-| `Right-Click Drag` + `Scroll` | Orbit & zoom camera |
-| `R` | Respawn player & reset wheelbarrows |
+| `W / A / S / D` | Crisp camera-relative run / climb (or drive docked wheelbarrow) |
+| `SPACE` | **Jump & Double-Jump** (on foot) / **Wheelbarrow Turbo Surge** (when docked) |
+| `Right-Click Drag` + `Scroll` | Global WoW-style camera orbit & zoom (works across all 10 control schemes) |
+| `F` | Snap-load / unload your giant third leg into a nearby **Wheelbarrow Power-Up** |
+| `ESC` or `P` *(aliases: `~`, `F12`)* | Open / close the **6-Tab Game & Debug Menu** (`Levels`, `Character`, `Controls`, `Visuals`, `Physics`, `Audio & UI`) |
+| `PgUp` / `PgDn` | Cycle live across all **11 Sisyphus Hills** (Egypt Pyramid + 10 mega-long climbs) |
+| `F1` – `F10` | Hot-swap between all 10 control schemes live |
+| `0` – `5` / `Tab` | Hot-swap character models live (select Young vs. Middle Age in `ESC → Character`) |
+| `[` / `]` | Cycle Egypt art styles on Level 0 (`0` = 6x4K Egypt sky, `7` = Scorpion King default) |
+| `V` / `Shift+V` | Mute audio / hot-reload & test custom squad voice clips |
+| `R` | Respawn player & reset course hazards/wheelbarrows |
 
 ---
 
 ## Project Structure (Modular for Squad Collab)
 - `project.godot` — Godot 4.6.1 project config (Forward Plus + Jolt Physics + Input Map)
-- `scenes/main.tscn` — Main level wrapper (lighting, sky, hill, player, HUD)
-- `scenes/player/broken_leg_player.tscn` — Stubby torso (2 normal stubby legs + 3-segment giant broken third leg via `Generic6DOFJoint3D`) + LMB drag physics + camera rig
-- `scenes/props/wheelbarrow.tscn` — Physics-simulated rolling wheelbarrow tool (drop your giant third leg in the tray and haul it uphill!)
-- `scenes/level/sisyphus_hill.tscn` — Multi-stage hill course, ledges, boulders, wheelbarrows, summit flag
-- `scenes/ui/hud.tscn` — Altitude, Best, Painful Tumbles, Drag/Heave bar, Wheelbarrow badge, Controls
+- `scenes/main.tscn` / `scenes/main.gd` — Main wrapper (lighting, sky, level manager, player, afterlife, HUD, debug console)
+- `scenes/player/` — Player rig (`broken_leg_player.*`), 6 character models + Young/Middle Age variants (`prototypes/`), and 10 hot-swappable control schemes (`controls/`)
+- `scenes/level/` — **Level 0:** Chef's procedural Egypt Pyramid hill, terrain/grass shaders, and off-path boundary monitor
+- `scenes/levels/` — **Levels 1–10:** 10 mega-long (540m–640m) Sisyphus hills (`sisyphus_level_base.gd`), animated milestone mascots (`milestone_mascot.gd`), and `level_manager.gd`
+- `scenes/afterlife/` — Duat underworld crossing with Osiris ferryman, 32 swimming river creatures, caustic riverbed, and water-death swarm
+- `scenes/obstacles/` & `scenes/props/` — Wheelbarrow power-up, auto-fitting signs, rolling boulders, slip zones, NPCs, and 7-tier biting hazards
+- `scenes/art/` — 10 Mummy-2 / Egypt art direction presets (for Level 0)
+- `scenes/audio/` & `assets/audio/` — Autoloaded `SfxManager` + disk auto-loading squad voice packs (`assets/audio/voice/`)
+- `scenes/ui/` — HUD, afterlife overlay, and redesigned 6-tab `ESC` Game & Debug Menu (`debug_menu.gd`)
+
+See [CHANGELOG.md](./CHANGELOG.md) for recent build notes and upcoming priorities.
 
 ---
 
