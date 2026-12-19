@@ -1,0 +1,169 @@
+[gd_scene load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://scenes/obstacles/wobbly_bridge.gd" id="1_bridge"]
+
+[sub_resource type="PhysicsMaterial" id="PhysMat_wood"]
+friction = 0.95
+bounce = 0.04
+
+[sub_resource type="StandardMaterial3D" id="Mat_plank"]
+albedo_color = Color(0.54, 0.36, 0.19, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="Mat_post"]
+albedo_color = Color(0.36, 0.24, 0.13, 1)
+roughness = 0.92
+
+[sub_resource type="StandardMaterial3D" id="Mat_rope"]
+albedo_color = Color(0.76, 0.66, 0.44, 1)
+roughness = 0.95
+
+[sub_resource type="BoxShape3D" id="Shape_plank"]
+size = Vector3(4.4, 0.32, 3.2)
+
+[sub_resource type="BoxMesh" id="Mesh_plank"]
+material = SubResource("Mat_plank")
+size = Vector3(4.4, 0.32, 3.2)
+
+[sub_resource type="BoxMesh" id="Mesh_post"]
+material = SubResource("Mat_post")
+size = Vector3(0.28, 1.8, 0.28)
+
+[sub_resource type="BoxMesh" id="Mesh_rope"]
+material = SubResource("Mat_rope")
+size = Vector3(0.08, 0.08, 13.8)
+
+[node name="WobblyBridge" type="Node3D"]
+script = ExtResource("1_bridge")
+
+[node name="AnchorFrame" type="StaticBody3D" parent="."]
+collision_layer = 1
+collision_mask = 0
+
+[node name="PostFL" type="MeshInstance3D" parent="AnchorFrame"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.35, 0.8, 6.8)
+mesh = SubResource("Mesh_post")
+
+[node name="PostFR" type="MeshInstance3D" parent="AnchorFrame"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.35, 0.8, 6.8)
+mesh = SubResource("Mesh_post")
+
+[node name="PostBL" type="MeshInstance3D" parent="AnchorFrame"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.35, 0.8, -6.8)
+mesh = SubResource("Mesh_post")
+
+[node name="PostBR" type="MeshInstance3D" parent="AnchorFrame"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.35, 0.8, -6.8)
+mesh = SubResource("Mesh_post")
+
+[node name="RopeLeft" type="MeshInstance3D" parent="AnchorFrame"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.35, 1.35, 0)
+mesh = SubResource("Mesh_rope")
+
+[node name="RopeRight" type="MeshInstance3D" parent="AnchorFrame"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.35, 1.35, 0)
+mesh = SubResource("Mesh_rope")
+
+[node name="Plank1" type="RigidBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 5.1)
+collision_layer = 1
+collision_mask = 6
+mass = 16.0
+physics_material_override = SubResource("PhysMat_wood")
+linear_damp = 2.0
+angular_damp = 2.6
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Plank1"]
+shape = SubResource("Shape_plank")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Plank1"]
+mesh = SubResource("Mesh_plank")
+
+[node name="Plank2" type="RigidBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1.7)
+collision_layer = 1
+collision_mask = 6
+mass = 16.0
+physics_material_override = SubResource("PhysMat_wood")
+linear_damp = 2.0
+angular_damp = 2.6
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Plank2"]
+shape = SubResource("Shape_plank")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Plank2"]
+mesh = SubResource("Mesh_plank")
+
+[node name="Plank3" type="RigidBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1.7)
+collision_layer = 1
+collision_mask = 6
+mass = 16.0
+physics_material_override = SubResource("PhysMat_wood")
+linear_damp = 2.0
+angular_damp = 2.6
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Plank3"]
+shape = SubResource("Shape_plank")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Plank3"]
+mesh = SubResource("Mesh_plank")
+
+[node name="Plank4" type="RigidBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -5.1)
+collision_layer = 1
+collision_mask = 6
+mass = 16.0
+physics_material_override = SubResource("PhysMat_wood")
+linear_damp = 2.0
+angular_damp = 2.6
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Plank4"]
+shape = SubResource("Shape_plank")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Plank4"]
+mesh = SubResource("Mesh_plank")
+
+[node name="Joint1" type="Generic6DOFJoint3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 5.1)
+node_a = NodePath("../AnchorFrame")
+node_b = NodePath("../Plank1")
+angular_limit_x/lower_angle = -0.18
+angular_limit_x/upper_angle = 0.18
+angular_limit_y/lower_angle = -0.05
+angular_limit_y/upper_angle = 0.05
+angular_limit_z/lower_angle = -0.34
+angular_limit_z/upper_angle = 0.34
+
+[node name="Joint2" type="Generic6DOFJoint3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1.7)
+node_a = NodePath("../AnchorFrame")
+node_b = NodePath("../Plank2")
+angular_limit_x/lower_angle = -0.22
+angular_limit_x/upper_angle = 0.22
+angular_limit_y/lower_angle = -0.05
+angular_limit_y/upper_angle = 0.05
+angular_limit_z/lower_angle = -0.42
+angular_limit_z/upper_angle = 0.42
+
+[node name="Joint3" type="Generic6DOFJoint3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1.7)
+node_a = NodePath("../AnchorFrame")
+node_b = NodePath("../Plank3")
+angular_limit_x/lower_angle = -0.22
+angular_limit_x/upper_angle = 0.22
+angular_limit_y/lower_angle = -0.05
+angular_limit_y/upper_angle = 0.05
+angular_limit_z/lower_angle = -0.42
+angular_limit_z/upper_angle = 0.42
+
+[node name="Joint4" type="Generic6DOFJoint3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -5.1)
+node_a = NodePath("../AnchorFrame")
+node_b = NodePath("../Plank4")
+angular_limit_x/lower_angle = -0.18
+angular_limit_x/upper_angle = 0.18
+angular_limit_y/lower_angle = -0.05
+angular_limit_y/upper_angle = 0.05
+angular_limit_z/lower_angle = -0.34
+angular_limit_z/upper_angle = 0.34

@@ -1,7 +1,11 @@
-[gd_scene load_steps=22 format=3]
+[gd_scene load_steps=32 format=3]
 
 [ext_resource type="Script" path="res://scenes/level/sisyphus_hill.gd" id="1_hill"]
 [ext_resource type="PackedScene" path="res://scenes/props/wheelbarrow.tscn" id="2_wb"]
+[ext_resource type="PackedScene" path="res://scenes/obstacles/funny_sign.tscn" id="3_sign"]
+[ext_resource type="PackedScene" path="res://scenes/obstacles/slip_zone.tscn" id="4_slip"]
+[ext_resource type="PackedScene" path="res://scenes/obstacles/wobbly_bridge.tscn" id="5_bridge"]
+[ext_resource type="PackedScene" path="res://scenes/obstacles/rolling_boulder_spawner.tscn" id="6_spawner"]
 
 [sub_resource type="PhysicsMaterial" id="PhysicsMaterial_ground"]
 friction = 0.85
@@ -17,6 +21,10 @@ roughness = 0.95
 [sub_resource type="StandardMaterial3D" id="Mat_rock"]
 albedo_color = Color(0.44, 0.45, 0.48, 1)
 roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="Mat_alpine"]
+albedo_color = Color(0.52, 0.57, 0.64, 1)
+roughness = 0.85
 
 [sub_resource type="StandardMaterial3D" id="Mat_gold"]
 albedo_color = Color(0.95, 0.78, 0.2, 1)
@@ -77,25 +85,46 @@ material = SubResource("Mat_rock")
 radius = 0.95
 height = 1.9
 
-[sub_resource type="BoxShape3D" id="Shape_summit"]
+[sub_resource type="BoxShape3D" id="Shape_false_summit"]
 size = Vector3(11, 2, 10)
+
+[sub_resource type="BoxMesh" id="Mesh_false_summit"]
+material = SubResource("Mat_grass")
+size = Vector3(11, 2, 10)
+
+[sub_resource type="BoxShape3D" id="Shape_ramp4"]
+size = Vector3(9.5, 2, 22)
+
+[sub_resource type="BoxMesh" id="Mesh_ramp4"]
+material = SubResource("Mat_alpine")
+size = Vector3(9.5, 2, 22)
+
+[sub_resource type="BoxShape3D" id="Shape_ramp5"]
+size = Vector3(10, 2, 26)
+
+[sub_resource type="BoxMesh" id="Mesh_ramp5"]
+material = SubResource("Mat_rock")
+size = Vector3(10, 2, 26)
+
+[sub_resource type="BoxShape3D" id="Shape_summit"]
+size = Vector3(13, 2, 11)
 
 [sub_resource type="BoxMesh" id="Mesh_summit"]
 material = SubResource("Mat_gold")
-size = Vector3(11, 2, 10)
+size = Vector3(13, 2, 11)
 
 [sub_resource type="CylinderMesh" id="Mesh_pole"]
 material = SubResource("Mat_rock")
 top_radius = 0.08
 bottom_radius = 0.08
-height = 4.5
+height = 4.8
 
 [sub_resource type="BoxMesh" id="Mesh_banner"]
 material = SubResource("Mat_flag")
-size = Vector3(1.8, 0.9, 0.08)
+size = Vector3(2.0, 1.0, 0.08)
 
 [sub_resource type="BoxShape3D" id="Shape_summit_trigger"]
-size = Vector3(9, 4, 8)
+size = Vector3(11, 4.5, 9)
 
 [node name="SisyphusHill" type="Node3D"]
 script = ExtResource("1_hill")
@@ -109,6 +138,12 @@ shape = SubResource("Shape_pad")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="StartPad"]
 mesh = SubResource("Mesh_pad")
+
+[node name="Sign_Start" parent="." instance=ExtResource("3_sign")]
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, 4.6, 0.0, -3.4)
+sign_text = "PRESS [F] NEAR
+WHEELBARROW TO
+LOAD 3RD LEG!"
 
 [node name="Ramp1_Warmup" type="StaticBody3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 0.970296, -0.241922, 0, 0.241922, 0.970296, 0, 1.15, -13.5)
@@ -168,6 +203,13 @@ shape = SubResource("Shape_boulder")
 [node name="MeshInstance3D" type="MeshInstance3D" parent="Boulder2"]
 mesh = SubResource("Mesh_boulder")
 
+[node name="RollingBoulderSpawner_Mid" parent="." instance=ExtResource("6_spawner")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 13.8, -46.8)
+spawn_interval = 6.5
+spawn_width = 5.2
+initial_push_speed = 4.5
+max_active_boulders = 2
+
 [node name="HalfwayShelf" type="StaticBody3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 11.6, -50.2)
 physics_material_override = SubResource("PhysicsMaterial_ground")
@@ -177,6 +219,11 @@ shape = SubResource("Shape_shelf")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="HalfwayShelf"]
 mesh = SubResource("Mesh_shelf")
+
+[node name="Sign_Halfway" parent="." instance=ExtResource("3_sign")]
+transform = Transform3D(0.965926, 0, 0.258819, 0, 1, 0, -0.258819, 0, 0.965926, -3.9, 12.6, -49.6)
+sign_text = "HALFWAY THERE!
+(PROBABLY A LIE)"
 
 [node name="Ramp3_SisyphusWall" type="StaticBody3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 0.906308, -0.422618, 0, 0.422618, 0.906308, 0, 16.29, -64.19)
@@ -197,8 +244,94 @@ shape = SubResource("Shape_boulder")
 [node name="MeshInstance3D" type="MeshInstance3D" parent="Boulder3"]
 mesh = SubResource("Mesh_boulder")
 
-[node name="SummitPad" type="StaticBody3D" parent="."]
+[node name="FalseSummitPad" type="StaticBody3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 20.85, -78.4)
+physics_material_override = SubResource("PhysicsMaterial_ground")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="FalseSummitPad"]
+shape = SubResource("Shape_false_summit")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="FalseSummitPad"]
+mesh = SubResource("Mesh_false_summit")
+
+[node name="Sign_FalseSummit" parent="." instance=ExtResource("3_sign")]
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, 4.1, 21.85, -76.2)
+sign_text = "FALSE SUMMIT!
+KEEP CLIMBING ->"
+
+[node name="Sign_Bridge" parent="." instance=ExtResource("3_sign")]
+transform = Transform3D(0.965926, 0, 0.258819, 0, 1, 0, -0.258819, 0, 0.965926, -3.8, 21.85, -82.4)
+sign_text = "OSHA APPROVED
+WOBBLY BRIDGE
+DON'T LOOK DOWN"
+
+[node name="WobblyBridge_Chasm" parent="." instance=ExtResource("5_bridge")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 21.75, -90.4)
+
+[node name="BridgeLandingPad" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 20.85, -101.4)
+physics_material_override = SubResource("PhysicsMaterial_ground")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="BridgeLandingPad"]
+shape = SubResource("Shape_shelf")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="BridgeLandingPad"]
+mesh = SubResource("Mesh_shelf")
+
+[node name="Sign_Slip" parent="." instance=ExtResource("3_sign")]
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, 4.0, 21.85, -104.0)
+sign_text = "SLIPPERY WHEN LEG
+USE [SPACE] TURBO!"
+
+[node name="Ramp4_IceSlipGauntlet" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.927184, -0.374607, 0, 0.374607, 0.927184, 0, 25.04, -115.97)
+physics_material_override = SubResource("PhysicsMaterial_ground")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Ramp4_IceSlipGauntlet"]
+shape = SubResource("Shape_ramp4")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Ramp4_IceSlipGauntlet"]
+mesh = SubResource("Mesh_ramp4")
+
+[node name="SlipZone_Ice1" parent="." instance=ExtResource("4_slip")]
+transform = Transform3D(1, 0, 0, 0, 0.927184, -0.374607, 0, 0.374607, 0.927184, 0, 25.98, -115.6)
+slide_force = 32.0
+side_wobble_force = 11.0
+
+[node name="BoulderAlleyShelf" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 29.1, -129.8)
+physics_material_override = SubResource("PhysicsMaterial_ground")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="BoulderAlleyShelf"]
+shape = SubResource("Shape_shelf")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="BoulderAlleyShelf"]
+mesh = SubResource("Mesh_shelf")
+
+[node name="Sign_Boulders" parent="." instance=ExtResource("3_sign")]
+transform = Transform3D(0.965926, 0, 0.258819, 0, 1, 0, -0.258819, 0, 0.965926, -4.0, 30.1, -132.4)
+sign_text = "BOULDER ALLEY
+WATCH YOUR SHIN!"
+
+[node name="Ramp5_BoulderAlley" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.898794, -0.438371, 0, 0.438371, 0.898794, 0, 34.9, -145.92)
+physics_material_override = SubResource("PhysicsMaterial_ground")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Ramp5_BoulderAlley"]
+shape = SubResource("Shape_ramp5")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Ramp5_BoulderAlley"]
+mesh = SubResource("Mesh_ramp5")
+
+[node name="RollingBoulderSpawner_Alley" parent="." instance=ExtResource("6_spawner")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 42.7, -156.2)
+spawn_interval = 3.8
+spawn_width = 6.2
+initial_push_speed = 6.5
+max_active_boulders = 5
+
+[node name="SummitPad" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 40.5, -162.5)
 physics_material_override = SubResource("PhysicsMaterial_ground")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="SummitPad"]
@@ -208,11 +341,11 @@ shape = SubResource("Shape_summit")
 mesh = SubResource("Mesh_summit")
 
 [node name="FlagPole" type="MeshInstance3D" parent="SummitPad"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.25, -2.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.4, -2.5)
 mesh = SubResource("Mesh_pole")
 
 [node name="FlagBanner" type="MeshInstance3D" parent="SummitPad/FlagPole"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.95, 1.65, 0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.05, 1.75, 0)
 mesh = SubResource("Mesh_banner")
 
 [node name="SummitArea" type="Area3D" parent="SummitPad"]
@@ -223,10 +356,18 @@ collision_mask = 2
 [node name="CollisionShape3D" type="CollisionShape3D" parent="SummitPad/SummitArea"]
 shape = SubResource("Shape_summit_trigger")
 
+[node name="Sign_Summit" parent="." instance=ExtResource("3_sign")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.4, 41.5, -160.2)
+sign_text = "PEAK SISYPHUS
+41.5m SUMMIT!"
+
 [node name="StartWheelbarrow" parent="." instance=ExtResource("2_wb")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.8, 0.02, 1.6)
 
 [node name="HalfwayWheelbarrow" parent="." instance=ExtResource("2_wb")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.6, 12.62, -50.2)
+
+[node name="UpperRidgeWheelbarrow" parent="." instance=ExtResource("2_wb")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.8, 22.0, -78.2)
 
 [connection signal="body_entered" from="SummitPad/SummitArea" to="." method="_on_summit_area_body_entered"]

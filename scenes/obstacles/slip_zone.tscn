@@ -1,0 +1,29 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scenes/obstacles/slip_zone.gd" id="1_slip"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_ice_slick"]
+transparency = 1
+albedo_color = Color(0.55, 0.86, 0.98, 0.68)
+metallic = 0.15
+roughness = 0.08
+
+[sub_resource type="BoxMesh" id="Mesh_slick"]
+material = SubResource("Mat_ice_slick")
+size = Vector3(7.5, 0.12, 8.0)
+
+[sub_resource type="BoxShape3D" id="Shape_slick"]
+size = Vector3(7.5, 1.4, 8.0)
+
+[node name="SlipZone" type="Area3D"]
+collision_layer = 0
+collision_mask = 6
+script = ExtResource("1_slip")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.65, 0)
+shape = SubResource("Shape_slick")
+
+[node name="SlickVisual" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.06, 0)
+mesh = SubResource("Mesh_slick")
