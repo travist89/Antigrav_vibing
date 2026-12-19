@@ -3,6 +3,7 @@ extends CanvasLayer
 signal scheme_selected(index: int)
 
 const SCHEME_COUNT: int = 10
+const DEFAULT_SCHEME_INDEX: int = 3
 
 const F_KEY_INDICES: Dictionary = {
 	KEY_F1: 0,
@@ -21,7 +22,7 @@ const F_KEY_INDICES: Dictionary = {
 @onready var buttons_box: GridContainer = %ButtonsBox
 
 var _buttons: Array[Button] = []
-var _active_index: int = 0
+var _active_index: int = DEFAULT_SCHEME_INDEX
 var _active_style: StyleBoxFlat
 var _inactive_style: StyleBoxFlat
 var _hover_style: StyleBoxFlat
@@ -37,6 +38,8 @@ func _ready() -> void:
 			btn.focus_mode = Control.FOCUS_NONE
 			btn.pressed.connect(_on_button_pressed.bind(idx))
 			_buttons.append(btn)
+	if active_label != null:
+		active_label.text = "Active: F%d" % (_active_index + 1)
 	_refresh_button_highlights()
 
 

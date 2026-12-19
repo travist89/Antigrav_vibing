@@ -3,6 +3,7 @@ extends Node3D
 const PrototypeManager = preload("res://scenes/player/prototypes/prototype_manager.gd")
 const ArtManagerScript = preload("res://scenes/art/art_manager.gd")
 const LevelManagerScript = preload("res://scenes/levels/level_manager.gd")
+const DEFAULT_CONTROL_SCHEME_INDEX: int = 3
 
 @onready var player: Node3D = $BrokenLegPlayer
 @onready var hill: Node3D = $SisyphusHill
@@ -72,7 +73,8 @@ func _ready() -> void:
 
 	if control_switcher != null:
 		control_switcher.scheme_selected.connect(_on_control_scheme_selected)
-		_on_control_scheme_selected(0)
+	if player != null:
+		_on_control_scheme_selected(DEFAULT_CONTROL_SCHEME_INDEX)
 
 	_art_manager = ArtManagerScript.new()
 	var art_names: Array[String] = _art_manager.get_catalog_names()
@@ -86,6 +88,7 @@ func _ready() -> void:
 
 	if debug_menu != null:
 		debug_menu.bind_scene(self, player, weather_fx_root, art_names)
+		debug_menu.sync_selection(DEFAULT_CONTROL_SCHEME_INDEX, _active_prototype_index, _active_art_index, _active_age_stage)
 		if debug_menu.has_method("set_level_catalog"):
 			debug_menu.set_level_catalog(level_labels)
 		if debug_menu.has_signal("level_requested"):
