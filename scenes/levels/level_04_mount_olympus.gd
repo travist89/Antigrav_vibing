@@ -126,42 +126,206 @@ func _build_level() -> void:
 func apply_level_environment(world_env: WorldEnvironment, sun: DirectionalLight3D) -> void:
 	apply_sky_environment(world_env, sun, {
 		"skybox_dir": "res://assets/textures/skyboxes/level_04_mount_olympus",
-		"sky_top": Color(0.16, 0.35, 0.72),
-		"sky_horizon": Color(0.98, 0.78, 0.46),
-		"ground_bottom": Color(0.13, 0.11, 0.16),
-		"ground_horizon": Color(0.78, 0.65, 0.48),
-		"sun_angle_max": 28.0,
-		"sky_energy": 1.15,
+		"sky_top": Color(0.09, 0.05, 0.26),
+		"sky_horizon": Color(0.66, 0.38, 0.54),
+		"ground_bottom": Color(0.07, 0.05, 0.14),
+		"ground_horizon": Color(0.36, 0.24, 0.42),
+		"sun_angle_max": 24.0,
+		"sky_energy": 0.46,
 		"enable_cloud_layer": true,
-		"cloud_opacity": 0.28,
+		"cloud_opacity": 0.32,
 		"cloud_drift_speed": 0.0032,
-		"cloud_lit_color": Color(1.0, 0.94, 0.78),
-		"cloud_shadow_color": Color(0.38, 0.40, 0.54),
-		"cloud_silver_lining": 1.05,
+		"cloud_lit_color": Color(0.94, 0.72, 0.58),
+		"cloud_shadow_color": Color(0.16, 0.09, 0.32),
+		"cloud_silver_lining": 0.90,
 		"sun_azimuth_deg": -34.0,
-		"sun_elevation_deg": 24.0,
-		"sun_disc_color": Color(1.0, 0.92, 0.68),
-		"sun_disc_intensity": 3.0,
-		"mie_intensity": 0.24,
-		"horizon_haze_color": Color(0.98, 0.86, 0.64),
-		"horizon_haze_strength": 0.24,
-		"ground_mist_color": Color(0.98, 0.92, 0.80),
-		"ambient_sky_contrib": 0.85,
-		"ambient_color": Color(0.92, 0.80, 0.62),
-		"ambient_energy": 0.74,
+		"sun_elevation_deg": 13.0,
+		"sun_disc_color": Color(1.0, 0.82, 0.54),
+		"sun_disc_intensity": 2.2,
+		"mie_intensity": 0.25,
+		"horizon_haze_color": Color(0.62, 0.38, 0.52),
+		"horizon_haze_strength": 0.28,
+		"ground_mist_color": Color(0.42, 0.28, 0.52),
+		"ambient_sky_contrib": 0.36,
+		"ambient_color": Color(0.24, 0.14, 0.46),
+		"ambient_energy": 0.36,
+		"tonemap_exposure": 0.88,
+		"tonemap_white": 6.6,
+		"ssao_enabled": true,
+		"ssao_intensity": 2.2,
+		"ssao_radius": 1.45,
 		"fog_enabled": true,
-		"fog_color": Color(0.95, 0.85, 0.68),
+		"fog_color": Color(0.40, 0.27, 0.48),
+		"fog_light_energy": 0.76,
 		"fog_density": 0.0018,
-		"fog_depth_begin": 60.0,
-		"fog_depth_end": 660.0,
-		"fog_aerial": 0.52,
+		"fog_depth_begin": 54.0,
+		"fog_depth_end": 580.0,
+		"fog_aerial": 0.44,
 		"glow_enabled": true,
-		"glow_intensity": 0.68,
-		"glow_bloom": 0.22,
-		"sun_color": Color(1.0, 0.90, 0.68),
-		"sun_energy": 1.65,
-		"sun_rot_deg": Vector3(-26.0, 34.0, 0.0),
+		"glow_intensity": 0.76,
+		"glow_strength": 1.00,
+		"glow_bloom": 0.30,
+		"glow_hdr_threshold": 1.02,
+		"adjustment_enabled": true,
+		"adjustment_brightness": 0.91,
+		"adjustment_contrast": 1.20,
+		"adjustment_saturation": 1.20,
+		"sun_color": Color(0.98, 0.78, 0.56),
+		"sun_energy": 0.92,
+		"sun_shadow_blur": 1.25,
+		"sun_shadow_bias": 0.03,
+		"sun_rot_deg": Vector3(-13.0, 34.0, 0.0),
 	})
+
+
+func _populate_level_ambiance(ambiance: Node3D) -> void:
+	# 1. Mythic twilight Olympus atmosphere: ascending golden-violet celestial dust & electric violet-blue Zeus sparks
+	ambiance.add_follow_particles({
+		"name": "CelestialDivineMotes",
+		"shape": "sphere",
+		"radius": 0.095,
+		"amount": 190,
+		"lifetime": 5.4,
+		"box_extents": Vector3(24.0, 12.0, 28.0),
+		"offset": Vector3(0.0, 5.5, -8.0),
+		"direction": Vector3(0.0, 1.0, -0.15),
+		"spread": 34.0,
+		"velocity_min": 0.75,
+		"velocity_max": 2.1,
+		"gravity": Vector3(0.0, 0.24, 0.0),
+		"scale_min": 0.55,
+		"scale_max": 1.45,
+		"turbulence": 0.80,
+		"turbulence_scale": 3.0,
+		"additive": true,
+		"emissive_boost": 1.9,
+		"color_start": Color(0.76, 0.46, 1.0, 0.0),
+		"color_mid": Color(1.0, 0.82, 0.38, 0.94),
+		"color_end": Color(0.84, 0.44, 0.98, 0.0),
+	})
+	ambiance.add_follow_particles({
+		"name": "ZeusStormSparks",
+		"shape": "streak",
+		"mesh_size": Vector3(0.045, 1.15, 0.045),
+		"amount": 115,
+		"lifetime": 1.6,
+		"box_extents": Vector3(24.0, 14.0, 30.0),
+		"offset": Vector3(0.0, 10.5, -10.0),
+		"direction": Vector3(0.15, -0.85, 0.1),
+		"spread": 48.0,
+		"velocity_min": 3.2,
+		"velocity_max": 7.4,
+		"gravity": Vector3(0.0, -1.8, 0.0),
+		"scale_min": 0.65,
+		"scale_max": 1.5,
+		"turbulence": 1.4,
+		"turbulence_scale": 2.0,
+		"additive": true,
+		"emissive_boost": 2.0,
+		"color_start": Color(0.62, 0.48, 1.0, 0.0),
+		"color_mid": Color(0.52, 0.62, 1.0, 0.95),
+		"color_end": Color(0.82, 0.68, 1.0, 0.0),
+	})
+
+	# Warm celestial-gold hero rim light so the climber gleams against deep royal-amethyst marble shadows
+	ambiance.add_player_rim_light(Color(1.0, 0.80, 0.46), 1.65, 16.0, Vector3(-2.6, 4.4, 3.0))
+
+	# 2. Alternating Sacred Way temple-brazier fire & electric violet-blue Zeus lightning accent lights (4 roadside anchors)
+	var road_ts: Array[float] = [0.08, 0.24, 0.59, 0.77]
+	for idx in range(road_ts.size()):
+		var rz := Z_START - road_ts[idx] * total_length
+		var sp := sample_spine(rz)
+		var side := 1.0 if (idx % 2 == 0) else -1.0
+		var rx := float(sp["x"]) + side * (path_half_width + 2.65)
+		var ry := sample_surface_y(rx, rz) + 2.4
+		if idx % 2 == 0:
+			# Pulsing Olympic temple-brazier flame
+			ambiance.add_accent_light(
+				Vector3(rx, ry, rz),
+				Color(1.0, 0.48, 0.10),
+				8.6,
+				28.0,
+				0.26,
+				5.4,
+				float(idx) * 1.3,
+				0.25,
+				4.2
+			)
+		else:
+			# Crackling electric violet-blue Zeus lightning-pillar shimmer
+			ambiance.add_accent_light(
+				Vector3(rx, ry + 1.4, rz),
+				Color(0.48, 0.56, 1.0),
+				8.4,
+				28.0,
+				0.32,
+				7.8,
+				float(idx) * 1.7,
+				0.24,
+				4.6
+			)
+
+	# 3. Dramatic paired milestone lights: warm Olympic brazier fire + opposing electric violet-blue Zeus lightning (10 lights)
+	var milestone_count := mini(5, _milestone_records.size())
+	for i in range(milestone_count):
+		var rec: Dictionary = _milestone_records[i]
+		var m_pos: Vector3 = rec["pos"]
+		var fire_side := 1.0 if (i % 2 == 0) else -1.0
+		var fx := m_pos.x + fire_side * (path_half_width + 2.2)
+		var fy := sample_surface_y(fx, m_pos.z + 2.4) + 2.3
+		ambiance.add_accent_light(
+			Vector3(fx, fy, m_pos.z + 2.4),
+			Color(1.0, 0.50, 0.12),
+			9.2,
+			30.0,
+			0.26,
+			5.6,
+			float(i) * 1.25,
+			0.26,
+			4.2
+		)
+		var bolt_side := -fire_side
+		var bx := m_pos.x + bolt_side * (path_half_width + 2.1)
+		var by := m_pos.y + 7.2
+		ambiance.add_accent_light(
+			Vector3(bx, by, m_pos.z),
+			Color(0.50, 0.54, 1.0),
+			8.8,
+			30.0,
+			0.32,
+			7.6,
+			float(i) * 1.65 + 0.6,
+			0.24,
+			4.6
+		)
+
+	# 4. Summit Zeus Thunderbolt Triumphal Arch: electric violet-blue thunderbolt crown + twin roaring Olympic cauldrons (3 lights)
+	ambiance.add_accent_light(
+		_summit_pos + Vector3(0.0, 15.2, -1.0),
+		Color(0.58, 0.62, 1.0),
+		12.0,
+		44.0,
+		0.30,
+		6.8,
+		0.5,
+		0.48,
+		5.0
+	)
+	for side_i in [-1, 1]:
+		var sx := float(side_i) * (path_half_width + 4.4)
+		var sz := _summit_pos.z + 1.0
+		var sy := sample_surface_y(_summit_pos.x + sx, sz) + 3.2
+		ambiance.add_accent_light(
+			Vector3(_summit_pos.x + sx, sy, sz),
+			Color(1.0, 0.52, 0.12),
+			9.8,
+			32.0,
+			0.26,
+			5.2,
+			float(side_i + 2) * 1.2,
+			0.34,
+			4.4
+		)
 
 
 func _eval_center_x(t: float) -> float:

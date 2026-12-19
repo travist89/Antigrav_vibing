@@ -119,40 +119,54 @@ func _build_level() -> void:
 func apply_level_environment(world_env: WorldEnvironment, sun: DirectionalLight3D) -> void:
 	apply_sky_environment(world_env, sun, {
 		"skybox_dir": "res://assets/textures/skyboxes/level_07_tokyo_escalator",
-		"sky_top": Color(0.03, 0.03, 0.12),
-		"sky_horizon": Color(0.24, 0.10, 0.36),
-		"ground_bottom": Color(0.02, 0.02, 0.06),
-		"ground_horizon": Color(0.14, 0.08, 0.26),
-		"ground_mist_color": Color(0.28, 0.14, 0.42),
-		"sky_energy": 0.95,
+		"sky_top": Color(0.012, 0.018, 0.042),
+		"sky_horizon": Color(0.05, 0.08, 0.16),
+		"ground_bottom": Color(0.008, 0.012, 0.024),
+		"ground_horizon": Color(0.04, 0.06, 0.12),
+		"ground_mist_color": Color(0.06, 0.09, 0.18),
+		"sky_energy": 0.32,
 		"enable_cloud_layer": true,
 		"cloud_opacity": 0.24,
-		"cloud_drift_speed": 0.0042,
-		"cloud_lit_color": Color(0.72, 0.34, 0.88),
-		"cloud_shadow_color": Color(0.08, 0.10, 0.24),
-		"cloud_silver_lining": 0.45,
+		"cloud_drift_speed": 0.0046,
+		"cloud_lit_color": Color(0.24, 0.42, 0.62),
+		"cloud_shadow_color": Color(0.03, 0.04, 0.09),
+		"cloud_silver_lining": 0.52,
 		"sun_azimuth_deg": -28.0,
 		"sun_elevation_deg": 36.0,
-		"sun_disc_color": Color(0.78, 0.88, 1.0),
-		"sun_disc_intensity": 0.45,
+		"sun_disc_color": Color(0.70, 0.84, 1.0),
+		"sun_disc_intensity": 0.28,
 		"mie_intensity": 0.08,
-		"horizon_haze_color": Color(0.32, 0.14, 0.44),
-		"horizon_haze_strength": 0.24,
-		"ambient_sky_contrib": 0.78,
-		"ambient_color": Color(0.42, 0.48, 0.82),
-		"ambient_energy": 0.78,
+		"horizon_haze_color": Color(0.07, 0.11, 0.20),
+		"horizon_haze_strength": 0.22,
+		"ambient_sky_contrib": 0.55,
+		"ambient_color": Color(0.10, 0.14, 0.24),
+		"ambient_energy": 0.34,
+		"tonemap_exposure": 0.88,
+		"tonemap_white": 5.5,
+		"ssao_enabled": true,
+		"ssao_intensity": 2.25,
+		"ssao_radius": 1.45,
 		"fog_enabled": true,
-		"fog_color": Color(0.14, 0.10, 0.28),
-		"fog_density": 0.0020,
-		"fog_depth_begin": 70.0,
-		"fog_depth_end": 620.0,
-		"fog_aerial": 0.42,
-		"sun_color": Color(0.74, 0.86, 1.0),
-		"sun_energy": 1.12,
+		"fog_color": Color(0.045, 0.065, 0.13),
+		"fog_light_energy": 0.62,
+		"fog_density": 0.0021,
+		"fog_depth_begin": 65.0,
+		"fog_depth_end": 600.0,
+		"fog_aerial": 0.40,
+		"sun_color": Color(0.68, 0.82, 1.0),
+		"sun_energy": 0.52,
+		"sun_shadow_blur": 1.25,
+		"sun_shadow_bias": 0.03,
 		"sun_rot_deg": Vector3(-42.0, 32.0, 0.0),
 		"glow_enabled": true,
-		"glow_intensity": 0.85,
-		"glow_bloom": 0.24,
+		"glow_intensity": 0.84,
+		"glow_strength": 0.98,
+		"glow_bloom": 0.35,
+		"glow_hdr_threshold": 0.88,
+		"adjustment_enabled": true,
+		"adjustment_brightness": 0.92,
+		"adjustment_contrast": 1.22,
+		"adjustment_saturation": 1.24,
 	})
 
 
@@ -619,6 +633,147 @@ func _populate_level_scenery(parent: Node3D) -> void:
 	for side: float in [-1.0, 1.0]:
 		add_box(parent, Vector3(pad_center.x + side * 14.0, pad_center.y - 18.0, pad_center.z - 22.0), Vector3(11.0, 74.0, 11.0), tower_mid)
 		add_box(parent, Vector3(pad_center.x + side * 14.0, pad_center.y + 19.6, pad_center.z - 22.0), Vector3(10.2, 0.9, 10.2), neon_cyan if side < 0.0 else neon_pink)
+
+
+func _populate_level_ambiance(ambiance: Node3D) -> void:
+	# 1. Slanted shimmering cyberpunk neon-rain streaks following the player
+	ambiance.add_follow_particles({
+		"name": "TokyoNeonRain",
+		"shape": "streak",
+		"mesh_size": Vector3(0.035, 1.1, 0.035),
+		"amount": 320,
+		"lifetime": 1.6,
+		"box_extents": Vector3(24.0, 14.0, 28.0),
+		"offset": Vector3(0.0, 12.0, -8.0),
+		"direction": Vector3(-0.18, -1.0, 0.14),
+		"spread": 6.0,
+		"velocity_min": 16.0,
+		"velocity_max": 24.0,
+		"gravity": Vector3(-1.2, -18.0, 0.8),
+		"scale_min": 0.8,
+		"scale_max": 1.3,
+		"color_start": Color(0.12, 0.94, 1.0, 0.0),
+		"color_mid": Color(0.42, 0.88, 1.0, 0.72),
+		"color_end": Color(1.0, 0.18, 0.72, 0.0),
+		"additive": true,
+		"emissive_boost": 1.55,
+	})
+
+	# 2. Drifting holographic neon sparks & cherry-neon pixels
+	ambiance.add_follow_particles({
+		"name": "TokyoHoloSparks",
+		"shape": "flake",
+		"mesh_size": Vector3(0.14, 0.04, 0.14),
+		"amount": 200,
+		"lifetime": 5.2,
+		"box_extents": Vector3(22.0, 12.0, 28.0),
+		"offset": Vector3(0.0, 6.0, -8.0),
+		"direction": Vector3(0.12, 0.55, 0.08),
+		"spread": 55.0,
+		"velocity_min": 0.9,
+		"velocity_max": 2.4,
+		"gravity": Vector3(0.0, 0.25, 0.0),
+		"turbulence": 1.35,
+		"turbulence_scale": 3.2,
+		"scale_min": 0.6,
+		"scale_max": 1.5,
+		"color_start": Color(1.0, 0.16, 0.72, 0.0),
+		"color_mid": Color(0.20, 0.95, 1.0, 0.92),
+		"color_end": Color(1.0, 0.78, 0.14, 0.0),
+		"additive": true,
+		"emissive_boost": 1.7,
+	})
+
+	# 3. Cyber-cyan player rim light so the climber pops sharply against dark Shibuya night
+	ambiance.add_player_rim_light(Color(0.25, 0.92, 1.0), 3.0, 16.0, Vector3(-2.4, 3.8, 3.0))
+
+	# 4. 20 vibrant pulsing neon OmniLight3Ds along the escalator climb, milestones & summit helipad
+	var palette: Array[Color] = [
+		Color(0.08, 0.92, 1.0),  # electric cyan
+		Color(1.0, 0.14, 0.68),  # hot magenta
+		Color(1.0, 0.78, 0.12),  # cyber gold
+	]
+
+	# Entrance welcome neon beacon (1)
+	var start_sp := sample_spine(Z_START - 0.02 * total_length)
+	ambiance.add_accent_light(
+		Vector3(float(start_sp["x"]), float(start_sp["y"]) + 6.4, Z_START - 0.02 * total_length),
+		palette[0],
+		10.0,
+		26.0,
+		0.22,
+		2.6,
+		0.4,
+		0.44,
+		4.0
+	)
+
+	# 12 alternating escalator climb neon beacons
+	var climb_ts: Array[float] = [0.07, 0.11, 0.21, 0.27, 0.38, 0.44, 0.56, 0.62, 0.74, 0.79, 0.90, 0.95]
+	for i in range(climb_ts.size()):
+		var z := Z_START - climb_ts[i] * total_length
+		var sp := sample_spine(z)
+		var side := -1.0 if (i % 2 == 0) else 1.0
+		var lx := float(sp["x"]) + side * (path_half_width + 2.6)
+		var ly := float(sp["y"]) + (6.8 if (i % 3 == 0) else 4.8)
+		var col: Color = palette[(i + 1) % palette.size()]
+		var energy := 8.8 + float(i % 3) * 1.3
+		var light_range := 24.0 + float(i % 3) * 2.5
+		ambiance.add_accent_light(
+			Vector3(lx, ly, z),
+			col,
+			energy,
+			light_range,
+			0.26,
+			2.4 + float(i % 4) * 0.35,
+			float(i) * 1.15,
+			0.40,
+			3.8
+		)
+
+	# 5 milestone arch centerpiece neon lights
+	var milestone_ts: Array[float] = [0.15, 0.32, 0.50, 0.68, 0.85]
+	for m_idx in range(milestone_ts.size()):
+		var mz := Z_START - milestone_ts[m_idx] * total_length
+		var msp := sample_spine(mz)
+		var mcol: Color = palette[(m_idx * 2) % palette.size()]
+		ambiance.add_accent_light(
+			Vector3(float(msp["x"]), float(msp["y"]) + 7.4, mz),
+			mcol,
+			12.5 + float(m_idx % 2) * 1.2,
+			30.0,
+			0.20,
+			2.2 + float(m_idx) * 0.25,
+			float(m_idx) * 1.7,
+			0.52,
+			4.4
+		)
+
+	# 2 Shibuya Sky rooftop helipad hero beacons
+	var pad_center := _summit_pos + Vector3(0.0, 0.0, -9.0)
+	var heli_ring_x := path_half_width + 4.4
+	ambiance.add_accent_light(
+		Vector3(pad_center.x - heli_ring_x, pad_center.y + 7.2, pad_center.z - 2.0),
+		palette[0],
+		13.5,
+		32.0,
+		0.24,
+		2.8,
+		0.0,
+		0.56,
+		4.6
+	)
+	ambiance.add_accent_light(
+		Vector3(pad_center.x + heli_ring_x, pad_center.y + 7.2, pad_center.z - 2.0),
+		palette[1],
+		14.0,
+		32.0,
+		0.24,
+		2.8,
+		PI,
+		0.56,
+		4.6
+	)
 
 
 func _resolve_spaced_z(

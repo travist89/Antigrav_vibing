@@ -122,42 +122,192 @@ func _build_level() -> void:
 func apply_level_environment(world_env: WorldEnvironment, sun: DirectionalLight3D) -> void:
 	apply_sky_environment(world_env, sun, {
 		"skybox_dir": "res://assets/textures/skyboxes/level_06_great_wall",
-		"sky_top": Color(0.24, 0.45, 0.66),
-		"sky_horizon": Color(0.95, 0.78, 0.53),
-		"ground_bottom": Color(0.14, 0.25, 0.22),
-		"ground_horizon": Color(0.66, 0.72, 0.60),
-		"sky_energy": 1.08,
+		"sky_top": Color(0.08, 0.14, 0.18),
+		"sky_horizon": Color(0.68, 0.28, 0.16),
+		"ground_bottom": Color(0.06, 0.11, 0.12),
+		"ground_horizon": Color(0.40, 0.24, 0.18),
+		"sky_energy": 0.44,
 		"enable_cloud_layer": true,
-		"cloud_opacity": 0.28,
-		"cloud_drift_speed": 0.0028,
-		"cloud_lit_color": Color(1.0, 0.89, 0.72),
-		"cloud_shadow_color": Color(0.42, 0.50, 0.54),
-		"cloud_silver_lining": 1.05,
+		"cloud_opacity": 0.30,
+		"cloud_drift_speed": 0.0030,
+		"cloud_lit_color": Color(0.94, 0.52, 0.26),
+		"cloud_shadow_color": Color(0.12, 0.19, 0.22),
+		"cloud_silver_lining": 0.88,
 		"sun_azimuth_deg": -28.0,
-		"sun_elevation_deg": 13.0,
-		"sun_disc_color": Color(1.0, 0.86, 0.62),
-		"sun_disc_intensity": 2.5,
-		"mie_intensity": 0.22,
-		"horizon_haze_color": Color(0.94, 0.80, 0.60),
+		"sun_elevation_deg": 11.0,
+		"sun_disc_color": Color(0.98, 0.54, 0.22),
+		"sun_disc_intensity": 1.45,
+		"mie_intensity": 0.18,
+		"horizon_haze_color": Color(0.60, 0.28, 0.18),
 		"horizon_haze_strength": 0.26,
-		"ground_mist_color": Color(0.78, 0.82, 0.78),
+		"ground_mist_color": Color(0.18, 0.28, 0.28),
 		"heat_shimmer_strength": 0.0,
-		"ambient_sky_contrib": 0.84,
-		"ambient_color": Color(0.84, 0.78, 0.66),
-		"ambient_energy": 0.76,
+		"ambient_sky_contrib": 0.48,
+		"ambient_color": Color(0.18, 0.28, 0.30),
+		"ambient_energy": 0.36,
+		"tonemap_exposure": 0.89,
+		"tonemap_white": 6.0,
+		"ssao_enabled": true,
+		"ssao_intensity": 2.05,
+		"ssao_radius": 1.38,
 		"fog_enabled": true,
-		"fog_color": Color(0.88, 0.79, 0.64),
-		"fog_density": 0.0022,
-		"fog_depth_begin": 115.0,
-		"fog_depth_end": 580.0,
-		"fog_aerial": 0.45,
-		"sun_color": Color(1.0, 0.88, 0.66),
-		"sun_energy": 1.48,
-		"sun_rot_deg": Vector3(-24.0, 36.0, 0.0),
+		"fog_color": Color(0.24, 0.30, 0.29),
+		"fog_light_energy": 0.62,
+		"fog_density": 0.0023,
+		"fog_depth_begin": 110.0,
+		"fog_depth_end": 570.0,
+		"fog_aerial": 0.46,
+		"sun_color": Color(0.98, 0.64, 0.34),
+		"sun_energy": 0.84,
+		"sun_shadow_blur": 1.30,
+		"sun_shadow_bias": 0.028,
+		"sun_rot_deg": Vector3(-19.0, 38.0, 0.0),
 		"glow_enabled": true,
-		"glow_intensity": 0.64,
-		"glow_bloom": 0.19,
+		"glow_intensity": 0.78,
+		"glow_strength": 1.00,
+		"glow_bloom": 0.30,
+		"glow_hdr_threshold": 0.96,
+		"adjustment_enabled": true,
+		"adjustment_brightness": 0.92,
+		"adjustment_contrast": 1.18,
+		"adjustment_saturation": 1.22,
 	})
+
+
+func _populate_level_ambiance(ambiance: Node3D) -> void:
+	# 1a. Drifting warm amber-rose petals swept by dynasty sunset mountain winds
+	ambiance.add_follow_particles({
+		"name": "GreatWallBlossomPetals",
+		"amount": 220,
+		"lifetime": 6.0,
+		"shape": "petal",
+		"mesh_size": Vector3(0.20, 0.035, 0.14),
+		"additive": false,
+		"emissive_boost": 1.18,
+		"color_start": Color(1.0, 0.68, 0.56, 0.0),
+		"color_mid": Color(0.96, 0.38, 0.26, 0.90),
+		"color_end": Color(0.96, 0.62, 0.22, 0.0),
+		"box_extents": Vector3(28.0, 14.0, 34.0),
+		"offset": Vector3(0.0, 8.0, -10.0),
+		"direction": Vector3(0.65, -0.45, 0.22),
+		"spread": 38.0,
+		"velocity_min": 1.4,
+		"velocity_max": 3.6,
+		"gravity": Vector3(0.35, -0.28, 0.10),
+		"turbulence": 1.55,
+		"turbulence_scale": 3.2,
+		"scale_min": 0.65,
+		"scale_max": 1.55,
+	})
+
+	# 1b. Rising golden temple incense embers drifting skyward
+	ambiance.add_follow_particles({
+		"name": "GreatWallIncenseEmbers",
+		"amount": 170,
+		"lifetime": 4.8,
+		"shape": "sphere",
+		"radius": 0.075,
+		"additive": true,
+		"emissive_boost": 1.5,
+		"color_start": Color(1.0, 0.90, 0.45, 0.0),
+		"color_mid": Color(1.0, 0.70, 0.20, 0.88),
+		"color_end": Color(0.95, 0.32, 0.12, 0.0),
+		"box_extents": Vector3(24.0, 12.0, 30.0),
+		"offset": Vector3(0.0, 3.0, -9.0),
+		"direction": Vector3(0.0, 1.0, 0.08),
+		"spread": 28.0,
+		"velocity_min": 0.9,
+		"velocity_max": 2.4,
+		"gravity": Vector3(0.0, 0.55, 0.0),
+		"turbulence": 1.10,
+		"turbulence_scale": 3.4,
+		"scale_min": 0.55,
+		"scale_max": 1.35,
+	})
+
+	# 2. Start Courtyard Gate crimson silk lantern glow (1 light)
+	ambiance.add_accent_light(
+		Vector3(0.0, 6.8, -4.6),
+		Color(1.0, 0.30, 0.14),
+		8.5,
+		24.0,
+		0.18,
+		2.4,
+		0.2,
+		0.36,
+		3.6
+	)
+
+	# 3. Milestone Watchtower golden beacon-fire lights (5 lights)
+	var milestone_ts: Array[float] = [0.15, 0.32, 0.50, 0.68, 0.85]
+	for m_i in range(milestone_ts.size()):
+		var mz := Z_START - milestone_ts[m_i] * total_length
+		var msp := sample_spine(mz)
+		var mcx := float(msp["x"])
+		var mcy := float(msp["y"])
+		ambiance.add_accent_light(
+			Vector3(mcx, mcy + 6.9, mz),
+			Color(1.0, 0.68, 0.24),
+			10.2 + float(m_i % 2) * 1.0,
+			28.0,
+			0.22,
+			2.8 + float(m_i) * 0.22,
+			float(m_i) * 1.9,
+			0.40,
+			3.8
+		)
+
+	# 4. Crimson-red silk lanterns & arch beacons along the wall climb (9 lights)
+	var lantern_ts: Array[float] = [0.08, 0.23, 0.40, 0.45, 0.58, 0.63, 0.76, 0.81, 0.93]
+	for i in range(lantern_ts.size()):
+		var z := Z_START - lantern_ts[i] * total_length
+		var sp := sample_spine(z)
+		var cx := float(sp["x"])
+		var cy := float(sp["y"])
+		var hw := float(sp["half_width"])
+		var side := -1.0 if (i % 2 == 0) else 1.0
+		var is_arch := (i == 2 or i == 5 or i == 8)
+		var lx := cx if is_arch else (cx + side * (hw + 2.4))
+		var ly := cy + (7.0 if is_arch else 4.2)
+		var col := Color(1.0, 0.60, 0.20) if is_arch else Color(1.0, 0.26, 0.14)
+		ambiance.add_accent_light(
+			Vector3(lx, ly, z),
+			col,
+			8.8 if is_arch else 7.4,
+			25.0 if is_arch else 21.0,
+			0.20,
+			2.3 + float(i % 4) * 0.35,
+			float(i) * 1.25,
+			0.34 if is_arch else 0.30,
+			3.8
+		)
+
+	# 5. Summit Sky Dragon Temple beacons (2 lights -> 17 total)
+	ambiance.add_accent_light(
+		_summit_pos + Vector3(0.0, 6.8, -14.5),
+		Color(1.0, 0.52, 0.18),
+		12.5,
+		32.0,
+		0.20,
+		2.5,
+		0.8,
+		0.46,
+		4.0
+	)
+	ambiance.add_accent_light(
+		_summit_pos + Vector3(0.0, 14.5, -20.5),
+		Color(1.0, 0.76, 0.28),
+		13.5,
+		34.0,
+		0.16,
+		2.0,
+		2.2,
+		0.52,
+		4.2
+	)
+
+	# 6. Warm crimson-gold rim light so the player stands out cleanly against the jade-slate shadows
+	ambiance.add_player_rim_light(Color(0.98, 0.62, 0.32), 2.2, 14.0, Vector3(2.2, 3.6, 2.8))
 
 
 func _eval_center_x(t: float) -> float:

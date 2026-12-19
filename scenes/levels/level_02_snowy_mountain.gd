@@ -117,41 +117,198 @@ func _build_level() -> void:
 func apply_level_environment(world_env: WorldEnvironment, sun: DirectionalLight3D) -> void:
 	apply_sky_environment(world_env, sun, {
 		"skybox_dir": "res://assets/textures/skyboxes/level_02_snowy_mountain",
-		"sky_energy": 1.08,
+		"sky_energy": 0.45,
 		"enable_cloud_layer": true,
-		"cloud_opacity": 0.25,
-		"cloud_drift_speed": 0.0042,
-		"cloud_lit_color": Color(0.96, 0.98, 1.0),
-		"cloud_shadow_color": Color(0.32, 0.44, 0.62),
-		"cloud_silver_lining": 1.05,
+		"cloud_opacity": 0.30,
+		"cloud_drift_speed": 0.0046,
+		"cloud_lit_color": Color(0.56, 0.76, 0.90),
+		"cloud_shadow_color": Color(0.08, 0.16, 0.28),
+		"cloud_silver_lining": 1.15,
 		"sun_azimuth_deg": 24.0,
-		"sun_elevation_deg": 24.0,
-		"sun_disc_color": Color(0.95, 0.98, 1.0),
-		"sun_disc_intensity": 2.65,
-		"mie_intensity": 0.14,
-		"horizon_haze_color": Color(0.76, 0.88, 0.97),
-		"horizon_haze_strength": 0.20,
-		"ground_mist_color": Color(0.84, 0.92, 0.98),
-		"sky_top": Color(0.05, 0.18, 0.44),
-		"sky_horizon": Color(0.62, 0.82, 0.95),
-		"ground_bottom": Color(0.14, 0.22, 0.34),
-		"ground_horizon": Color(0.56, 0.74, 0.88),
-		"ambient_sky_contrib": 0.86,
-		"ambient_color": Color(0.62, 0.78, 0.92),
-		"ambient_energy": 0.78,
+		"sun_elevation_deg": 15.0,
+		"sun_disc_color": Color(0.84, 0.94, 1.0),
+		"sun_disc_intensity": 2.10,
+		"mie_intensity": 0.15,
+		"horizon_haze_color": Color(0.18, 0.34, 0.50),
+		"horizon_haze_strength": 0.26,
+		"ground_mist_color": Color(0.14, 0.26, 0.40),
+		"sky_top": Color(0.03, 0.09, 0.20),
+		"sky_horizon": Color(0.18, 0.36, 0.52),
+		"ground_bottom": Color(0.05, 0.11, 0.20),
+		"ground_horizon": Color(0.14, 0.26, 0.40),
+		"ambient_sky_contrib": 0.46,
+		"ambient_color": Color(0.14, 0.24, 0.38),
+		"ambient_energy": 0.38,
+		"tonemap_exposure": 0.88,
+		"tonemap_white": 6.4,
+		"ssao_enabled": true,
+		"ssao_intensity": 2.1,
+		"ssao_radius": 1.40,
 		"fog_enabled": true,
-		"fog_color": Color(0.68, 0.82, 0.94),
-		"fog_density": 0.0016,
-		"fog_depth_begin": 90.0,
-		"fog_depth_end": 620.0,
-		"fog_aerial": 0.42,
-		"sun_color": Color(0.92, 0.96, 1.0),
-		"sun_energy": 1.48,
-		"sun_rot_deg": Vector3(-24.0, 24.0, 0.0),
+		"fog_color": Color(0.12, 0.24, 0.38),
+		"fog_light_energy": 0.84,
+		"fog_density": 0.0019,
+		"fog_depth_begin": 75.0,
+		"fog_depth_end": 560.0,
+		"fog_aerial": 0.38,
+		"sun_color": Color(0.76, 0.90, 1.0),
+		"sun_energy": 0.82,
+		"sun_shadow_blur": 1.20,
+		"sun_shadow_bias": 0.025,
+		"sun_rot_deg": Vector3(-18.0, 26.0, 0.0),
 		"glow_enabled": true,
-		"glow_intensity": 0.68,
-		"glow_bloom": 0.20,
+		"glow_intensity": 0.72,
+		"glow_strength": 0.96,
+		"glow_bloom": 0.26,
+		"glow_hdr_threshold": 1.02,
+		"adjustment_enabled": true,
+		"adjustment_brightness": 0.91,
+		"adjustment_contrast": 1.22,
+		"adjustment_saturation": 1.18,
 	})
+
+
+func _populate_level_ambiance(ambiance: Node3D) -> void:
+	# 1. Layered follow-player GPU particles: crisp arctic snowflakes + glacier-cyan diamond-dust shimmer
+	ambiance.add_follow_particles({
+		"name": "AlpineBlizzardSnow",
+		"amount": 340,
+		"lifetime": 4.4,
+		"box_extents": Vector3(26.0, 14.0, 30.0),
+		"offset": Vector3(-6.0, 9.0, -8.0),
+		"direction": Vector3(0.85, -0.52, 0.32),
+		"spread": 28.0,
+		"velocity_min": 4.2,
+		"velocity_max": 7.8,
+		"gravity": Vector3(1.6, -1.8, 0.5),
+		"scale_min": 0.60,
+		"scale_max": 1.50,
+		"shape": "flake",
+		"mesh_size": Vector3(0.15, 0.04, 0.15),
+		"color_start": Color(0.80, 0.90, 0.98, 0.0),
+		"color_mid": Color(0.82, 0.92, 0.99, 0.80),
+		"color_end": Color(0.58, 0.76, 0.90, 0.0),
+		"additive": false,
+		"emissive_boost": 1.0,
+		"turbulence": 2.1,
+		"turbulence_scale": 2.8,
+	})
+	ambiance.add_follow_particles({
+		"name": "AlpineDiamondDust",
+		"amount": 175,
+		"lifetime": 3.8,
+		"box_extents": Vector3(22.0, 12.0, 26.0),
+		"offset": Vector3(0.0, 5.5, -6.0),
+		"direction": Vector3(0.55, -0.15, 0.18),
+		"spread": 45.0,
+		"velocity_min": 1.2,
+		"velocity_max": 3.2,
+		"gravity": Vector3(0.4, -0.25, 0.0),
+		"scale_min": 0.45,
+		"scale_max": 1.15,
+		"shape": "sphere",
+		"radius": 0.06,
+		"color_start": Color(0.32, 0.88, 0.96, 0.0),
+		"color_mid": Color(0.68, 0.96, 1.0, 0.92),
+		"color_end": Color(0.18, 0.76, 0.94, 0.0),
+		"additive": true,
+		"emissive_boost": 1.55,
+		"turbulence": 1.1,
+		"turbulence_scale": 4.0,
+	})
+
+	# 2. Crisp glacier-cyan rim light so the climber cuts cleanly against steel-blue arctic shadows
+	ambiance.add_player_rim_light(Color(0.64, 0.88, 1.0), 2.4, 15.0, Vector3(2.4, 3.8, 2.8))
+
+	# 3. 15 contrasting warm amber alpine shelter lanterns vs glacier-cyan & arctic-teal crystal lights
+	var camp_amber := Color(1.0, 0.64, 0.22)
+	var rescue_amber := Color(1.0, 0.56, 0.16)
+	var glacier_cyan := Color(0.22, 0.88, 1.0)
+	var aurora_teal := Color(0.18, 0.94, 0.82)
+
+	# StartPad warm expedition camp-lantern beacons (2)
+	for side_i in [-1, 1]:
+		var sx: float = float(side_i) * (path_half_width + 1.7)
+		ambiance.add_accent_light(
+			Vector3(sx, 4.4, 1.5),
+			camp_amber,
+			8.8,
+			26.0,
+			0.14,
+			2.6,
+			float(side_i) * 1.2,
+			0.28,
+			4.4
+		)
+
+	# 5 Milestone shelters & glacier shrines: warm shelter lanterns vs arctic-teal & glacier-cyan contrast (5)
+	for i in range(mini(5, _milestone_records.size())):
+		var rec: Dictionary = _milestone_records[i]
+		if float(rec.get("progress", 0.0)) >= 0.99:
+			continue
+		var mpos: Vector3 = rec["pos"]
+		var is_aurora_shrine: bool = (i == 3)
+		var is_glacier_arch: bool = (i == 2)
+		var col: Color = aurora_teal if is_aurora_shrine else (glacier_cyan if is_glacier_arch else (rescue_amber if i == 4 else camp_amber))
+		var energy: float = 11.0 if i == 4 else (9.8 if is_aurora_shrine else (8.4 if is_glacier_arch else 9.2))
+		var side_x: float = 0.0 if i >= 2 else ((-1.0 if i == 0 else 1.0) * (path_half_width + 2.4))
+		var y_off: float = 7.6 if i >= 2 else 4.6
+		ambiance.add_accent_light(
+			mpos + Vector3(side_x, y_off, -0.5),
+			col,
+			energy,
+			28.0,
+			0.15 if (not is_aurora_shrine and not is_glacier_arch) else 0.12,
+			2.7 if (not is_aurora_shrine and not is_glacier_arch) else 1.9,
+			float(i) * 1.4,
+			0.32,
+			4.6
+		)
+
+	# 6 Alternating arctic-teal & glacier-cyan ice-crystal accent lights along steep cliffs (6)
+	var crystal_ts: Array[float] = [0.08, 0.24, 0.41, 0.59, 0.77, 0.93]
+	for idx in range(crystal_ts.size()):
+		var cz: float = Z_START - crystal_ts[idx] * total_length
+		var sp: Dictionary = sample_spine(cz)
+		var side_f: float = -1.0 if (idx % 2 == 0) else 1.0
+		var cx_pos: float = float(sp["x"]) + side_f * (path_half_width + 2.2)
+		var cy_pos: float = sample_surface_y(cx_pos, cz) + 4.2
+		var crystal_col: Color = aurora_teal if (idx % 2 == 0) else glacier_cyan
+		ambiance.add_accent_light(
+			Vector3(cx_pos, cy_pos, cz),
+			crystal_col,
+			7.8,
+			26.0,
+			0.12,
+			1.8 + float(idx % 3) * 0.25,
+			float(idx) * 1.1,
+			0.24,
+			4.2
+		)
+
+	# SummitPad contrasting warm campfire lantern beacon + crisp arctic-teal crown beacon (2)
+	ambiance.add_accent_light(
+		Vector3(_summit_pos.x - (path_half_width + 2.1), _summit_pos.y + 4.8, _summit_pos.z - 5.5),
+		camp_amber,
+		11.4,
+		30.0,
+		0.15,
+		2.8,
+		0.4,
+		0.32,
+		4.8
+	)
+	ambiance.add_accent_light(
+		Vector3(_summit_pos.x + (path_half_width + 2.1), _summit_pos.y + 5.6, _summit_pos.z - 5.5),
+		aurora_teal,
+		10.6,
+		30.0,
+		0.12,
+		1.9,
+		2.2,
+		0.34,
+		4.8
+	)
 
 
 func _eval_center_x(t: float) -> float:
@@ -425,8 +582,8 @@ func _populate_level_scenery(parent: Node3D) -> void:
 	var tent_yellow_mat := make_mat(Color(0.96, 0.76, 0.14), 0.72)
 	var pole_mat := make_mat(Color(0.38, 0.26, 0.16), 0.88)
 	var rope_mat := make_mat(Color(0.18, 0.18, 0.22), 0.85)
-	var aurora_ribbon_green := make_mat(Color(0.22, 0.96, 0.72), 0.2, 0.0, Color(0.18, 0.98, 0.74), 1.35, 0.28)
-	var aurora_ribbon_cyan := make_mat(Color(0.22, 0.78, 0.98), 0.2, 0.0, Color(0.20, 0.82, 1.0), 1.25, 0.24)
+	var aurora_ribbon_teal := make_mat(Color(0.18, 0.94, 0.78), 0.2, 0.0, Color(0.16, 0.96, 0.76), 1.40, 0.28)
+	var aurora_ribbon_cyan := make_mat(Color(0.22, 0.84, 1.0), 0.2, 0.0, Color(0.20, 0.88, 1.0), 1.35, 0.26)
 
 	var flag_mats: Array[StandardMaterial3D] = [
 		make_mat(Color(0.16, 0.46, 0.94), 0.75),
@@ -543,7 +700,7 @@ func _populate_level_scenery(parent: Node3D) -> void:
 
 		if cluster_idx % 5 == 0 and prog >= 0.25:
 			var a_side := 1.0 if (cluster_idx % 10 == 0) else -1.0
-			var ribbon_m: Material = aurora_ribbon_green if (cluster_idx % 10 == 0) else aurora_ribbon_cyan
+			var ribbon_m: Material = aurora_ribbon_teal if (cluster_idx % 10 == 0) else aurora_ribbon_cyan
 			var ribbon_pos := Vector3(cx + a_side * 26.0, cy + 44.0 + prog * 14.0, z - 28.0)
 			add_box(parent, ribbon_pos, Vector3(58.0, 11.0, 0.9), ribbon_m, Vector3(14.0, a_side * 24.0, a_side * 8.0))
 

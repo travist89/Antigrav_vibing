@@ -123,41 +123,185 @@ func _build_level() -> void:
 func apply_level_environment(world_env: WorldEnvironment, sun: DirectionalLight3D) -> void:
 	apply_sky_environment(world_env, sun, {
 		"skybox_dir": "res://assets/textures/skyboxes/level_01_san_francisco",
-		"sky_energy": 1.06,
+		"sky_energy": 0.28,
 		"enable_cloud_layer": true,
-		"cloud_opacity": 0.28,
-		"cloud_drift_speed": 0.0036,
-		"cloud_lit_color": Color(1.0, 0.91, 0.76),
-		"cloud_shadow_color": Color(0.36, 0.42, 0.52),
-		"cloud_silver_lining": 0.95,
-		"sun_azimuth_deg": -28.0,
-		"sun_elevation_deg": 14.5,
-		"sun_disc_color": Color(1.0, 0.88, 0.66),
-		"sun_disc_intensity": 2.45,
-		"mie_intensity": 0.18,
-		"horizon_haze_color": Color(0.92, 0.82, 0.70),
-		"horizon_haze_strength": 0.22,
-		"ground_mist_color": Color(0.88, 0.84, 0.78),
-		"sky_top": Color(0.14, 0.42, 0.82),
-		"sky_horizon": Color(0.94, 0.82, 0.68),
-		"ground_bottom": Color(0.16, 0.28, 0.38),
-		"ground_horizon": Color(0.76, 0.74, 0.70),
-		"ambient_sky_contrib": 0.84,
-		"ambient_color": Color(0.70, 0.72, 0.76),
-		"ambient_energy": 0.76,
+		"cloud_opacity": 0.32,
+		"cloud_drift_speed": 0.0038,
+		"cloud_lit_color": Color(0.32, 0.44, 0.64),
+		"cloud_shadow_color": Color(0.05, 0.09, 0.16),
+		"cloud_silver_lining": 1.15,
+		"sun_azimuth_deg": -32.0,
+		"sun_elevation_deg": 16.0,
+		"sun_disc_color": Color(0.80, 0.88, 1.0),
+		"sun_disc_intensity": 1.85,
+		"mie_intensity": 0.14,
+		"horizon_haze_color": Color(0.12, 0.20, 0.34),
+		"horizon_haze_strength": 0.26,
+		"ground_mist_color": Color(0.09, 0.15, 0.26),
+		"sky_top": Color(0.02, 0.05, 0.12),
+		"sky_horizon": Color(0.12, 0.20, 0.34),
+		"ground_bottom": Color(0.03, 0.06, 0.12),
+		"ground_horizon": Color(0.10, 0.16, 0.26),
+		"ambient_sky_contrib": 0.40,
+		"ambient_color": Color(0.10, 0.16, 0.28),
+		"ambient_energy": 0.34,
+		"tonemap_exposure": 0.92,
+		"tonemap_white": 6.0,
+		"ssao_enabled": true,
+		"ssao_intensity": 2.0,
+		"ssao_radius": 1.35,
 		"fog_enabled": true,
-		"fog_color": Color(0.86, 0.82, 0.78),
-		"fog_density": 0.0016,
-		"fog_depth_begin": 85.0,
-		"fog_depth_end": 580.0,
-		"fog_aerial": 0.40,
-		"sun_color": Color(1.0, 0.90, 0.74),
-		"sun_energy": 1.48,
-		"sun_rot_deg": Vector3(-24.0, 28.0, 0.0),
+		"fog_color": Color(0.07, 0.12, 0.22),
+		"fog_light_energy": 0.78,
+		"fog_density": 0.0020,
+		"fog_depth_begin": 70.0,
+		"fog_depth_end": 520.0,
+		"fog_aerial": 0.36,
+		"sun_color": Color(0.68, 0.80, 0.98),
+		"sun_energy": 0.52,
+		"sun_shadow_blur": 1.35,
+		"sun_shadow_bias": 0.025,
+		"sun_rot_deg": Vector3(-22.0, 34.0, 0.0),
 		"glow_enabled": true,
-		"glow_intensity": 0.56,
-		"glow_bloom": 0.16,
+		"glow_intensity": 0.74,
+		"glow_strength": 0.98,
+		"glow_bloom": 0.28,
+		"glow_hdr_threshold": 0.96,
+		"adjustment_enabled": true,
+		"adjustment_brightness": 0.93,
+		"adjustment_contrast": 1.20,
+		"adjustment_saturation": 1.18,
 	})
+
+
+func _populate_level_ambiance(ambiance: Node3D) -> void:
+	# 1. Layered follow-player GPU particles: shimmering golden streetlamp-motes + Pacific midnight navy bay fog wisps
+	ambiance.add_follow_particles({
+		"name": "SFGoldenStreetlampMotes",
+		"amount": 170,
+		"lifetime": 5.2,
+		"box_extents": Vector3(22.0, 12.0, 26.0),
+		"offset": Vector3(0.0, 5.5, -6.0),
+		"direction": Vector3(0.25, 0.22, -0.85),
+		"spread": 42.0,
+		"velocity_min": 0.6,
+		"velocity_max": 1.8,
+		"gravity": Vector3(0.0, 0.08, -0.15),
+		"scale_min": 0.55,
+		"scale_max": 1.35,
+		"shape": "sphere",
+		"radius": 0.08,
+		"color_start": Color(1.0, 0.88, 0.48, 0.0),
+		"color_mid": Color(1.0, 0.78, 0.34, 0.88),
+		"color_end": Color(0.98, 0.58, 0.22, 0.0),
+		"additive": true,
+		"emissive_boost": 1.55,
+		"turbulence": 0.75,
+		"turbulence_scale": 3.2,
+	})
+	ambiance.add_follow_particles({
+		"name": "SFNightBayFogWisps",
+		"amount": 105,
+		"lifetime": 6.4,
+		"box_extents": Vector3(28.0, 10.0, 32.0),
+		"offset": Vector3(0.0, 4.0, -10.0),
+		"direction": Vector3(0.75, 0.08, -0.35),
+		"spread": 32.0,
+		"velocity_min": 1.4,
+		"velocity_max": 3.0,
+		"gravity": Vector3(0.18, 0.04, 0.0),
+		"scale_min": 1.1,
+		"scale_max": 2.6,
+		"shape": "sphere",
+		"radius": 0.55,
+		"color_start": Color(0.24, 0.34, 0.50, 0.0),
+		"color_mid": Color(0.22, 0.32, 0.48, 0.26),
+		"color_end": Color(0.14, 0.22, 0.34, 0.0),
+		"additive": false,
+		"emissive_boost": 1.0,
+		"turbulence": 1.25,
+		"turbulence_scale": 2.2,
+	})
+
+	# 2. Warm golden-amber player rim light so the climber pops through Pacific midnight navy fog
+	ambiance.add_player_rim_light(Color(1.0, 0.82, 0.54), 2.6, 16.0, Vector3(-2.6, 3.8, 2.8))
+
+	# 3. 17 vintage warm golden-amber streetlights & Golden Gate crimson-gold tower beacons
+	var amber_lamp := Color(1.0, 0.72, 0.30)
+	var gg_crimson_gold := Color(1.0, 0.38, 0.16)
+
+	# StartPad twin vintage streetlamp beacons (2)
+	for side_i in [-1, 1]:
+		var sx: float = float(side_i) * (path_half_width + 1.6)
+		ambiance.add_accent_light(
+			Vector3(sx, 5.2, 1.5),
+			amber_lamp,
+			9.2,
+			28.0,
+			0.10,
+			2.1,
+			float(side_i) * 1.1,
+			0.30,
+			4.6
+		)
+
+	# 5 Milestone landmarks: alternating Golden Gate crimson-gold & warm vintage amber beacons (5)
+	for i in range(mini(5, _milestone_records.size())):
+		var rec: Dictionary = _milestone_records[i]
+		if float(rec.get("progress", 0.0)) >= 0.99:
+			continue
+		var mpos: Vector3 = rec["pos"]
+		var is_arch_beacon: bool = (i == 1 or i == 2 or i == 4)
+		var col: Color = gg_crimson_gold if is_arch_beacon else amber_lamp
+		var y_off: float = 7.4 if is_arch_beacon else 5.6
+		var side_x: float = 0.0 if is_arch_beacon else ((1.0 if i % 2 == 0 else -1.0) * (path_half_width + 1.4))
+		ambiance.add_accent_light(
+			mpos + Vector3(side_x, y_off, 0.0),
+			col,
+			11.2 if is_arch_beacon else 9.6,
+			30.0,
+			0.12,
+			2.4 + float(i) * 0.25,
+			float(i) * 1.35,
+			0.34,
+			4.8
+		)
+
+	# 8 Vintage amber streetlamp pools carving warm corridors along the steep night climb (8)
+	var lamp_ts: Array[float] = [0.06, 0.19, 0.31, 0.44, 0.56, 0.69, 0.81, 0.93]
+	for idx in range(lamp_ts.size()):
+		var lz: float = Z_START - lamp_ts[idx] * total_length
+		var sp: Dictionary = sample_spine(lz)
+		var side_f: float = 1.0 if (idx % 2 == 0) else -1.0
+		var lx: float = float(sp["x"]) + side_f * (path_half_width + 1.55)
+		var ly: float = sample_surface_y(lx, lz) + 5.2
+		ambiance.add_accent_light(
+			Vector3(lx, ly, lz),
+			amber_lamp,
+			8.2,
+			26.0,
+			0.09,
+			2.6 + float(idx % 3) * 0.3,
+			float(idx) * 0.95,
+			0.28,
+			4.4
+		)
+
+	# SummitPad / Coit Tower twin warm Golden Gate crimson-gold & amber celebration beacons (2)
+	for side_i in [-1, 1]:
+		var sx: float = _summit_pos.x + float(side_i) * (path_half_width + 2.0)
+		var sz: float = _summit_pos.z - 5.0
+		ambiance.add_accent_light(
+			Vector3(sx, _summit_pos.y + 6.2, sz),
+			gg_crimson_gold if side_i < 0 else amber_lamp,
+			12.2,
+			32.0,
+			0.12,
+			2.2,
+			float(side_i) * 1.4,
+			0.38,
+			5.2
+		)
 
 
 func _eval_center_x(t: float) -> float:
@@ -387,15 +531,15 @@ func _populate_level_scenery(parent: Node3D) -> void:
 	var window_glass := make_mat(Color(0.22, 0.34, 0.46), 0.18, 0.35)
 	var concrete_mat := make_mat(Color(0.64, 0.63, 0.60), 0.88)
 	var iron_mat := make_mat(Color(0.16, 0.22, 0.19), 0.42, 0.65)
-	var lamp_glow := make_mat(Color(1.0, 0.93, 0.72), 0.20, 0.0, Color(1.0, 0.88, 0.56), 1.7)
+	var lamp_glow := make_mat(Color(1.0, 0.88, 0.54), 0.18, 0.0, Color(1.0, 0.76, 0.32), 2.9)
 	var brick_mat := make_mat(Color(0.66, 0.28, 0.20), 0.86)
 	var bush_mat := make_mat(Color(0.22, 0.46, 0.24), 0.82)
 	var tire_mat := make_mat(Color(0.10, 0.10, 0.11), 0.88)
 	var rail_steel := make_mat(Color(0.58, 0.60, 0.64), 0.26, 0.88)
 	var gg_orange := make_mat(Color(0.80, 0.22, 0.14), 0.50, 0.28)
 	var coit_cream := make_mat(Color(0.93, 0.89, 0.80), 0.68)
-	var bay_water := make_mat(Color(0.16, 0.42, 0.62), 0.22, 0.20)
-	var skyline_haze := make_mat(Color(0.68, 0.73, 0.79), 0.70)
+	var bay_water := make_mat(Color(0.05, 0.12, 0.24), 0.18, 0.25)
+	var skyline_haze := make_mat(Color(0.16, 0.22, 0.32), 0.72)
 
 	# 1. Main Scenic Loop along the 560m hillside (~30 dense SF neighborhood clusters)
 	var cluster_idx: int = 0

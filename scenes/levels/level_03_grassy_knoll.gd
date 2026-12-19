@@ -119,40 +119,173 @@ func _build_level() -> void:
 func apply_level_environment(world_env: WorldEnvironment, sun: DirectionalLight3D) -> void:
 	apply_sky_environment(world_env, sun, {
 		"skybox_dir": "res://assets/textures/skyboxes/level_03_grassy_knoll",
-		"sky_top": Color(0.13, 0.50, 0.95),
-		"sky_horizon": Color(0.64, 0.86, 0.99),
-		"ground_bottom": Color(0.16, 0.42, 0.16),
-		"ground_horizon": Color(0.46, 0.74, 0.38),
-		"sky_energy": 1.08,
+		"sky_top": Color(0.08, 0.16, 0.22),
+		"sky_horizon": Color(0.64, 0.46, 0.24),
+		"ground_bottom": Color(0.06, 0.12, 0.08),
+		"ground_horizon": Color(0.28, 0.34, 0.20),
+		"sky_energy": 0.48,
 		"enable_cloud_layer": true,
-		"cloud_opacity": 0.26,
+		"cloud_opacity": 0.30,
 		"cloud_drift_speed": 0.0038,
-		"cloud_lit_color": Color(1.0, 0.97, 0.89),
-		"cloud_shadow_color": Color(0.36, 0.44, 0.56),
-		"cloud_silver_lining": 0.92,
-		"sun_azimuth_deg": -28.0,
-		"sun_elevation_deg": 32.0,
-		"sun_disc_color": Color(1.0, 0.95, 0.82),
-		"sun_disc_intensity": 2.6,
-		"mie_intensity": 0.18,
-		"horizon_haze_color": Color(0.78, 0.88, 0.94),
-		"horizon_haze_strength": 0.20,
-		"ground_mist_color": Color(0.72, 0.84, 0.76),
-		"ambient_sky_contrib": 0.84,
-		"ambient_color": Color(0.72, 0.84, 0.76),
-		"ambient_energy": 0.74,
+		"cloud_lit_color": Color(0.92, 0.72, 0.44),
+		"cloud_shadow_color": Color(0.14, 0.22, 0.20),
+		"cloud_silver_lining": 0.82,
+		"sun_azimuth_deg": -32.0,
+		"sun_elevation_deg": 14.0,
+		"sun_disc_color": Color(1.0, 0.82, 0.50),
+		"sun_disc_intensity": 2.1,
+		"mie_intensity": 0.24,
+		"horizon_haze_color": Color(0.62, 0.48, 0.26),
+		"horizon_haze_strength": 0.28,
+		"ground_mist_color": Color(0.32, 0.38, 0.24),
+		"ambient_sky_contrib": 0.38,
+		"ambient_color": Color(0.16, 0.26, 0.22),
+		"ambient_energy": 0.38,
+		"tonemap_exposure": 0.89,
+		"tonemap_white": 6.4,
+		"ssao_enabled": true,
+		"ssao_intensity": 2.1,
+		"ssao_radius": 1.4,
 		"fog_enabled": true,
-		"fog_color": Color(0.76, 0.89, 0.95),
-		"fog_density": 0.0014,
-		"fog_depth_begin": 65.0,
-		"fog_depth_end": 680.0,
+		"fog_color": Color(0.36, 0.38, 0.26),
+		"fog_light_energy": 0.76,
+		"fog_density": 0.0018,
+		"fog_depth_begin": 52.0,
+		"fog_depth_end": 580.0,
 		"fog_aerial": 0.42,
-		"sun_color": Color(1.0, 0.94, 0.78),
-		"sun_energy": 1.52,
-		"sun_rot_deg": Vector3(-34.0, 28.0, 0.0),
-		"glow_intensity": 0.48,
-		"glow_bloom": 0.14,
+		"sun_color": Color(0.98, 0.78, 0.48),
+		"sun_energy": 0.88,
+		"sun_shadow_blur": 1.30,
+		"sun_shadow_bias": 0.03,
+		"sun_rot_deg": Vector3(-14.0, 32.0, 0.0),
+		"glow_enabled": true,
+		"glow_intensity": 0.74,
+		"glow_strength": 0.98,
+		"glow_bloom": 0.28,
+		"glow_hdr_threshold": 0.96,
+		"adjustment_enabled": true,
+		"adjustment_brightness": 0.92,
+		"adjustment_contrast": 1.18,
+		"adjustment_saturation": 1.20,
 	})
+
+
+func _populate_level_ambiance(ambiance: Node3D) -> void:
+	# 1. Cozy golden-amber & emerald twilight meadow: drifting warm dandelion seeds & glowing golden-lime fireflies
+	ambiance.add_follow_particles({
+		"name": "DandelionPollenDrift",
+		"shape": "flake",
+		"mesh_size": Vector3(0.12, 0.04, 0.12),
+		"amount": 160,
+		"lifetime": 6.0,
+		"box_extents": Vector3(24.0, 10.0, 28.0),
+		"offset": Vector3(0.0, 5.5, -8.0),
+		"direction": Vector3(0.85, 0.18, 0.25),
+		"spread": 38.0,
+		"velocity_min": 0.8,
+		"velocity_max": 2.0,
+		"gravity": Vector3(0.20, -0.12, 0.08),
+		"scale_min": 0.55,
+		"scale_max": 1.25,
+		"turbulence": 0.85,
+		"turbulence_scale": 2.8,
+		"additive": false,
+		"emissive_boost": 0.85,
+		"color_start": Color(0.96, 0.88, 0.62, 0.0),
+		"color_mid": Color(0.98, 0.84, 0.52, 0.70),
+		"color_end": Color(0.92, 0.76, 0.42, 0.0),
+	})
+	ambiance.add_follow_particles({
+		"name": "MeadowFireflies",
+		"shape": "sphere",
+		"radius": 0.085,
+		"amount": 165,
+		"lifetime": 4.8,
+		"box_extents": Vector3(18.0, 5.5, 24.0),
+		"offset": Vector3(0.0, 2.8, -6.0),
+		"direction": Vector3(0.0, 0.4, 0.0),
+		"spread": 120.0,
+		"velocity_min": 0.35,
+		"velocity_max": 1.15,
+		"gravity": Vector3(0.0, 0.08, 0.0),
+		"scale_min": 0.55,
+		"scale_max": 1.4,
+		"turbulence": 1.25,
+		"turbulence_scale": 2.2,
+		"additive": true,
+		"emissive_boost": 2.05,
+		"color_start": Color(0.84, 1.0, 0.36, 0.0),
+		"color_mid": Color(1.0, 0.94, 0.34, 0.96),
+		"color_end": Color(0.74, 0.98, 0.28, 0.0),
+	})
+
+	# Warm golden-amber dusk rim light so the climber pops against deep forest-emerald hillside shadows
+	ambiance.add_player_rim_light(Color(1.0, 0.80, 0.44), 1.55, 15.0, Vector3(-3.0, 4.2, 2.8))
+
+	# 2. Warm pastoral amber barn-lanterns flanking the climb & opening pasture
+	var lantern_ts: Array[float] = [0.03, 0.09, 0.23, 0.41, 0.59, 0.77, 0.92]
+	for idx in range(lantern_ts.size()):
+		var lz := Z_START - lantern_ts[idx] * total_length
+		var sp := sample_spine(lz)
+		var side := 1.0 if (idx % 2 == 0) else -1.0
+		var lx := float(sp["x"]) + side * (path_half_width + 2.6)
+		var ly := sample_surface_y(lx, lz) + 2.65
+		ambiance.add_accent_light(
+			Vector3(lx, ly, lz),
+			Color(1.0, 0.64, 0.18),
+			7.2,
+			26.0,
+			0.18,
+			2.6,
+			float(idx) * 1.15,
+			0.22,
+			4.2
+		)
+
+	# 3. Milestone archway warm lantern glows (5 milestones)
+	var milestone_count := mini(5, _milestone_records.size())
+	for i in range(milestone_count):
+		var rec: Dictionary = _milestone_records[i]
+		var m_pos: Vector3 = rec["pos"]
+		var side := -1.0 if (i % 2 == 0) else 1.0
+		var arch_light_pos := m_pos + Vector3(side * (path_half_width + 1.35), 6.2, 1.1)
+		ambiance.add_accent_light(
+			arch_light_pos,
+			Color(1.0, 0.70, 0.24),
+			8.4,
+			30.0,
+			0.15,
+			2.1,
+			float(i) * 1.4,
+			0.26,
+			4.4
+		)
+
+	# 4. Golden summit celebration lights crowning the Golden Hay Crown Monument & plaza
+	ambiance.add_accent_light(
+		_summit_pos + Vector3(0.0, 6.4, -16.8),
+		Color(1.0, 0.78, 0.24),
+		10.2,
+		38.0,
+		0.14,
+		1.9,
+		0.4,
+		0.45,
+		4.6
+	)
+	for side_i in [-1, 1]:
+		var sx := float(side_i) * (path_half_width + 1.6)
+		ambiance.add_accent_light(
+			_summit_pos + Vector3(sx, 4.6, -5.5),
+			Color(1.0, 0.72, 0.26),
+			7.6,
+			28.0,
+			0.16,
+			2.3,
+			float(side_i + 2) * 1.1,
+			0.30,
+			4.2
+		)
 
 
 func _eval_center_x(t: float) -> float:

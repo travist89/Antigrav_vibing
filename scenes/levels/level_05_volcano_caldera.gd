@@ -119,44 +119,184 @@ func _build_level() -> void:
 func apply_level_environment(world_env: WorldEnvironment, sun: DirectionalLight3D) -> void:
 	apply_sky_environment(world_env, sun, {
 		"skybox_dir": "res://assets/textures/skyboxes/level_05_volcano_caldera",
-		"sky_top": Color(0.14, 0.04, 0.07),
-		"sky_horizon": Color(0.86, 0.31, 0.11),
-		"ground_bottom": Color(0.24, 0.06, 0.03),
-		"ground_horizon": Color(0.56, 0.19, 0.09),
-		"sky_energy": 1.12,
+		"sky_top": Color(0.05, 0.03, 0.03),
+		"sky_horizon": Color(0.46, 0.14, 0.06),
+		"ground_bottom": Color(0.09, 0.04, 0.03),
+		"ground_horizon": Color(0.34, 0.11, 0.05),
+		"sky_energy": 0.34,
 		"enable_cloud_layer": true,
-		"cloud_opacity": 0.32,
-		"cloud_drift_speed": 0.0046,
-		"cloud_lit_color": Color(1.0, 0.48, 0.18),
-		"cloud_shadow_color": Color(0.14, 0.08, 0.10),
-		"cloud_silver_lining": 1.15,
+		"cloud_opacity": 0.34,
+		"cloud_drift_speed": 0.0048,
+		"cloud_lit_color": Color(0.88, 0.36, 0.12),
+		"cloud_shadow_color": Color(0.08, 0.06, 0.06),
+		"cloud_silver_lining": 0.85,
 		"sun_azimuth_deg": -22.0,
 		"sun_elevation_deg": 10.5,
-		"sun_disc_color": Color(1.0, 0.44, 0.14),
-		"sun_disc_intensity": 2.6,
-		"mie_intensity": 0.28,
-		"horizon_haze_color": Color(0.84, 0.30, 0.11),
-		"horizon_haze_strength": 0.30,
-		"ground_mist_color": Color(0.78, 0.24, 0.08),
-		"heat_shimmer_strength": 0.0014,
-		"heat_shimmer_speed": 2.8,
+		"sun_disc_color": Color(0.96, 0.38, 0.10),
+		"sun_disc_intensity": 1.35,
+		"mie_intensity": 0.18,
+		"horizon_haze_color": Color(0.44, 0.15, 0.06),
+		"horizon_haze_strength": 0.26,
+		"ground_mist_color": Color(0.38, 0.13, 0.06),
+		"heat_shimmer_strength": 0.0016,
+		"heat_shimmer_speed": 3.0,
 		"sun_angle_max": 26.0,
-		"ambient_sky_contrib": 0.80,
-		"ambient_color": Color(0.58, 0.28, 0.18),
-		"ambient_energy": 0.72,
+		"ambient_sky_contrib": 0.42,
+		"ambient_color": Color(0.20, 0.12, 0.09),
+		"ambient_energy": 0.34,
+		"tonemap_exposure": 0.88,
+		"tonemap_white": 5.6,
+		"ssao_enabled": true,
+		"ssao_intensity": 2.3,
+		"ssao_radius": 1.45,
 		"fog_enabled": true,
-		"fog_color": Color(0.46, 0.18, 0.10),
-		"fog_density": 0.0026,
-		"fog_depth_begin": 95.0,
-		"fog_depth_end": 540.0,
-		"fog_aerial": 0.48,
-		"sun_color": Color(1.0, 0.62, 0.32),
-		"sun_energy": 1.52,
+		"fog_color": Color(0.18, 0.10, 0.07),
+		"fog_light_energy": 0.52,
+		"fog_density": 0.0028,
+		"fog_depth_begin": 90.0,
+		"fog_depth_end": 530.0,
+		"fog_aerial": 0.44,
+		"sun_color": Color(0.96, 0.46, 0.18),
+		"sun_energy": 0.65,
+		"sun_shadow_blur": 1.25,
+		"sun_shadow_bias": 0.028,
 		"sun_rot_deg": Vector3(-22.0, 34.0, 0.0),
 		"glow_enabled": true,
-		"glow_intensity": 0.80,
-		"glow_bloom": 0.25,
+		"glow_intensity": 0.82,
+		"glow_strength": 1.00,
+		"glow_bloom": 0.34,
+		"glow_hdr_threshold": 0.90,
+		"adjustment_enabled": true,
+		"adjustment_brightness": 0.92,
+		"adjustment_contrast": 1.20,
+		"adjustment_saturation": 1.22,
 	})
+
+
+func _populate_level_ambiance(ambiance: Node3D) -> void:
+	# 1a. Rising blazing magma embers & forge sparks with turbulent thermal updrafts
+	ambiance.add_follow_particles({
+		"name": "VolcanoMagmaEmbers",
+		"amount": 240,
+		"lifetime": 4.2,
+		"shape": "sphere",
+		"radius": 0.085,
+		"additive": true,
+		"emissive_boost": 1.8,
+		"color_start": Color(1.0, 0.88, 0.30, 0.0),
+		"color_mid": Color(1.0, 0.46, 0.08, 0.95),
+		"color_end": Color(0.74, 0.08, 0.02, 0.0),
+		"box_extents": Vector3(26.0, 12.0, 32.0),
+		"offset": Vector3(0.0, 2.5, -10.0),
+		"direction": Vector3(0.0, 1.0, 0.12),
+		"spread": 34.0,
+		"velocity_min": 2.2,
+		"velocity_max": 5.4,
+		"gravity": Vector3(0.0, 1.15, 0.0),
+		"turbulence": 1.65,
+		"turbulence_scale": 2.8,
+		"scale_min": 0.55,
+		"scale_max": 1.45,
+	})
+
+	# 1b. Drifting dark volcanic ash flakes contrasting against the molten glow
+	ambiance.add_follow_particles({
+		"name": "VolcanoAshFlakes",
+		"amount": 200,
+		"lifetime": 5.8,
+		"shape": "ash",
+		"mesh_size": Vector3(0.18, 0.04, 0.14),
+		"additive": false,
+		"emissive_boost": 1.0,
+		"color_start": Color(0.14, 0.11, 0.10, 0.0),
+		"color_mid": Color(0.18, 0.15, 0.14, 0.72),
+		"color_end": Color(0.08, 0.06, 0.06, 0.0),
+		"box_extents": Vector3(28.0, 15.0, 34.0),
+		"offset": Vector3(0.0, 8.5, -8.0),
+		"direction": Vector3(0.35, -0.75, 0.25),
+		"spread": 42.0,
+		"velocity_min": 0.9,
+		"velocity_max": 2.4,
+		"gravity": Vector3(0.15, -0.35, 0.08),
+		"turbulence": 1.25,
+		"turbulence_scale": 3.8,
+		"scale_min": 0.65,
+		"scale_max": 1.65,
+	})
+
+	# 2. Pulsing molten lava-pool & forge-brazier OmniLight3Ds along BOTH sides of the climb (12 lights)
+	var flank_ts: Array[float] = [0.06, 0.13, 0.22, 0.29, 0.39, 0.46, 0.57, 0.64, 0.74, 0.81, 0.90, 0.96]
+	for i in range(flank_ts.size()):
+		var z := Z_START - flank_ts[i] * total_length
+		var sp := sample_spine(z)
+		var cx := float(sp["x"])
+		var cy := float(sp["y"])
+		var hw := float(sp["half_width"])
+		var side := -1.0 if (i % 2 == 0) else 1.0
+		var lx := cx + side * (hw + 6.8 + float(i % 3) * 1.4)
+		var ly := maxf(sample_surface_y(lx, z) + 2.8, cy + 2.2)
+		var is_sulfur := (i % 3 == 1)
+		var col := Color(1.0, 0.64, 0.12) if is_sulfur else Color(1.0, 0.32, 0.05)
+		var energy := 10.5 + float(i % 4) * 1.1
+		var light_range := 25.0 + float(i % 3) * 3.0
+		ambiance.add_accent_light(
+			Vector3(lx, ly, z),
+			col,
+			energy,
+			light_range,
+			0.26,
+			3.0 + float(i % 4) * 0.42,
+			float(i) * 1.37,
+			0.38 if is_sulfur else 0.44,
+			4.0
+		)
+
+	# 3. Milestone forge-brazier & obsidian gate accent lights (5 lights)
+	var milestone_ts: Array[float] = [0.15, 0.32, 0.50, 0.68, 0.85]
+	for m_i in range(milestone_ts.size()):
+		var mz := Z_START - milestone_ts[m_i] * total_length
+		var msp := sample_spine(mz)
+		var mcx := float(msp["x"])
+		var mcy := float(msp["y"])
+		var col := Color(1.0, 0.58, 0.12) if (m_i % 2 == 0) else Color(1.0, 0.34, 0.06)
+		ambiance.add_accent_light(
+			Vector3(mcx, mcy + 7.2, mz),
+			col,
+			12.8 + float(m_i % 2) * 1.2,
+			30.0,
+			0.24,
+			3.4 + float(m_i) * 0.25,
+			float(m_i) * 2.1,
+			0.42,
+			4.2
+		)
+
+	# 4. Summit Caldera Crown fiery beacons (2 lights -> 19 total)
+	ambiance.add_accent_light(
+		_summit_pos + Vector3(0.0, 12.5, -13.5),
+		Color(1.0, 0.66, 0.14),
+		15.0,
+		34.0,
+		0.22,
+		2.8,
+		0.6,
+		0.65,
+		4.6
+	)
+	ambiance.add_accent_light(
+		_summit_pos + Vector3(0.0, 4.6, -4.5),
+		Color(1.0, 0.36, 0.06),
+		12.0,
+		28.0,
+		0.28,
+		3.8,
+		2.4,
+		0.0,
+		0.0
+	)
+
+	# 5. Dramatic molten rim light so the player pops against the dark charcoal-obsidian basalt
+	ambiance.add_player_rim_light(Color(1.0, 0.46, 0.14), 2.6, 16.0, Vector3(2.2, 3.8, 2.8))
 
 
 func _eval_center_x(t: float) -> float:
