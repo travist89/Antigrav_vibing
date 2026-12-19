@@ -24,6 +24,10 @@ func _build_level() -> void:
 		"friction": 0.91,
 		"roughness": 0.84,
 		"metallic": 0.03,
+		"terrain_pattern": 6,
+		"terrain_detail_scale": 0.56,
+		"terrain_bump": 1.15,
+		"terrain_accent": Color(0.18, 0.42, 0.16),
 		"guard_curb_height": 0.40,
 		"path_color": Color(0.24, 0.56, 0.22),
 		"path_stripe_color": Color(0.58, 0.86, 0.30),
@@ -254,42 +258,63 @@ func _build_milestone_landmark(milestone_idx: int, _title: String, pos: Vector3,
 			var mat_bean_a := make_mat(Color(0.28, 0.82, 0.46), 0.22, 0.25, Color(0.20, 0.75, 0.40), 0.25)
 			var mat_bean_b := make_mat(Color(0.76, 0.32, 0.92), 0.20, 0.30, Color(0.72, 0.24, 0.88), 0.28)
 			for side: float in [-1.0, 1.0]:
-				add_cylinder(lm, Vector3(side * pillar_x, 4.2, -1.0), 0.75, 1.05, 8.6, mat_vine, Vector3(0.0, 0.0, -side * 5.0))
-				add_cylinder(lm, Vector3(side * (pillar_x + 0.5), 2.6, -1.6), 0.34, 0.46, 5.6, mat_bark, Vector3(12.0, 0.0, side * 14.0))
+				var px := side * pillar_x
+				var base_y := sample_surface_y(pos.x + px, pos.z - 1.0) - pos.y
+				var p_bot := base_y - 1.6
+				var p_top := 8.8
+				add_cylinder(lm, Vector3(px, (p_bot + p_top) * 0.5, -1.0), 0.75, 1.05, p_top - p_bot, mat_vine, Vector3(0.0, 0.0, -side * 5.0))
+				add_cylinder(lm, Vector3(side * (pillar_x + 0.5), base_y + 2.2, -1.6), 0.34, 0.46, 5.8, mat_bark, Vector3(12.0, 0.0, side * 14.0))
 				# Colossal overarching broad green leaf
 				add_box(lm, Vector3(side * (pillar_x - 2.6), 8.2, -1.0), Vector3(6.8, 0.32, 3.6), mat_leaf, Vector3(0.0, 0.0, -side * 12.0))
 				add_box(lm, Vector3(side * (pillar_x - 2.6), 8.38, -1.0), Vector3(6.6, 0.16, 0.42), mat_rib, Vector3(0.0, 0.0, -side * 12.0))
-				# Giant magic beans at the base
-				add_capsule(lm, Vector3(side * (pillar_x + 1.4), 1.1, 0.8), 0.85, 2.5, mat_bean_a if side < 0.0 else mat_bean_b, Vector3(18.0, 24.0 * side, 34.0 * side))
-				add_capsule(lm, Vector3(side * (pillar_x + 2.3), 0.85, -1.2), 0.68, 2.0, mat_bean_b if side < 0.0 else mat_bean_a, Vector3(-22.0, -18.0 * side, -28.0 * side))
+				# Giant magic beans grounded on the slope at the base
+				var bx1 := side * (pillar_x + 1.4)
+				var by1 := sample_surface_y(pos.x + bx1, pos.z + 0.8) - pos.y
+				var bx2 := side * (pillar_x + 2.3)
+				var by2 := sample_surface_y(pos.x + bx2, pos.z - 1.2) - pos.y
+				add_capsule(lm, Vector3(bx1, by1 + 0.85, 0.8), 0.85, 2.5, mat_bean_a if side < 0.0 else mat_bean_b, Vector3(18.0, 24.0 * side, 34.0 * side))
+				add_capsule(lm, Vector3(bx2, by2 + 0.65, -1.2), 0.68, 2.0, mat_bean_b if side < 0.0 else mat_bean_a, Vector3(-22.0, -18.0 * side, -28.0 * side))
 			add_box(lm, Vector3(0.0, 8.7, -1.0), Vector3(pillar_x * 2.0 + 1.0, 0.55, 1.0), mat_vine)
 
 		2:
 			# 32% — CANOPY LEAF DECK: Colossal tiered green leaf platforms jutting out + glowing dewdrop pergola
 			var mat_dew := make_mat(Color(0.58, 0.90, 1.00), 0.10, 0.15, Color(0.50, 0.86, 1.00), 0.30, 0.82)
 			for side: float in [-1.0, 1.0]:
-				# Giant cantilevered leaf platform outside the path
-				add_cylinder(lm, Vector3(side * (pillar_x + 0.4), 3.9, -1.5), 0.72, 0.98, 8.2, mat_vine)
-				add_box(lm, Vector3(side * (pillar_x + 4.4), 0.3, -1.2), Vector3(7.6, 0.45, 7.2), mat_leaf, Vector3(0.0, side * 10.0, side * 6.0))
-				add_box(lm, Vector3(side * (pillar_x + 4.4), 0.56, -1.2), Vector3(7.2, 0.22, 0.58), mat_rib, Vector3(0.0, side * 10.0, side * 6.0))
+				# Giant cantilevered leaf platform grounded via vine trunk outside the path
+				var px := side * (pillar_x + 0.4)
+				var base_y := sample_surface_y(pos.x + px, pos.z - 1.5) - pos.y
+				var p_bot := base_y - 1.8
+				var p_top := 8.5
+				add_cylinder(lm, Vector3(px, (p_bot + p_top) * 0.5, -1.5), 0.72, 0.98, p_top - p_bot, mat_vine)
+				var lx := side * (pillar_x + 4.4)
+				var ly_g := sample_surface_y(pos.x + lx, pos.z - 1.2) - pos.y
+				var deck_y := maxf(0.3, ly_g + 0.4)
+				var trunk_bot := ly_g - 1.8
+				add_cylinder(lm, Vector3(lx, (trunk_bot + deck_y) * 0.5, -1.2), 0.52, 0.78, maxf(1.4, deck_y - trunk_bot), mat_bark)
+				add_box(lm, Vector3(lx, deck_y, -1.2), Vector3(7.6, 0.45, 7.2), mat_leaf, Vector3(0.0, side * 10.0, side * 6.0))
+				add_box(lm, Vector3(lx, deck_y + 0.26, -1.2), Vector3(7.2, 0.22, 0.58), mat_rib, Vector3(0.0, side * 10.0, side * 6.0))
 				# Second upper canopy leaf shelf
 				add_box(lm, Vector3(side * (pillar_x + 2.8), 7.8, -1.5), Vector3(6.8, 0.34, 4.6), mat_leaf, Vector3(0.0, -side * 8.0, -side * 10.0))
-				# Sparkling giant dewdrops on the leaf deck
-				add_sphere(lm, Vector3(side * (pillar_x + 4.8), 1.1, 0.6), 0.62, mat_dew, Vector3(1.1, 0.82, 1.1))
-				add_sphere(lm, Vector3(side * (pillar_x + 3.2), 0.9, -2.8), 0.44, mat_dew, Vector3(1.05, 0.85, 1.05))
+				# Sparkling giant dewdrops resting on the leaf deck
+				add_sphere(lm, Vector3(side * (pillar_x + 4.8), deck_y + 0.8, 0.6), 0.62, mat_dew, Vector3(1.1, 0.82, 1.1))
+				add_sphere(lm, Vector3(side * (pillar_x + 3.2), deck_y + 0.6, -2.8), 0.44, mat_dew, Vector3(1.05, 0.85, 1.05))
 			# Overhead twisted vine pergola arch (y >= 8.2m)
 			add_cylinder(lm, Vector3(0.0, 8.4, -1.5), 0.44, 0.44, pillar_x * 2.0 + 1.8, mat_vine, Vector3(0.0, 0.0, 90.0))
 			add_cylinder(lm, Vector3(0.0, 8.85, -1.5), 0.24, 0.24, pillar_x * 2.0 + 1.2, mat_rib, Vector3(0.0, 0.0, 90.0))
 
 		3:
-			# 50% — THE CLOUD LINE: Towering Golden Harp Archway emerging from fluffy cloud pillows!
+			# 50% — THE CLOUD LINE: Towering Golden Harp Archway emerging from grounded fluffy cloud pillows!
 			for side: float in [-1.0, 1.0]:
-				# Cloud pillows around the pillar base
-				add_sphere(lm, Vector3(side * (pillar_x + 1.6), 0.8, -1.2), 2.4, mat_cloud, Vector3(1.25, 0.72, 1.15))
-				add_sphere(lm, Vector3(side * (pillar_x + 3.4), 1.5, -2.4), 1.9, mat_cloud, Vector3(1.15, 0.78, 1.1))
-				# Golden harp columns
-				add_cylinder(lm, Vector3(side * pillar_x, 5.2, -1.2), 0.52, 0.68, 10.4, mat_gold)
-				add_sphere(lm, Vector3(side * pillar_x, 10.5, -1.2), 0.82, mat_gold)
+				var px := side * pillar_x
+				var base_y := sample_surface_y(pos.x + px, pos.z - 1.2) - pos.y
+				# Cloud pillows grounded around the pillar base
+				add_sphere(lm, Vector3(side * (pillar_x + 1.6), base_y + 0.4, -1.2), 2.4, mat_cloud, Vector3(1.25, 0.72, 1.15))
+				add_sphere(lm, Vector3(side * (pillar_x + 3.4), base_y + 0.9, -2.4), 1.9, mat_cloud, Vector3(1.15, 0.78, 1.1))
+				# Golden harp columns extending cleanly into ground
+				var col_bot := base_y - 1.8
+				var col_top := 10.5
+				add_cylinder(lm, Vector3(px, (col_bot + col_top) * 0.5, -1.2), 0.52, 0.68, col_top - col_bot, mat_gold)
+				add_sphere(lm, Vector3(px, 10.5, -1.2), 0.82, mat_gold)
 			# Sweeping golden harp crest high overhead (bottom clearance >= 7.6m)
 			add_box(lm, Vector3(0.0, 10.2, -1.2), Vector3(pillar_x * 2.0 + 1.4, 0.95, 1.1), mat_gold)
 			add_box(lm, Vector3(-3.6, 11.2, -1.2), Vector3(7.4, 0.72, 0.85), mat_gold, Vector3(0.0, 0.0, 14.0))
@@ -302,28 +327,35 @@ func _build_milestone_landmark(milestone_idx: int, _title: String, pos: Vector3,
 				add_cylinder(lm, Vector3(sx, 7.9 + sh * 0.5, -1.2), 0.055, 0.055, sh, mat_gold_string)
 
 		4:
-			# 68% — GIANT'S TEACUP REST: Giant Porcelain Teacup & Saucer + Overhead Porcelain Arch
+			# 68% — GIANT'S TEACUP REST: Giant Porcelain Teacup & Saucer grounded on flank + Overhead Porcelain Arch
 			var cup_x := -(pillar_x + 4.8)
+			var cup_y := sample_surface_y(pos.x + cup_x, pos.z - 1.4) - pos.y
+			# Mossy bark plinth under the saucer so it sits rock-solid on the sloped vine flank
+			add_cylinder(lm, Vector3(cup_x, cup_y - 0.8, -1.4), 4.0, 4.6, 2.2, mat_bark)
 			# Colossal saucer & porcelain teacup on the left flank
-			add_cylinder(lm, Vector3(cup_x, 0.35, -1.4), 4.6, 3.6, 0.7, mat_porcelain)
-			add_cylinder(lm, Vector3(cup_x, 0.72, -1.4), 4.5, 4.5, 0.14, mat_gold)
-			add_cylinder(lm, Vector3(cup_x, 2.75, -1.4), 3.6, 2.5, 4.2, mat_porcelain)
-			add_cylinder(lm, Vector3(cup_x, 4.85, -1.4), 3.68, 3.68, 0.26, mat_gold)
-			add_cylinder(lm, Vector3(cup_x, 3.3, -1.4), 3.25, 2.95, 0.55, mat_porcelain_blue)
+			add_cylinder(lm, Vector3(cup_x, cup_y + 0.45, -1.4), 4.6, 3.6, 0.7, mat_porcelain)
+			add_cylinder(lm, Vector3(cup_x, cup_y + 0.82, -1.4), 4.5, 4.5, 0.14, mat_gold)
+			add_cylinder(lm, Vector3(cup_x, cup_y + 2.85, -1.4), 3.6, 2.5, 4.2, mat_porcelain)
+			add_cylinder(lm, Vector3(cup_x, cup_y + 4.95, -1.4), 3.68, 3.68, 0.26, mat_gold)
+			add_cylinder(lm, Vector3(cup_x, cup_y + 3.4, -1.4), 3.25, 2.95, 0.55, mat_porcelain_blue)
 			# Teacup handle (facing away from path)
-			add_box(lm, Vector3(cup_x - 3.9, 3.9, -1.4), Vector3(1.5, 0.46, 0.52), mat_porcelain)
-			add_box(lm, Vector3(cup_x - 4.5, 2.8, -1.4), Vector3(0.46, 2.2, 0.52), mat_porcelain)
-			add_box(lm, Vector3(cup_x - 3.7, 1.8, -1.4), Vector3(1.5, 0.46, 0.52), mat_porcelain)
+			add_box(lm, Vector3(cup_x - 3.9, cup_y + 4.0, -1.4), Vector3(1.5, 0.46, 0.52), mat_porcelain)
+			add_box(lm, Vector3(cup_x - 4.5, cup_y + 2.9, -1.4), Vector3(0.46, 2.2, 0.52), mat_porcelain)
+			add_box(lm, Vector3(cup_x - 3.7, cup_y + 1.9, -1.4), Vector3(1.5, 0.46, 0.52), mat_porcelain)
 			# Warm cloud-tea steam puffs rising from the teacup
-			add_sphere(lm, Vector3(cup_x - 0.4, 6.2, -1.4), 1.25, mat_cloud, Vector3(1.1, 0.9, 1.1))
-			add_sphere(lm, Vector3(cup_x + 0.6, 7.9, -1.6), 1.55, mat_cloud, Vector3(1.2, 0.85, 1.1))
-			add_sphere(lm, Vector3(cup_x - 0.2, 9.8, -1.2), 1.85, mat_cloud, Vector3(1.3, 0.85, 1.2))
+			add_sphere(lm, Vector3(cup_x - 0.4, cup_y + 6.3, -1.4), 1.25, mat_cloud, Vector3(1.1, 0.9, 1.1))
+			add_sphere(lm, Vector3(cup_x + 0.6, cup_y + 8.0, -1.6), 1.55, mat_cloud, Vector3(1.2, 0.85, 1.1))
+			add_sphere(lm, Vector3(cup_x - 0.2, cup_y + 9.9, -1.2), 1.85, mat_cloud, Vector3(1.3, 0.85, 1.2))
 			# Giant golden teaspoon leaning out
-			add_cylinder(lm, Vector3(cup_x + 1.8, 5.2, -1.4), 0.16, 0.14, 5.4, mat_gold, Vector3(0.0, 0.0, -34.0))
-			# Overhead gilded porcelain archway spanning the path (y >= 8.2m)
+			add_cylinder(lm, Vector3(cup_x + 1.8, cup_y + 5.3, -1.4), 0.16, 0.14, 5.4, mat_gold, Vector3(0.0, 0.0, -34.0))
+			# Overhead gilded porcelain archway spanning the path (y >= 8.2m), grounded columns
 			for side: float in [-1.0, 1.0]:
-				add_cylinder(lm, Vector3(side * pillar_x, 4.3, -1.4), 0.62, 0.76, 8.6, mat_porcelain)
-				add_cylinder(lm, Vector3(side * pillar_x, 8.65, -1.4), 0.86, 0.72, 0.55, mat_gold)
+				var px := side * pillar_x
+				var base_y := sample_surface_y(pos.x + px, pos.z - 1.4) - pos.y
+				var col_bot := base_y - 1.6
+				var col_top := 8.65
+				add_cylinder(lm, Vector3(px, (col_bot + col_top) * 0.5, -1.4), 0.62, 0.76, col_top - col_bot, mat_porcelain)
+				add_cylinder(lm, Vector3(px, 8.65, -1.4), 0.86, 0.72, 0.55, mat_gold)
 			add_box(lm, Vector3(0.0, 8.8, -1.4), Vector3(pillar_x * 2.0 + 1.4, 0.85, 1.15), mat_porcelain)
 			add_box(lm, Vector3(0.0, 9.3, -1.4), Vector3(pillar_x * 2.0 + 1.6, 0.24, 1.25), mat_gold)
 
@@ -332,8 +364,11 @@ func _build_milestone_landmark(milestone_idx: int, _title: String, pos: Vector3,
 			var mat_timber := make_mat(Color(0.44, 0.28, 0.14), 0.82, 0.0)
 			for side: float in [-1.0, 1.0]:
 				var tx := side * (pillar_x + 0.9)
-				add_sphere(lm, Vector3(tx, 0.3, -1.5), 2.5, mat_cloud, Vector3(1.2, 0.62, 1.2))
-				add_cylinder(lm, Vector3(tx, 5.6, -1.5), 1.45, 1.65, 11.2, mat_stone)
+				var base_y := sample_surface_y(pos.x + tx, pos.z - 1.5) - pos.y
+				var t_bot := base_y - 2.2
+				var t_top := 11.2
+				add_sphere(lm, Vector3(tx, base_y + 0.2, -1.5), 2.5, mat_cloud, Vector3(1.2, 0.62, 1.2))
+				add_cylinder(lm, Vector3(tx, (t_bot + t_top) * 0.5, -1.5), 1.45, 1.65, t_top - t_bot, mat_stone)
 				add_cylinder(lm, Vector3(tx, 11.4, -1.5), 1.75, 1.55, 0.65, mat_gold)
 				# Fairytale conical spire
 				add_cylinder(lm, Vector3(tx, 14.1, -1.5), 0.08, 1.85, 4.8, mat_roof_blue)
@@ -349,6 +384,14 @@ func _build_milestone_landmark(milestone_idx: int, _title: String, pos: Vector3,
 
 
 func _populate_level_scenery(parent: Node3D) -> void:
+	scatter_grounded_details(parent, {
+		"seed": 808,
+		"rock_count": 150,
+		"tuft_count": 230,
+		"rock_color": Color(0.32, 0.26, 0.18),
+		"tuft_color": Color(0.22, 0.68, 0.24),
+	})
+
 	# Create all reusable StandardMaterial3D instances ONCE for crisp 240 FPS performance!
 	var mat_leaf_a := make_mat(Color(0.20, 0.62, 0.21), 0.68, 0.02)
 	var mat_leaf_b := make_mat(Color(0.28, 0.70, 0.24), 0.66, 0.02)
@@ -385,20 +428,22 @@ func _populate_level_scenery(parent: Node3D) -> void:
 		var cy := float(sp["y"])
 		var prog := float(sp["progress"])
 
-		# 1. Enormous broad green vine leaves jutting out along both sides!
+		# 1. Enormous broad green vine leaves anchored cleanly into both vine flanks!
 		for side: float in [-1.0, 1.0]:
 			var leaf_mat := mat_leaf_a if ((cluster_idx % 2 == 0) == (side > 0.0)) else mat_leaf_b
+			var stem_x := cx + side * (safe_min_x + 0.2)
+			var stem_y := sample_surface_y(stem_x, z)
 			var leaf_x := cx + side * (safe_min_x + 2.8 + float(cluster_idx % 3) * 0.9)
-			var leaf_y := cy - 0.6 + sin(float(cluster_idx) * 1.1 + side) * 1.1
+			var leaf_y := stem_y + 0.45 + sin(float(cluster_idx) * 1.1 + side) * 0.55
 			var yaw := side * (16.0 + float((cluster_idx * 7) % 24))
 			var roll := side * (10.0 + float(cluster_idx % 3) * 5.0)
-			# Petiole stalk connecting into the main vine flank
+			# Petiole stalk anchored directly into the terrain flank
 			add_cylinder(
 				parent,
-				Vector3(cx + side * (safe_min_x + 0.4), leaf_y - 0.35, z),
+				Vector3(stem_x, stem_y + 0.1, z),
 				0.26,
 				0.34,
-				3.4,
+				3.6,
 				mat_vine,
 				Vector3(0.0, yaw, side * 78.0)
 			)
@@ -406,30 +451,35 @@ func _populate_level_scenery(parent: Node3D) -> void:
 			add_box(parent, Vector3(leaf_x, leaf_y, z), Vector3(6.4, 0.28, 3.9), leaf_mat, Vector3(0.0, yaw, roll))
 			add_box(parent, Vector3(leaf_x, leaf_y + 0.18, z), Vector3(6.0, 0.14, 0.42), mat_rib, Vector3(0.0, yaw, roll))
 
-		# 2. Coiling secondary tendril pillars spiraling up alternating flanks
+		# 2. Coiling secondary tendril pillars grounded cleanly on alternating flanks
 		var tendril_side := 1.0 if (cluster_idx % 2 == 0) else -1.0
 		var tx := cx + tendril_side * (safe_min_x + 1.8)
+		var ty := sample_surface_y(tx, z - 2.0)
 		var th := 7.5 + float(cluster_idx % 4) * 2.2
-		add_cylinder(parent, Vector3(tx, cy + th * 0.42, z - 2.0), 0.55, 0.85, th, mat_vine, Vector3(12.0, 0.0, tendril_side * 14.0))
-		add_cylinder(parent, Vector3(tx + tendril_side * 1.1, cy + th * 0.78, z - 3.6), 0.36, 0.55, th * 0.65, mat_bark, Vector3(-16.0, 0.0, -tendril_side * 22.0))
-		add_sphere(parent, Vector3(tx + tendril_side * 0.6, cy + th * 0.96, z - 4.2), 1.35, mat_leaf_b, Vector3(1.5, 0.45, 1.1))
+		add_cylinder(parent, Vector3(tx, ty - 0.8 + th * 0.5, z - 2.0), 0.55, 0.85, th, mat_vine, Vector3(12.0, 0.0, tendril_side * 14.0))
+		add_cylinder(parent, Vector3(tx + tendril_side * 1.1, ty + th * 0.72, z - 3.6), 0.36, 0.55, th * 0.65, mat_bark, Vector3(-16.0, 0.0, -tendril_side * 22.0))
+		add_sphere(parent, Vector3(tx + tendril_side * 0.6, ty + th * 0.90, z - 4.2), 1.35, mat_leaf_b, Vector3(1.5, 0.45, 1.1))
 
-		# 3. Lower-to-mid altitude props: giant colorful magic beans & oversized mushrooms
+		# 3. Lower-to-mid altitude props: giant colorful magic beans & oversized mushrooms grounded on flank
 		if prog < 0.72:
 			var prop_side := -tendril_side
 			var px := cx + prop_side * (safe_min_x + 1.1)
 			if cluster_idx % 2 == 0:
 				var bm := bean_mats[cluster_idx % bean_mats.size()]
 				var bm2 := bean_mats[(cluster_idx + 1) % bean_mats.size()]
-				add_capsule(parent, Vector3(px, cy + 0.95, z + 2.2), 0.72, 2.2, bm, Vector3(24.0, float(cluster_idx * 37), 32.0 * prop_side))
-				add_capsule(parent, Vector3(px + prop_side * 1.3, cy + 0.70, z + 0.6), 0.56, 1.75, bm2, Vector3(-18.0, float(cluster_idx * 53), -26.0 * prop_side))
+				var by1 := sample_surface_y(px, z + 2.2)
+				var px2 := px + prop_side * 1.3
+				var by2 := sample_surface_y(px2, z + 0.6)
+				add_capsule(parent, Vector3(px, by1 + 0.85, z + 2.2), 0.72, 2.2, bm, Vector3(24.0, float(cluster_idx * 37), 32.0 * prop_side))
+				add_capsule(parent, Vector3(px2, by2 + 0.65, z + 0.6), 0.56, 1.75, bm2, Vector3(-18.0, float(cluster_idx * 53), -26.0 * prop_side))
 			else:
-				# Oversized spotted fairytale mushroom
+				# Oversized spotted fairytale mushroom grounded cleanly into terrain
+				var my := sample_surface_y(px, z + 2.0)
 				var sh_h := 2.4 + float(cluster_idx % 3) * 0.65
-				add_cylinder(parent, Vector3(px, cy + sh_h * 0.45, z + 2.0), 0.45, 0.68, sh_h, mat_shroom_stem)
-				add_sphere(parent, Vector3(px, cy + sh_h * 0.95, z + 2.0), 1.65, mat_shroom_cap, Vector3(1.15, 0.62, 1.15))
-				add_sphere(parent, Vector3(px + 0.65, cy + sh_h * 1.18, z + 2.55), 0.34, mat_cloud)
-				add_sphere(parent, Vector3(px - 0.72, cy + sh_h * 1.12, z + 1.55), 0.30, mat_cloud)
+				add_cylinder(parent, Vector3(px, my - 0.3 + sh_h * 0.5, z + 2.0), 0.45, 0.68, sh_h + 0.4, mat_shroom_stem)
+				add_sphere(parent, Vector3(px, my + sh_h * 0.92, z + 2.0), 1.65, mat_shroom_cap, Vector3(1.15, 0.62, 1.15))
+				add_sphere(parent, Vector3(px + 0.65, my + sh_h * 1.15, z + 2.55), 0.34, mat_cloud)
+				add_sphere(parent, Vector3(px - 0.72, my + sh_h * 1.09, z + 1.55), 0.30, mat_cloud)
 
 		# 4. Fluffy multi-sphere cumulus clouds beside & below the vine (much richer as you climb!)
 		if prog >= 0.22 or cluster_idx % 2 == 0:
@@ -502,17 +552,21 @@ func _build_summit_cloud_castle_gate(
 	_add_cloud_cluster(castle, Vector3(tower_x + 2.0, -1.6, -9.0), 5.6, mat_cloud)
 	_add_cloud_cluster(castle, Vector3(0.0, -2.4, back_z - 3.0), 7.2, mat_cloud)
 
-	# Twin colossal Cloud-Giant Castle Towers framing the summit plaza
+	# Twin colossal Cloud-Giant Castle Towers grounded around the summit plaza
 	for side: float in [-1.0, 1.0]:
 		var tx := side * tower_x
-		add_cylinder(castle, Vector3(tx, 9.0, back_z), 2.6, 3.1, 18.0, mat_stone)
+		var t_bot := minf(-2.0, sample_surface_y(summit_pos.x + tx, summit_pos.z + back_z) - summit_pos.y - 2.5)
+		var t_top := 18.0
+		add_cylinder(castle, Vector3(tx, (t_bot + t_top) * 0.5, back_z), 2.6, 3.1, t_top - t_bot, mat_stone)
 		add_cylinder(castle, Vector3(tx, 18.4, back_z), 3.2, 2.8, 0.9, mat_gold)
 		add_cylinder(castle, Vector3(tx, 22.8, back_z), 0.14, 3.4, 8.2, mat_blue)
 		add_cylinder(castle, Vector3(tx, 27.6, back_z), 0.10, 0.12, 2.4, mat_gold)
 		add_box(castle, Vector3(tx + 1.2 * side, 28.2, back_z), Vector3(2.4, 1.0, 0.14), mat_gold)
 
-		# Side flanking golden harps guarding the summit plaza (outside SummitPad edges)
+		# Side flanking golden harps grounded cleanly on cloud plinths outside SummitPad edges
 		var hx := side * (tower_x + 0.8)
+		var h_bot := minf(-1.2, sample_surface_y(summit_pos.x + hx, summit_pos.z - 10.5) - summit_pos.y - 2.0)
+		add_cylinder(castle, Vector3(hx, h_bot * 0.5, -10.5), 1.6, 2.1, absf(h_bot) + 0.4, mat_stone)
 		add_cylinder(castle, Vector3(hx, 3.2, -10.5), 0.28, 0.36, 6.4, mat_gold)
 		add_box(castle, Vector3(hx - side * 1.1, 6.0, -10.5), Vector3(2.4, 0.45, 0.45), mat_gold, Vector3(0.0, 0.0, side * 18.0))
 		add_cylinder(castle, Vector3(hx - side * 1.1, 3.1, -10.5), 0.05, 0.05, 5.2, mat_harp_string)
@@ -527,3 +581,219 @@ func _build_summit_cloud_castle_gate(
 	add_cylinder(castle, Vector3(0.0, 19.2, back_z), 1.8, 2.2, 7.2, mat_stone)
 	add_cylinder(castle, Vector3(0.0, 25.4, back_z), 0.12, 2.5, 5.6, mat_blue)
 	add_sphere(castle, Vector3(0.0, 28.5, back_z), 0.85, mat_gold)
+
+
+func _resolve_spaced_z(target_z: float, placed_zs: Array[float], min_gap: float) -> float:
+	var z_min := Z_START - 0.945 * total_length
+	var z_max := Z_START - 0.045 * total_length
+	var cand := clampf(target_z, z_min, z_max)
+	for step in range(28):
+		var ok := true
+		for ez in placed_zs:
+			if absf(cand - ez) < min_gap:
+				ok = false
+				break
+		if ok:
+			return cand
+		var dir := 1.0 if (step % 2 == 0) else -1.0
+		var mag := float((step >> 1) + 1) * 2.2
+		cand = clampf(target_z + dir * mag, z_min, z_max)
+	return cand
+
+
+func _populate_level_hazards(_parent: Node3D) -> void:
+	var x_max := maxf(1.5, path_half_width - 1.3)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 8008
+
+	# 1. 18 Giant Hornets / Snapping Vine-Pods (BITER, progressively denser toward the summit)
+	var biter_ts := progressive_ts(18, 0.05, 0.94, 1.65, 8011)
+	for i in range(biter_ts.size()):
+		var z := Z_START - biter_ts[i] * total_length
+		var side := -1.0 if (i % 2 == 0) else 1.0
+		var x_off := side * rng.randf_range(x_max * 0.35, x_max)
+		var is_hornet := (i % 2 == 0)
+		var visual := _create_giant_hornet_visual(i) if is_hornet else _create_snapping_vine_pod_visual(i)
+		spawn_themed_biter(z, x_off, visual, {
+			"name": "Giant Hornet" if is_hornet else "Snapping Vine-Pod",
+			"patrol_radius": 4.4,
+			"move_speed": 4.0 + float(i % 3) * 0.16,
+			"detect_radius": 8.0,
+			"latch_duration": 1.75,
+			"tug_force": 36.0,
+			"hit_radius": 1.0,
+		})
+
+	# 2. 9 Armored Rhinoceros Beetles (PATROL_KNOCKBACK)
+	var patrol_ts := progressive_ts(9, 0.16, 0.94, 1.85, 8022)
+	for i in range(patrol_ts.size()):
+		var z := Z_START - patrol_ts[i] * total_length
+		var side := -1.0 if (i % 2 == 0) else 1.0
+		var x_off := side * rng.randf_range(x_max * 0.25, x_max * 0.85)
+		spawn_themed_patrol(z, x_off, _create_rhino_beetle_visual(i), {
+			"name": "Armored Rhinoceros Beetle",
+			"patrol_radius": 4.8,
+			"move_speed": 2.9 + float(i % 3) * 0.16,
+			"knockback_impulse": 21.0,
+			"hit_radius": 1.5,
+		})
+
+	var placed_obstacle_zs: Array[float] = []
+	var upper_obstacle_anchors: Array[Dictionary] = []
+
+	# 3. 12 Bouncing Dewdrop / Leaf-Spring Pads (GEYSER_BOUNCE, kind = 2)
+	var bounce_ts := progressive_ts(12, 0.07, 0.93, 1.7, 8033)
+	for i in range(bounce_ts.size()):
+		var z := _resolve_spaced_z(Z_START - bounce_ts[i] * total_length, placed_obstacle_zs, 6.5)
+		placed_obstacle_zs.append(z)
+		var side := -1.0 if (i % 2 == 0) else 1.0
+		var x_off := side * rng.randf_range(x_max * 0.20, x_max * 0.85)
+		spawn_themed_obstacle(z, x_off, _create_dewdrop_bounce_visual(i), {
+			"kind": 2,
+			"burst_interval": 3.0,
+			"knock_impulse": 21.0,
+			"zone_radius": 2.5,
+		})
+		if difficulty_at_z(z) > 0.6:
+			upper_obstacle_anchors.append({"z": z, "x": x_off})
+
+	# 4. 10 Swinging Thorny Vine Tendrils (SWEEPER_BAR, kind = 0)
+	var sweeper_ts := progressive_ts(10, 0.07, 0.93, 1.7, 8044)
+	for i in range(sweeper_ts.size()):
+		var z := _resolve_spaced_z(Z_START - sweeper_ts[i] * total_length, placed_obstacle_zs, 6.5)
+		placed_obstacle_zs.append(z)
+		var side := 1.0 if (i % 2 == 0) else -1.0
+		var x_off := side * rng.randf_range(0.15, x_max * 0.45)
+		spawn_themed_obstacle(z, x_off, _create_thorny_vine_sweeper_visual(i), {
+			"kind": 0,
+			"speed": 1.8 + float(i % 3) * 0.18,
+			"knock_impulse": 17.5,
+			"zone_radius": 3.2,
+		})
+		if difficulty_at_z(z) > 0.6:
+			upper_obstacle_anchors.append({"z": z, "x": x_off})
+
+	# 5. Pair 4 extra Giant Hornets / Snapping Vine-Pods guarding upper obstacles (t > 0.6)
+	var guard_count := 0
+	for idx in range(upper_obstacle_anchors.size()):
+		if idx % 3 != 0 or guard_count >= 4:
+			continue
+		var anchor: Dictionary = upper_obstacle_anchors[idx]
+		var gz := float(anchor["z"]) + (2.6 if (guard_count % 2 == 0) else -2.6)
+		var gx := -signf(float(anchor["x"]) if absf(float(anchor["x"])) > 0.1 else 1.0) * rng.randf_range(x_max * 0.55, x_max)
+		var is_hornet := (guard_count % 2 == 0)
+		var visual := _create_giant_hornet_visual(100 + guard_count) if is_hornet else _create_snapping_vine_pod_visual(100 + guard_count)
+		spawn_themed_biter(gz, gx, visual, {
+			"name": "Giant Hornet" if is_hornet else "Snapping Vine-Pod",
+			"patrol_radius": 4.2,
+			"move_speed": 4.2,
+			"detect_radius": 8.4,
+			"latch_duration": 1.8,
+			"tug_force": 37.0,
+			"hit_radius": 1.0,
+		})
+		guard_count += 1
+
+
+func _create_giant_hornet_visual(idx: int) -> Node3D:
+	var root := Node3D.new()
+	root.name = "GiantHornet_%d" % idx
+	var yellow := make_mat(Color(1.0, 0.82, 0.08), 0.35, 0.12)
+	var black := make_mat(Color(0.08, 0.08, 0.10), 0.28, 0.25)
+	var eye_red := make_mat(Color(1.0, 0.14, 0.10), 0.16, 0.10, Color(1.0, 0.10, 0.06), 1.9)
+	var wing_mat := make_mat(Color(0.86, 0.95, 1.0), 0.14, 0.10, Color(0.75, 0.90, 1.0), 0.35, 0.45)
+
+	# Striped yellow-black abdomen & thorax hovering slightly above ground
+	add_sphere(root, Vector3(0.0, 0.62, -0.34), 0.30, yellow, Vector3(0.85, 0.82, 1.45))
+	add_cylinder(root, Vector3(0.0, 0.62, -0.22), 0.26, 0.26, 0.12, black, Vector3(90.0, 0.0, 0.0))
+	add_cylinder(root, Vector3(0.0, 0.62, -0.46), 0.23, 0.23, 0.12, black, Vector3(90.0, 0.0, 0.0))
+	# Sharp black stinger at tail
+	add_cylinder(root, Vector3(0.0, 0.56, -0.82), 0.01, 0.08, 0.34, black, Vector3(100.0, 0.0, 0.0))
+	# Thorax & head facing +Z
+	add_sphere(root, Vector3(0.0, 0.68, 0.14), 0.24, black, Vector3(0.95, 0.90, 1.1))
+	add_sphere(root, Vector3(0.0, 0.70, 0.44), 0.20, yellow, Vector3(1.05, 0.95, 0.92))
+	# Fierce glowing crimson compound eyes
+	add_sphere(root, Vector3(-0.14, 0.75, 0.56), 0.085, eye_red)
+	add_sphere(root, Vector3(0.14, 0.75, 0.56), 0.085, eye_red)
+	# Translucent buzzing wings
+	add_box(root, Vector3(-0.46, 0.92, 0.04), Vector3(0.76, 0.04, 0.32), wing_mat, Vector3(0.0, 18.0, 26.0))
+	add_box(root, Vector3(0.46, 0.92, 0.04), Vector3(0.76, 0.04, 0.32), wing_mat, Vector3(0.0, -18.0, -26.0))
+	return root
+
+
+func _create_snapping_vine_pod_visual(idx: int) -> Node3D:
+	var root := Node3D.new()
+	root.name = "SnappingVinePod_%d" % idx
+	var vine_green := make_mat(Color(0.14, 0.58, 0.18), 0.60, 0.04)
+	var pod_magenta := make_mat(Color(0.84, 0.14, 0.46), 0.38, 0.08, Color(0.55, 0.06, 0.28), 0.45)
+	var tooth_white := make_mat(Color(0.98, 0.97, 0.90), 0.28, 0.05)
+	var eye_amber := make_mat(Color(1.0, 0.82, 0.12), 0.18, 0.10, Color(1.0, 0.72, 0.06), 1.9)
+
+	# Coiled vine stubby root legs at y = 0
+	for side: float in [-1.0, 1.0]:
+		add_capsule(root, Vector3(side * 0.26, 0.20, 0.0), 0.08, 0.36, vine_green, Vector3(0.0, 0.0, side * 22.0))
+	# Chomping carnivorous bulb head
+	add_sphere(root, Vector3(0.0, 0.62, 0.0), 0.42, vine_green, Vector3(1.05, 0.96, 1.15))
+	add_sphere(root, Vector3(0.0, 0.64, 0.22), 0.34, pod_magenta, Vector3(0.95, 0.85, 0.82))
+	# Glowing amber eyes
+	add_sphere(root, Vector3(-0.20, 0.88, 0.26), 0.08, eye_amber)
+	add_sphere(root, Vector3(0.20, 0.88, 0.26), 0.08, eye_amber)
+	# Serrated white chomping teeth along jaw
+	for tx: float in [-0.20, -0.07, 0.07, 0.20]:
+		add_prism(root, Vector3(tx, 0.74, 0.48), Vector3(0.08, 0.14, 0.08), tooth_white, Vector3(180.0, 0.0, 0.0))
+		add_prism(root, Vector3(tx, 0.50, 0.48), Vector3(0.08, 0.14, 0.08), tooth_white)
+	return root
+
+
+func _create_rhino_beetle_visual(idx: int) -> Node3D:
+	var root := Node3D.new()
+	root.name = "RhinoBeetle_%d" % idx
+	var carapace := make_mat(Color(0.10, 0.56, 0.42), 0.18, 0.78, Color(0.06, 0.28, 0.22), 0.25)
+	var pronotum := make_mat(Color(0.32, 0.16, 0.64), 0.20, 0.82, Color(0.22, 0.08, 0.46), 0.30)
+	var horn_mat := make_mat(Color(0.14, 0.12, 0.16), 0.22, 0.65)
+	var eye_amber := make_mat(Color(1.0, 0.76, 0.14), 0.16, 0.15, Color(1.0, 0.68, 0.08), 1.8)
+
+	# Six stout armored insect legs planted cleanly at y = 0
+	for side: float in [-1.0, 1.0]:
+		for lz: float in [-0.55, 0.0, 0.55]:
+			add_capsule(root, Vector3(side * 0.78, 0.24, lz), 0.09, 0.52, horn_mat, Vector3(0.0, 0.0, side * 38.0))
+	# Iridescent emerald domed wing-case & violet pronotum
+	add_sphere(root, Vector3(0.0, 0.68, -0.26), 0.74, carapace, Vector3(1.05, 0.78, 1.38))
+	add_sphere(root, Vector3(0.0, 0.66, 0.58), 0.52, pronotum, Vector3(0.95, 0.82, 0.92))
+	# Glowing amber eyes
+	add_sphere(root, Vector3(-0.34, 0.72, 0.92), 0.10, eye_amber)
+	add_sphere(root, Vector3(0.34, 0.72, 0.92), 0.10, eye_amber)
+	# Curved armored rhinoceros horn jutting forward (+Z) & upward
+	add_capsule(root, Vector3(0.0, 0.86, 1.18), 0.12, 0.78, horn_mat, Vector3(-52.0, 0.0, 0.0))
+	add_cylinder(root, Vector3(0.0, 1.28, 1.48), 0.03, 0.11, 0.56, horn_mat, Vector3(-18.0, 0.0, 0.0))
+	return root
+
+
+func _create_dewdrop_bounce_visual(idx: int) -> Node3D:
+	var root := Node3D.new()
+	root.name = "DewdropBouncePad_%d" % idx
+	var vine := make_mat(Color(0.16, 0.48, 0.16), 0.72, 0.04)
+	var leaf := make_mat(Color(0.24, 0.74, 0.26), 0.52, 0.05, Color(0.12, 0.42, 0.14), 0.22)
+	var dew := make_mat(Color(0.38, 0.92, 1.0), 0.08, 0.20, Color(0.24, 0.86, 1.0), 1.2, 0.72)
+
+	# Coiled spring vine base + lush emerald leaf cushion + shimmering giant dewdrop dome
+	add_cylinder(root, Vector3(0.0, 0.16, 0.0), 1.35, 1.65, 0.32, vine)
+	add_cylinder(root, Vector3(0.0, 0.40, 0.0), 2.15, 1.85, 0.24, leaf)
+	add_sphere(root, Vector3(0.0, 0.74, 0.0), 1.25, dew, Vector3(1.18, 0.62, 1.18))
+	return root
+
+
+func _create_thorny_vine_sweeper_visual(idx: int) -> Node3D:
+	var root := Node3D.new()
+	root.name = "ThornyVineSweeper_%d" % idx
+	var bark := make_mat(Color(0.30, 0.20, 0.12), 0.82, 0.02)
+	var vine := make_mat(Color(0.16, 0.52, 0.18), 0.68, 0.04)
+	var thorn := make_mat(Color(0.92, 0.18, 0.22), 0.32, 0.12, Color(0.85, 0.12, 0.16), 0.85)
+
+	# Gnarled central vine hub + sweeping thorny tendril arm across the stalk path
+	add_cylinder(root, Vector3(0.0, 0.65, 0.0), 0.42, 0.64, 1.30, bark)
+	add_cylinder(root, Vector3(0.0, 0.92, 0.0), 0.24, 0.24, 6.2, vine, Vector3(0.0, 0.0, 90.0))
+	for tx: float in [-2.6, -1.6, -0.8, 0.8, 1.6, 2.6]:
+		add_prism(root, Vector3(tx, 1.24, 0.0), Vector3(0.24, 0.42, 0.24), thorn)
+		add_prism(root, Vector3(tx, 0.92, 0.28), Vector3(0.20, 0.36, 0.20), thorn, Vector3(90.0, 0.0, 0.0))
+	return root

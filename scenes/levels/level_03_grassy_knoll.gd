@@ -26,6 +26,10 @@ func _build_level() -> void:
 		"friction": 0.92,
 		"roughness": 0.90,
 		"metallic": 0.02,
+		"terrain_pattern": 0,
+		"terrain_detail_scale": 0.62,
+		"terrain_bump": 0.95,
+		"terrain_accent": Color(0.56, 0.72, 0.44),
 		"path_color": Color(0.65, 0.56, 0.43),
 		"path_stripe_color": Color(0.46, 0.76, 0.30),
 		"shoulder_color": Color(0.45, 0.50, 0.42),
@@ -190,6 +194,13 @@ func _ensure_shared_materials() -> void:
 	_mats["emerald_gem"] = make_mat(Color(0.18, 0.88, 0.38), 0.18, 0.30, Color(0.20, 0.92, 0.42), 0.65)
 	_mats["banner_green"] = make_mat(Color(0.18, 0.64, 0.28), 0.72, 0.05)
 	_mats["smoke_puff"] = make_mat(Color(0.92, 0.94, 0.96), 0.95, 0.0, Color.BLACK, 0.0, 0.78)
+	_mats["badger_dark"] = make_mat(Color(0.14, 0.14, 0.16), 0.85, 0.04)
+	_mats["badger_grey"] = make_mat(Color(0.36, 0.36, 0.39), 0.88, 0.02)
+	_mats["badger_eye"] = make_mat(Color(1.0, 0.90, 0.16), 0.18, 0.10, Color(1.0, 0.84, 0.10), 1.8)
+	_mats["toadstool_red"] = make_mat(Color(0.88, 0.14, 0.14), 0.42, 0.04, Color(0.75, 0.10, 0.10), 0.16)
+	_mats["toadstool_stalk"] = make_mat(Color(0.94, 0.89, 0.78), 0.82, 0.0)
+	_mats["spore_glow"] = make_mat(Color(0.98, 0.84, 0.26), 0.25, 0.0, Color(1.0, 0.82, 0.22), 1.2)
+	_mats["gate_red"] = make_mat(Color(0.76, 0.18, 0.14), 0.65, 0.08)
 
 
 func _create_mascot_visual(milestone_idx: int) -> Node3D:
@@ -278,23 +289,31 @@ func _build_milestone_landmark(milestone_idx: int, _title: String, pos: Vector3,
 	match milestone_idx:
 		1:
 			# Clover Meadow: Rustic Highland stone archway gate with hanging lanterns
-			_build_stone_archway(holder, Vector3.ZERO, arch_half_span, 8.2, false)
+			_build_stone_archway(holder, Vector3.ZERO, arch_half_span, 8.2, false, pos)
 		2:
 			# Windmill Ridge: Towering Highland windmill overlooking a timber-crowned stone gate
-			_build_stone_archway(holder, Vector3.ZERO, arch_half_span, 8.2, false)
-			_build_windmill(holder, Vector3(-(path_half_width + 9.2), -2.4, -2.5), 1.05, 24.0)
+			_build_stone_archway(holder, Vector3.ZERO, arch_half_span, 8.2, false, pos)
+			var wm2_off := Vector3(-(path_half_width + 9.2), 0.0, -2.5)
+			wm2_off.y = sample_surface_y(pos.x + wm2_off.x, pos.z + wm2_off.z) - pos.y - 0.55
+			_build_windmill(holder, wm2_off, 1.05, 24.0)
 		3:
 			# Shepherd's Halfway: Cozy thatched cottage + stone archway
-			_build_stone_archway(holder, Vector3.ZERO, arch_half_span, 8.3, false)
-			_build_thatched_cottage(holder, Vector3(path_half_width + 9.4, -2.2, -2.0), -22.0, 1.05)
+			_build_stone_archway(holder, Vector3.ZERO, arch_half_span, 8.3, false, pos)
+			var cot3_off := Vector3(path_half_width + 9.4, 0.0, -2.0)
+			cot3_off.y = sample_surface_y(pos.x + cot3_off.x, pos.z + cot3_off.z) - pos.y - 0.55
+			_build_thatched_cottage(holder, cot3_off, -22.0, 1.05)
 		4:
 			# Sunflower Terrace: Windmill on the right, cozy cottage on the left, grand archway
-			_build_stone_archway(holder, Vector3.ZERO, arch_half_span, 8.4, false)
-			_build_windmill(holder, Vector3(path_half_width + 9.8, -2.5, -3.0), 1.12, -26.0)
-			_build_thatched_cottage(holder, Vector3(-(path_half_width + 9.4), -2.3, 1.0), 24.0, 0.95)
+			_build_stone_archway(holder, Vector3.ZERO, arch_half_span, 8.4, false, pos)
+			var wm4_off := Vector3(path_half_width + 9.8, 0.0, -3.0)
+			wm4_off.y = sample_surface_y(pos.x + wm4_off.x, pos.z + wm4_off.z) - pos.y - 0.55
+			_build_windmill(holder, wm4_off, 1.12, -26.0)
+			var cot4_off := Vector3(-(path_half_width + 9.4), 0.0, 1.0)
+			cot4_off.y = sample_surface_y(pos.x + cot4_off.x, pos.z + cot4_off.z) - pos.y - 0.55
+			_build_thatched_cottage(holder, cot4_off, 24.0, 0.95)
 		_:
 			# Highland Crown (Milestone 5): Grand crowned stone triumphal arch + twin banners
-			_build_stone_archway(holder, Vector3.ZERO, arch_half_span + 0.3, 8.8, true)
+			_build_stone_archway(holder, Vector3.ZERO, arch_half_span + 0.3, 8.8, true, pos)
 
 
 func _populate_level_scenery(parent: Node3D) -> void:
@@ -328,112 +347,356 @@ func _populate_level_scenery(parent: Node3D) -> void:
 
 		# 1. Dry-stone pasture fences flanking both sides safely outside the road (abs_ox >= hw + 2.4)
 		var fence_ox := hw + 2.45
-		var fence_y := cy + _estimate_slope_y(fence_ox)
 		for side_i in [-1, 1]:
 			var side := float(side_i)
-			var wall_pos := Vector3(cx + side * fence_ox, fence_y + 0.48, z)
+			var wx := cx + side * fence_ox
+			var wall_y := sample_surface_y(wx, z) - 0.35
+			var wall_pos := Vector3(wx, wall_y + 0.58, z)
 			var wall_mat: StandardMaterial3D = stone_moss if ((cluster_idx + side_i) % 2 == 0) else stone_dry
-			add_box(parent, wall_pos, Vector3(0.68, 1.05, 13.5), wall_mat, Vector3(slope_deg, 0.0, 0.0))
-			add_box(parent, wall_pos + Vector3(0.0, 0.58, 0.0), Vector3(0.82, 0.22, 13.8), stone_dry, Vector3(slope_deg, 0.0, 0.0))
-			# Rustic wooden pasture fence post at segment end
-			add_cylinder(parent, Vector3(cx + side * fence_ox, fence_y + 0.78, z - 7.4), 0.16, 0.18, 1.65, wood_oak)
+			add_box(parent, wall_pos, Vector3(0.72, 1.45, 13.5), wall_mat, Vector3(slope_deg, 0.0, 0.0))
+			add_box(parent, wall_pos + Vector3(0.0, 0.78, 0.0), Vector3(0.84, 0.22, 13.8), stone_dry, Vector3(slope_deg, 0.0, 0.0))
+			# Rustic wooden pasture fence post at segment end (grounded at its own Z)
+			var post_z := z - 7.4
+			var post_y := sample_surface_y(wx, post_z) - 0.25
+			add_cylinder(parent, Vector3(wx, post_y + 0.82, post_z), 0.16, 0.18, 1.75, wood_oak)
 
-		# 2. Colorful wildflower meadow tufts along both verges
+		# 2. Colorful wildflower meadow tufts along both verges (every tuft grounded individually)
 		for side_i in [-1, 1]:
 			var side := float(side_i)
 			var fl_ox := hw + 3.4 + float((cluster_idx * 7 + (side_i + 1)) % 3) * 1.15
 			var fl_z := z + side * 3.2
-			var fl_y := cy + _estimate_slope_y(fl_ox)
 			var f_mat: StandardMaterial3D = flower_mats[(cluster_idx + (1 if side_i > 0 else 0)) % flower_mats.size()]
 			var f_mat2: StandardMaterial3D = flower_mats[(cluster_idx + 2) % flower_mats.size()]
-			add_sphere(parent, Vector3(cx + side * fl_ox, fl_y + 0.35, fl_z), 0.34, f_mat, Vector3(1.15, 0.65, 1.15))
-			add_sphere(parent, Vector3(cx + side * (fl_ox + 0.75), fl_y + 0.22, fl_z - 0.9), 0.26, f_mat2, Vector3(1.1, 0.65, 1.1))
-			add_sphere(parent, Vector3(cx + side * (fl_ox - 0.45), fl_y + 0.28, fl_z + 1.1), 0.28, f_mat, Vector3(1.0, 0.6, 1.0))
+			var fx1 := cx + side * fl_ox
+			var fx2 := cx + side * (fl_ox + 0.75)
+			var fx3 := cx + side * (fl_ox - 0.45)
+			add_sphere(parent, Vector3(fx1, sample_surface_y(fx1, fl_z) + 0.14, fl_z), 0.34, f_mat, Vector3(1.15, 0.65, 1.15))
+			add_sphere(parent, Vector3(fx2, sample_surface_y(fx2, fl_z - 0.9) + 0.10, fl_z - 0.9), 0.26, f_mat2, Vector3(1.1, 0.65, 1.1))
+			add_sphere(parent, Vector3(fx3, sample_surface_y(fx3, fl_z + 1.1) + 0.12, fl_z + 1.1), 0.28, f_mat, Vector3(1.0, 0.6, 1.0))
 
 		# 3. Stacked round hay bales on alternating sunlit meadow terraces
 		if cluster_idx % 2 == 0:
 			var bale_side := 1.0 if ((cluster_idx >> 1) % 2 == 0) else -1.0
 			var bale_ox := hw + 5.6 + float(cluster_idx % 3) * 1.1
-			var bale_y := cy + _estimate_slope_y(bale_ox)
-			var bale_base := Vector3(cx + bale_side * bale_ox, bale_y, z - 2.5)
+			var b1x := cx + bale_side * bale_ox
+			var b1z := z - 2.5
+			var b1y := sample_surface_y(b1x, b1z)
+			var b2x := b1x + bale_side * 1.65
+			var b2z := b1z + 0.95
+			var b2y := sample_surface_y(b2x, b2z)
 			var yaw := 18.0 * bale_side + float(cluster_idx % 5) * 9.0
-			add_cylinder(parent, bale_base + Vector3(0.0, 0.82, 0.0), 0.85, 0.85, 1.65, hay_bright, Vector3(90.0, yaw, 0.0))
-			add_cylinder(parent, bale_base + Vector3(bale_side * 1.65, 0.65, 0.95), 0.82, 0.82, 1.60, thatch_gold, Vector3(90.0, yaw + 16.0, 0.0))
+			add_cylinder(parent, Vector3(b1x, b1y + 0.68, b1z), 0.85, 0.85, 1.65, hay_bright, Vector3(90.0, yaw, 0.0))
+			add_cylinder(parent, Vector3(b2x, b2y + 0.66, b2z), 0.82, 0.82, 1.60, thatch_gold, Vector3(90.0, yaw + 16.0, 0.0))
 			if cluster_idx % 4 == 0:
-				add_cylinder(parent, bale_base + Vector3(bale_side * 0.78, 2.05, 0.45), 0.80, 0.80, 1.58, hay_bright, Vector3(90.0, yaw - 10.0, 0.0))
+				add_cylinder(parent, Vector3(b1x + bale_side * 0.78, maxf(b1y, b2y) + 1.92, b1z + 0.45), 0.80, 0.80, 1.58, hay_bright, Vector3(90.0, yaw - 10.0, 0.0))
 
 		# 4. Leafy oak trees dotting the rolling emerald hills
 		var tree_side := -1.0 if (cluster_idx % 2 == 0) else 1.0
 		var tree_ox := hw + 8.6 + float((cluster_idx * 5) % 4) * 3.1
-		var tree_y := cy + _estimate_slope_y(tree_ox)
+		var tree_x := cx + tree_side * tree_ox
+		var tree_z := z + 2.0
+		var tree_y := sample_surface_y(tree_x, tree_z) - 0.35
 		var tree_scale := 0.92 + float(cluster_idx % 4) * 0.16
-		_build_oak_tree(parent, Vector3(cx + tree_side * tree_ox, tree_y, z + 2.0), tree_scale, cluster_idx)
+		_build_oak_tree(parent, Vector3(tree_x, tree_y, tree_z), tree_scale, cluster_idx)
 
 		# Secondary distant oak on opposite ridge every 3 clusters
 		if cluster_idx % 3 == 1:
 			var opp_ox := hw + 15.5 + float(cluster_idx % 3) * 3.2
-			var opp_y := cy + _estimate_slope_y(opp_ox)
-			_build_oak_tree(parent, Vector3(cx - tree_side * opp_ox, opp_y, z - 4.0), 1.18, cluster_idx + 1)
+			var opp_x := cx - tree_side * opp_ox
+			var opp_z := z - 4.0
+			var opp_y := sample_surface_y(opp_x, opp_z) - 0.35
+			_build_oak_tree(parent, Vector3(opp_x, opp_y, opp_z), 1.18, cluster_idx + 1)
 
 		# 5. Extra fluffy grazing sheep scattered peacefully across the green hills
 		if cluster_idx % 2 == 1:
 			var sheep_side := 1.0 if ((cluster_idx >> 1) % 2 == 0) else -1.0
 			var sheep_ox := hw + 4.9 + float(cluster_idx % 4) * 2.2
-			var sheep_y := cy + _estimate_slope_y(sheep_ox)
+			var sheep_x := cx + sheep_side * sheep_ox
+			var sheep_z := z + 1.5
+			var sheep_y := sample_surface_y(sheep_x, sheep_z) - 0.08
 			var sheep_yaw := float((cluster_idx * 53) % 360)
-			_build_grazing_sheep(parent, Vector3(cx + sheep_side * sheep_ox, sheep_y, z + 1.5), sheep_yaw, 0.95)
+			_build_grazing_sheep(parent, Vector3(sheep_x, sheep_y, sheep_z), sheep_yaw, 0.95)
 			if cluster_idx % 4 == 3:
-				var sheep2_ox := sheep_ox + 2.8
-				var sheep2_y := cy + _estimate_slope_y(sheep2_ox)
-				_build_grazing_sheep(parent, Vector3(cx + sheep_side * sheep2_ox, sheep2_y, z - 2.6), sheep_yaw + 115.0, 0.78)
+				var sheep2_x := cx + sheep_side * (sheep_ox + 2.8)
+				var sheep2_z := z - 2.6
+				var sheep2_y := sample_surface_y(sheep2_x, sheep2_z) - 0.08
+				_build_grazing_sheep(parent, Vector3(sheep2_x, sheep2_y, sheep2_z), sheep_yaw + 115.0, 0.78)
 
 		# 6. Wooden windmills & rolling emerald vista knolls on scenic ridges
 		if cluster_idx > 0 and cluster_idx % 5 == 2:
 			var wm_side := 1.0 if (int(float(cluster_idx) / 5.0) % 2 == 0) else -1.0
 			var wm_ox := hw + 20.5 + float(cluster_idx % 3) * 2.5
-			var wm_y := cy + _estimate_slope_y(wm_ox) + 2.5
-			# Rolling Windows-XP-Bliss green hilltop mound supporting the distant windmill
-			add_sphere(parent, Vector3(cx + wm_side * wm_ox, wm_y - 5.2, z), 9.2, grass_knoll, Vector3(1.35, 0.68, 1.45))
-			_build_windmill(parent, Vector3(cx + wm_side * wm_ox, wm_y + 0.4, z), 1.15, -wm_side * 34.0)
+			var wm_x := cx + wm_side * wm_ox
+			var wm_ground_y := sample_surface_y(wm_x, z)
+			# Rolling Windows-XP-Bliss green hilltop mound grounded into the ridge
+			add_sphere(parent, Vector3(wm_x, wm_ground_y - 2.0, z), 9.2, grass_knoll, Vector3(1.35, 0.68, 1.45))
+			_build_windmill(parent, Vector3(wm_x, wm_ground_y + 3.55, z), 1.15, -wm_side * 34.0)
 
 		# Distant rolling emerald valley mounds for lush horizon depth
 		if cluster_idx % 4 == 0:
 			var hill_side := -1.0 if ((cluster_idx >> 2) % 2 == 0) else 1.0
 			var hill_ox := hw + 32.0
-			var hill_y := cy + _estimate_slope_y(hill_ox) - 2.0
+			var hill_x := cx + hill_side * hill_ox
+			var hill_y := sample_surface_y(hill_x, z) - 3.5
 			var hill_mat: StandardMaterial3D = grass_knoll if (cluster_idx % 8 == 0) else grass_sage
-			add_sphere(parent, Vector3(cx + hill_side * hill_ox, hill_y, z), 15.0, hill_mat, Vector3(1.5, 0.62, 1.8))
+			add_sphere(parent, Vector3(hill_x, hill_y, z), 15.0, hill_mat, Vector3(1.5, 0.62, 1.8))
 
 		z -= step_z
 		cluster_idx += 1
 
+	# Dense grounded Highland rocks & emerald grass tufts across the entire 550m knoll
+	scatter_grounded_details(parent, {
+		"seed": 303,
+		"rock_count": 160,
+		"tuft_count": 240,
+		"rock_color": Color(0.48, 0.46, 0.42),
+		"tuft_color": Color(0.24, 0.56, 0.18),
+	})
+
 	# 7. Grand Summit Golden-Hay Crown Monument behind the Summit Victory Arch!
 	_build_golden_hay_crown_monument(parent, _summit_pos + Vector3(0.0, 0.0, -16.8))
 
-	# Celebratory summit sheep & oak grove flanking the Summit Plaza (outside pad width!)
-	var summit_flank_x := path_half_width + 5.8
-	_build_oak_tree(parent, _summit_pos + Vector3(-summit_flank_x - 2.2, -1.8, -6.5), 1.25, 0)
-	_build_oak_tree(parent, _summit_pos + Vector3(summit_flank_x + 2.2, -1.8, -6.5), 1.25, 1)
-	_build_grazing_sheep(parent, _summit_pos + Vector3(-summit_flank_x + 0.6, -0.4, -10.0), 42.0, 1.0)
-	_build_grazing_sheep(parent, _summit_pos + Vector3(summit_flank_x - 0.6, -0.4, -10.5), -38.0, 1.0)
+	# Celebratory summit sheep on the plaza edges & grounded oak grove flanking the Summit Plaza
+	var summit_tree_x := path_half_width + 8.0
+	var st_z := _summit_pos.z - 6.5
+	var st_lx := _summit_pos.x - summit_tree_x
+	var st_rx := _summit_pos.x + summit_tree_x
+	_build_oak_tree(parent, Vector3(st_lx, sample_surface_y(st_lx, st_z) - 0.5, st_z), 1.25, 0)
+	_build_oak_tree(parent, Vector3(st_rx, sample_surface_y(st_rx, st_z) - 0.5, st_z), 1.25, 1)
+	var summit_sheep_x := path_half_width + 1.8
+	_build_grazing_sheep(parent, _summit_pos + Vector3(-summit_sheep_x, 0.0, -10.0), 42.0, 1.0)
+	_build_grazing_sheep(parent, _summit_pos + Vector3(summit_sheep_x, 0.0, -10.5), -38.0, 1.0)
 
 
-func _estimate_slope_y(abs_ox: float) -> float:
-	var hw := path_half_width
-	var d := abs_ox - hw
-	if d <= 1.4:
-		return 0.0
-	if d <= 7.5:
-		var f := (d - 1.4) / 6.1
-		return lerpf(0.15, -2.6, f) - 0.25
-	if d <= 20.0:
-		var f := (d - 7.5) / 12.5
-		return lerpf(-2.6, -9.5, f) - 0.45
-	var f2 := clampf((d - 20.0) / 22.0, 0.0, 1.0)
-	return lerpf(-9.5, -26.0, f2) - 0.55
+func _populate_level_hazards(_parent: Node3D) -> void:
+	_ensure_shared_materials()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3501
+	var max_x := maxf(1.5, path_half_width - 1.3)
+	var z_min := Z_START - 0.94 * total_length
+	var z_max := Z_START - 0.045 * total_length
+	var used_obs_zs: Array[float] = []
+	var upper_obs_anchors: Array[Vector2] = []
+
+	var place_spaced_obs_z := func(raw_z: float) -> float:
+		var candidate := clampf(raw_z, z_min, z_max)
+		for shift in [0.0, -6.8, 6.8, -13.6, 13.6, -20.4, 20.4, -27.2, 27.2]:
+			var test_z := clampf(candidate + shift, z_min, z_max)
+			var clear := true
+			for prev_z in used_obs_zs:
+				if absf(test_z - prev_z) < 6.4:
+					clear = false
+					break
+			if clear:
+				used_obs_zs.append(test_z)
+				return test_z
+		used_obs_zs.append(candidate)
+		return candidate
+
+	# 1. 18 Rabid Highland Badgers (custom biters that chase, latch & spray red liquid)
+	var badger_ts: Array[float] = progressive_ts(18, 0.05, 0.94, 1.65, 3101)
+	for i in range(badger_ts.size()):
+		var bz := clampf(Z_START - badger_ts[i] * total_length, z_min, z_max)
+		var side: float = -1.0 if (i % 2 == 0) else 1.0
+		var x_off: float = side * rng.randf_range(0.28, 1.0) * max_x
+		spawn_themed_biter(bz, x_off, _create_badger_visual(i), {
+			"name": "Rabid Highland Badger",
+			"patrol_radius": 3.8,
+			"move_speed": 4.0,
+			"detect_radius": 7.8,
+			"latch_duration": 1.8,
+			"tug_force": 36.0,
+			"cooldown": 2.6,
+		})
+
+	# 2. 9 Charging Highland Rams (woolly horned patrol guardians that headbutt the player)
+	var ram_ts: Array[float] = progressive_ts(9, 0.16, 0.94, 1.85, 3201)
+	for i in range(ram_ts.size()):
+		var rz := clampf(Z_START - ram_ts[i] * total_length, z_min, z_max)
+		var side: float = 1.0 if (i % 2 == 0) else -1.0
+		var x_off: float = side * rng.randf_range(0.18, 0.68) * max_x
+		spawn_themed_patrol(rz, x_off, _create_charging_ram_visual(i), {
+			"name": "Charging Highland Ram",
+			"patrol_radius": 4.4,
+			"move_speed": 3.2,
+			"knockback_impulse": 21.0,
+			"hit_radius": 1.5,
+			"cooldown": 2.4,
+		})
+
+	# 3. 11 Swinging Windmill / Farm-Gate Sweepers (SWEEPER_BAR, kind = 0)
+	var sweeper_ts: Array[float] = progressive_ts(11, 0.07, 0.93, 1.7, 3301)
+	for i in range(sweeper_ts.size()):
+		var sz := float(place_spaced_obs_z.call(Z_START - sweeper_ts[i] * total_length))
+		var x_off: float = rng.randf_range(-0.32, 0.32) * max_x
+		spawn_themed_obstacle(sz, x_off, _create_farm_gate_sweeper_visual(i), {
+			"kind": 0,
+			"speed": 1.75 + float(i % 3) * 0.14,
+			"knock_impulse": 18.0,
+			"zone_radius": 3.0,
+		})
+		if difficulty_at_z(sz) > 0.6:
+			upper_obs_anchors.append(Vector2(sz, x_off))
+
+	# 4. 11 Bouncing Giant Toadstools (GEYSER_BOUNCE, kind = 2)
+	var shroom_ts: Array[float] = progressive_ts(11, 0.07, 0.93, 1.7, 3401)
+	for i in range(shroom_ts.size()):
+		var tz := float(place_spaced_obs_z.call(Z_START - shroom_ts[i] * total_length))
+		var side: float = 1.0 if (i % 2 == 0) else -1.0
+		var x_off: float = side * rng.randf_range(0.22, 0.95) * max_x
+		spawn_themed_obstacle(tz, x_off, _create_toadstool_visual(i), {
+			"kind": 2,
+			"burst_interval": 3.0 + float(i % 3) * 0.25,
+			"knock_impulse": 22.0,
+			"zone_radius": 2.6,
+		})
+		if difficulty_at_z(tz) > 0.6:
+			upper_obs_anchors.append(Vector2(tz, x_off))
+
+	# 5. Pair 4 extra Rabid Highland Badgers near upper obstacles (t > 0.6)
+	var pair_count := mini(4, upper_obs_anchors.size())
+	for p_idx in range(pair_count):
+		var anchor_idx := int((float(p_idx) + 0.5) * float(upper_obs_anchors.size()) / float(pair_count))
+		var anchor: Vector2 = upper_obs_anchors[clampi(anchor_idx, 0, upper_obs_anchors.size() - 1)]
+		var flank_side: float = (-signf(anchor.y) if absf(anchor.y) > 0.8 else (1.0 if p_idx % 2 == 0 else -1.0))
+		var bz := clampf(anchor.x + 3.4, z_min, z_max)
+		var bx := flank_side * rng.randf_range(0.45, 0.95) * max_x
+		spawn_themed_biter(bz, bx, _create_badger_visual(100 + p_idx), {
+			"name": "Rabid Highland Badger",
+			"patrol_radius": 3.5,
+			"move_speed": 4.1,
+			"detect_radius": 7.8,
+			"latch_duration": 1.8,
+			"tug_force": 36.0,
+			"cooldown": 2.6,
+		})
 
 
-func _build_stone_archway(parent: Node3D, pos: Vector3, half_span: float, clear_h: float, crowned: bool) -> void:
+func _create_badger_visual(idx: int) -> Node3D:
+	var root := Node3D.new()
+	root.name = "RabidBadger_%d" % idx
+	var dark_m: StandardMaterial3D = _mats["badger_dark"]
+	var grey_m: StandardMaterial3D = _mats["badger_grey"]
+	var white_m: StandardMaterial3D = _mats["wool_cream"]
+	var eye_m: StandardMaterial3D = _mats["badger_eye"]
+	var nose_m: StandardMaterial3D = _mats["sheep_nose"]
+
+	# Four stubby clawed paws grounded at y = 0
+	for lo in [
+		Vector3(-0.22, 0.12, 0.26), Vector3(0.22, 0.12, 0.26),
+		Vector3(-0.22, 0.12, -0.26), Vector3(0.22, 0.12, -0.26),
+	]:
+		add_cylinder(root, lo, 0.07, 0.08, 0.24, dark_m)
+
+	# Low bristly badger body + bold white dorsal stripe
+	add_sphere(root, Vector3(0.0, 0.36, 0.0), 0.34, grey_m, Vector3(1.05, 0.78, 1.55))
+	add_box(root, Vector3(0.0, 0.56, -0.02), Vector3(0.14, 0.14, 0.86), white_m)
+	add_sphere(root, Vector3(0.0, 0.34, -0.56), 0.14, dark_m, Vector3(0.85, 0.75, 1.35))
+
+	# Striped badger head facing +Z with sharp snout, fangs & glowing yellow eyes
+	add_sphere(root, Vector3(0.0, 0.44, 0.54), 0.22, white_m, Vector3(0.95, 0.85, 1.15))
+	add_box(root, Vector3(-0.12, 0.48, 0.58), Vector3(0.09, 0.11, 0.38), dark_m)
+	add_box(root, Vector3(0.12, 0.48, 0.58), Vector3(0.09, 0.11, 0.38), dark_m)
+	add_prism(root, Vector3(0.0, 0.40, 0.82), Vector3(0.18, 0.28, 0.22), dark_m, Vector3(92.0, 0.0, 0.0))
+	add_sphere(root, Vector3(0.0, 0.42, 0.96), 0.055, nose_m)
+	add_sphere(root, Vector3(-0.11, 0.50, 0.70), 0.055, eye_m)
+	add_sphere(root, Vector3(0.11, 0.50, 0.70), 0.055, eye_m)
+	# Snapping white fangs & perky ears
+	add_prism(root, Vector3(-0.06, 0.30, 0.82), Vector3(0.05, 0.11, 0.05), white_m, Vector3(180.0, 0.0, 0.0))
+	add_prism(root, Vector3(0.06, 0.30, 0.82), Vector3(0.05, 0.11, 0.05), white_m, Vector3(180.0, 0.0, 0.0))
+	add_sphere(root, Vector3(-0.16, 0.62, 0.46), 0.075, dark_m)
+	add_sphere(root, Vector3(0.16, 0.62, 0.46), 0.075, dark_m)
+	return root
+
+
+func _create_charging_ram_visual(idx: int) -> Node3D:
+	var root := Node3D.new()
+	root.name = "ChargingHighlandRam_%d" % idx
+	var wool_m: StandardMaterial3D = _mats["wool_cream"]
+	var wool_alt: StandardMaterial3D = _mats["wool_warm"]
+	var dark_m: StandardMaterial3D = _mats["sheep_face"]
+	var horn_m: StandardMaterial3D = _mats["horn_gold"]
+	var gold_m: StandardMaterial3D = _mats["crown_gold"]
+	var eye_m: StandardMaterial3D = _mats["badger_eye"]
+
+	# Sturdy Highland ram legs grounded at y = 0
+	for lo in [
+		Vector3(-0.34, 0.34, 0.44), Vector3(0.34, 0.34, 0.44),
+		Vector3(-0.34, 0.34, -0.44), Vector3(0.34, 0.34, -0.44),
+	]:
+		add_cylinder(root, lo, 0.10, 0.12, 0.68, dark_m)
+
+	# Heavy woolly ram torso
+	add_sphere(root, Vector3(0.0, 1.06, 0.0), 0.66, wool_m, Vector3(1.08, 0.94, 1.38))
+	add_sphere(root, Vector3(-0.42, 1.08, 0.16), 0.44, wool_alt)
+	add_sphere(root, Vector3(0.42, 1.08, 0.16), 0.44, wool_alt)
+	add_sphere(root, Vector3(0.0, 1.34, 0.24), 0.46, wool_m)
+	add_sphere(root, Vector3(0.0, 1.08, -0.84), 0.26, wool_alt)
+
+	# Lowered charging head facing +Z with glowing eyes, golden nose ring & massive curved horns
+	add_sphere(root, Vector3(0.0, 1.24, 0.98), 0.34, dark_m, Vector3(0.95, 0.92, 1.32))
+	add_sphere(root, Vector3(-0.17, 1.34, 1.24), 0.075, eye_m)
+	add_sphere(root, Vector3(0.17, 1.34, 1.24), 0.075, eye_m)
+	add_cylinder(root, Vector3(0.0, 1.12, 1.36), 0.10, 0.10, 0.05, gold_m, Vector3(90.0, 0.0, 0.0))
+	for side_i in [-1, 1]:
+		var s := float(side_i)
+		add_capsule(root, Vector3(s * 0.36, 1.50, 0.92), 0.11, 0.46, horn_m, Vector3(-28.0, 0.0, -s * 54.0))
+		add_capsule(root, Vector3(s * 0.56, 1.34, 1.14), 0.09, 0.40, horn_m, Vector3(68.0, 0.0, -s * 18.0))
+		add_prism(root, Vector3(s * 0.54, 1.26, 1.36), Vector3(0.16, 0.26, 0.16), gold_m, Vector3(88.0, s * 14.0, 0.0))
+	return root
+
+
+func _create_farm_gate_sweeper_visual(idx: int) -> Node3D:
+	var root := Node3D.new()
+	root.name = "FarmGateSweeper_%d" % idx
+	var stone_m: StandardMaterial3D = _mats["stone_moss"]
+	var wood_m: StandardMaterial3D = _mats["wood_oak"]
+	var plank_m: StandardMaterial3D = _mats["wood_plank"]
+	var sail_m: StandardMaterial3D = _mats["sail_cream"]
+	var red_m: StandardMaterial3D = _mats["gate_red"]
+
+	# Grounded stone-and-timber central pivot post
+	add_cylinder(root, Vector3(0.0, 0.35, 0.0), 0.44, 0.56, 1.3, stone_m)
+	add_cylinder(root, Vector3(0.0, 1.25, 0.0), 0.26, 0.30, 1.5, wood_m)
+	add_sphere(root, Vector3(0.0, 2.05, 0.0), 0.32, red_m)
+
+	# Twin oscillating windmill-sail / farm-gate sweeper arms spanning across the pasture trail
+	add_box(root, Vector3(0.0, 1.05, 0.0), Vector3(6.6, 0.24, 0.24), wood_m)
+	add_box(root, Vector3(0.0, 1.48, 0.0), Vector3(6.4, 0.18, 0.18), plank_m)
+	for side_i in [-1, 1]:
+		var sx := float(side_i)
+		add_box(root, Vector3(sx * 1.95, 1.26, 0.12), Vector3(2.4, 0.78, 0.08), sail_m)
+		add_box(root, Vector3(sx * 3.15, 1.26, 0.0), Vector3(0.36, 0.86, 0.28), red_m)
+	return root
+
+
+func _create_toadstool_visual(idx: int) -> Node3D:
+	var root := Node3D.new()
+	root.name = "GiantToadstool_%d" % idx
+	var stalk_m: StandardMaterial3D = _mats["toadstool_stalk"]
+	var cap_m: StandardMaterial3D = _mats["toadstool_red"]
+	var spot_m: StandardMaterial3D = _mats["wool_cream"]
+	var glow_m: StandardMaterial3D = _mats["spore_glow"]
+
+	# Thick springy mushroom stalk grounded below y = 0
+	add_cylinder(root, Vector3(0.0, 0.42, 0.0), 0.52, 0.68, 1.35, stalk_m)
+	# Glowing golden spore gills ring
+	add_cylinder(root, Vector3(0.0, 1.02, 0.0), 1.32, 0.62, 0.24, glow_m)
+	# Oversized bouncy crimson toadstool cap
+	add_sphere(root, Vector3(0.0, 1.22, 0.0), 1.52, cap_m, Vector3(1.12, 0.54, 1.12))
+	# Classic white polka-dot toadstool spots
+	for spot_pos in [
+		Vector3(0.0, 1.98, 0.0),
+		Vector3(0.82, 1.72, 0.45),
+		Vector3(-0.78, 1.70, 0.52),
+		Vector3(0.65, 1.68, -0.72),
+		Vector3(-0.72, 1.72, -0.62),
+	]:
+		add_sphere(root, spot_pos, 0.24, spot_m, Vector3(1.1, 0.55, 1.1))
+	return root
+
+
+func _build_stone_archway(parent: Node3D, pos: Vector3, half_span: float, clear_h: float, crowned: bool, world_origin: Vector3 = Vector3.ZERO) -> void:
 	var arch := Node3D.new()
 	arch.position = pos
 	parent.add_child(arch)
@@ -449,12 +712,17 @@ func _build_stone_archway(parent: Node3D, pos: Vector3, half_span: float, clear_
 	for side_i in [-1, 1]:
 		var side := float(side_i)
 		var px := side * half_span
-		# Plinth + main mossy masonry column + capital
-		add_box(arch, Vector3(px, 0.75, 0.0), Vector3(2.2, 1.5, 2.2), stone_moss)
+		var foot_dy := sample_surface_y(world_origin.x + px, world_origin.z) - world_origin.y
+		var buttress_dy := sample_surface_y(world_origin.x + px + side * 1.15, world_origin.z) - world_origin.y
+		var deep_base := minf(foot_dy, buttress_dy) - 1.4
+		var plinth_h := maxf(1.5, 1.5 - deep_base)
+		# Deep grounded plinth + main mossy masonry column + capital
+		add_box(arch, Vector3(px, deep_base + plinth_h * 0.5, 0.0), Vector3(2.2, plinth_h, 2.2), stone_moss)
 		add_box(arch, Vector3(px, pillar_h * 0.5, 0.0), Vector3(1.65, pillar_h, 1.65), stone_dry)
 		add_box(arch, Vector3(px, pillar_h + 0.35, 0.0), Vector3(2.15, 0.7, 2.15), stone_moss)
-		# Decorative outer stone buttress & glowing highland lantern
-		add_box(arch, Vector3(px + side * 1.15, 1.8, 0.0), Vector3(0.95, 3.6, 1.4), stone_moss)
+		# Decorative outer stone buttress anchored into slope & glowing highland lantern
+		var but_h := 3.6 - deep_base
+		add_box(arch, Vector3(px + side * 1.15, deep_base + but_h * 0.5, 0.0), Vector3(0.95, but_h, 1.4), stone_moss)
 		add_box(arch, Vector3(px - side * 0.35, clear_h - 1.2, 1.05), Vector3(0.45, 0.62, 0.45), window_glow)
 		# Hanging emerald highland pennant on outer face
 		add_box(arch, Vector3(px + side * 0.95, pillar_h - 1.8, 0.0), Vector3(0.14, 2.6, 1.15), banner_green)
@@ -494,8 +762,8 @@ func _build_windmill(parent: Node3D, pos: Vector3, scale_f: float, yaw_deg: floa
 	var sail_cream: StandardMaterial3D = _mats["sail_cream"]
 	var window_glow: StandardMaterial3D = _mats["window_glow"]
 
-	# Stone foundation & tapered timber tower
-	add_cylinder(wm, Vector3(0.0, 1.8, 0.0), 2.55, 3.05, 3.6, stone_dry)
+	# Deep stone foundation skirt (prevents floating on sloped meadows) & tapered timber tower
+	add_cylinder(wm, Vector3(0.0, 0.6, 0.0), 2.55, 3.35, 6.0, stone_dry)
 	add_cylinder(wm, Vector3(0.0, 6.8, 0.0), 1.65, 2.52, 6.8, wood_plank)
 	# Conical wooden shingle cap
 	add_cylinder(wm, Vector3(0.0, 11.4, 0.0), 0.12, 2.05, 2.6, wood_dark)
@@ -531,8 +799,8 @@ func _build_thatched_cottage(parent: Node3D, pos: Vector3, yaw_deg: float, scale
 	var window_glow: StandardMaterial3D = _mats["window_glow"]
 	var smoke_puff: StandardMaterial3D = _mats["smoke_puff"]
 
-	# Stone foundation + whitewashed walls
-	add_box(cot, Vector3(0.0, 0.55, 0.0), Vector3(6.4, 1.1, 5.2), stone_dry)
+	# Deep stone foundation skirt + whitewashed walls
+	add_box(cot, Vector3(0.0, -0.65, 0.0), Vector3(6.6, 3.5, 5.4), stone_dry)
 	add_box(cot, Vector3(0.0, 2.35, 0.0), Vector3(6.0, 2.7, 4.8), wall_mat)
 	# Thick golden thatched prism roof
 	add_prism(cot, Vector3(0.0, 5.05, 0.0), Vector3(6.8, 2.85, 5.6), thatch_mat)
@@ -556,7 +824,7 @@ func _build_oak_tree(parent: Node3D, pos: Vector3, scale_f: float, variant: int)
 	var leaf_main: StandardMaterial3D = _mats["leaf_emerald"] if (variant % 2 == 0) else _mats["leaf_sunlit"]
 	var leaf_accent: StandardMaterial3D = _mats["leaf_deep"] if (variant % 2 == 0) else _mats["leaf_emerald"]
 
-	add_cylinder(tree, Vector3(0.0, 2.1, 0.0), 0.34, 0.58, 4.4, wood_oak)
+	add_cylinder(tree, Vector3(0.0, 1.75, 0.0), 0.34, 0.64, 5.1, wood_oak)
 	add_sphere(tree, Vector3(0.0, 5.1, 0.0), 2.35, leaf_main, Vector3(1.12, 0.92, 1.12))
 	add_sphere(tree, Vector3(-1.35, 4.5, 0.75), 1.55, leaf_accent)
 	add_sphere(tree, Vector3(1.40, 4.6, -0.65), 1.62, leaf_accent)

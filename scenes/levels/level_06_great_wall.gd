@@ -25,6 +25,10 @@ func _build_level() -> void:
 		"guard_curb_height": 0.44,
 		"roughness": 0.86,
 		"metallic": 0.05,
+		"terrain_pattern": 3,
+		"terrain_detail_scale": 0.62,
+		"terrain_bump": 1.05,
+		"terrain_accent": Color(0.62, 0.60, 0.52),
 		"path_color": Color(0.56, 0.52, 0.44),
 		"path_stripe_color": Color(0.76, 0.16, 0.14),
 		"shoulder_color": Color(0.45, 0.43, 0.38),
@@ -246,23 +250,29 @@ func _build_milestone_landmark(milestone_idx: int, _title: String, pos: Vector3,
 	var tower_x := path_half_width + 2.7
 	var inner_pillar_x := path_half_width + 1.65
 
-	# Left & right stone fortress watchtower bastions flanking the terrace
+	# Left & right stone fortress watchtower bastions flanking the terrace (grounded via sample_surface_y!)
 	for side_i in [-1, 1]:
 		var sx := float(side_i) * tower_x
 		var px := float(side_i) * inner_pillar_x
+		var bastion_dy := sample_surface_y(pos.x + sx, pos.z) - pos.y
+		var b_bot := minf(-1.8, bastion_dy - 1.5)
+		var b_top := 3.4
 		# Deep stone bastion base anchored into mountainside
-		add_box(landmark, Vector3(sx, 0.8, 0.0), Vector3(3.4, 5.2, 4.4), stone_mat)
+		add_box(landmark, Vector3(sx, (b_bot + b_top) * 0.5, 0.0), Vector3(3.4, b_top - b_bot, 4.4), stone_mat)
 		add_box(landmark, Vector3(sx, 3.5, 0.0), Vector3(3.7, 0.45, 4.7), stone_dark)
 
 		# Crenelations on top of each stone bastion
 		for mz in [-1.6, 0.0, 1.6]:
 			add_box(landmark, Vector3(sx + float(side_i) * 1.45, 4.1, mz), Vector3(0.55, 0.8, 0.85), stone_mat)
 
-		# Twin crimson lacquered ceremonial paifang pillars rising from each bastion
+		# Twin crimson lacquered ceremonial paifang pillars rising from each bastion with grounded stone plinths
 		add_cylinder(landmark, Vector3(px, 4.2, -0.85), 0.34, 0.40, 8.4, crimson_mat)
 		add_cylinder(landmark, Vector3(px, 4.2, 0.85), 0.34, 0.40, 8.4, crimson_mat)
-		add_cylinder(landmark, Vector3(px, 0.35, -0.85), 0.54, 0.62, 0.8, stone_dark)
-		add_cylinder(landmark, Vector3(px, 0.35, 0.85), 0.54, 0.62, 0.8, stone_dark)
+		for pz: float in [-0.85, 0.85]:
+			var p_dy := sample_surface_y(pos.x + px, pos.z + pz) - pos.y
+			var p_bot := minf(-0.2, p_dy - 1.0)
+			var p_top := 0.75
+			add_cylinder(landmark, Vector3(px, (p_bot + p_top) * 0.5, pz), 0.54, 0.62, p_top - p_bot, stone_dark)
 
 		# Outer watchtower turret corner posts
 		add_cylinder(landmark, Vector3(sx + float(side_i) * 0.8, 5.6, -1.2), 0.24, 0.28, 4.2, crimson_mat)
@@ -308,6 +318,15 @@ func _build_milestone_landmark(milestone_idx: int, _title: String, pos: Vector3,
 
 
 func _populate_level_scenery(parent: Node3D) -> void:
+	# Dense grounded mountain stones & bamboo/pine tufts across the Great Wall ridges!
+	scatter_grounded_details(parent, {
+		"seed": 606,
+		"rock_count": 160,
+		"tuft_count": 190,
+		"rock_color": Color(0.52, 0.50, 0.46),
+		"tuft_color": Color(0.22, 0.44, 0.24),
+	})
+
 	# Shared materials created ONCE for crisp 240 FPS performance across the entire 620m climb
 	var stone_wall := make_mat(Color(0.53, 0.50, 0.44), 0.90, 0.02)
 	var stone_cap := make_mat(Color(0.41, 0.39, 0.34), 0.92, 0.02)
@@ -346,12 +365,15 @@ func _populate_level_scenery(parent: Node3D) -> void:
 				near_milestone = true
 				break
 
-		# A. Crenelated stone parapet battlements along BOTH road edges (safely outside path_half_width + 2.45)
+		# A. Crenelated stone parapet battlements along BOTH road edges (grounded via sample_surface_y!)
 		var wall_offset := path_half_width + 2.45
 		for side_i in [-1, 1]:
 			var wx := cx + float(side_i) * wall_offset
+			var wall_gy := sample_surface_y(wx, z_cur)
+			var wall_bot := minf(cy - 1.85, wall_gy - 1.5)
+			var wall_top := cy + 0.75
 			# Sloped stone parapet wall anchored deep into the mountain shoulder
-			add_box(parent, Vector3(wx, cy - 0.55, z_cur), Vector3(1.15, 2.6, 17.6), stone_wall, Vector3(slope_deg, 0.0, 0.0))
+			add_box(parent, Vector3(wx, (wall_bot + wall_top) * 0.5, z_cur), Vector3(1.15, wall_top - wall_bot, 17.6), stone_wall, Vector3(slope_deg, 0.0, 0.0))
 			add_box(parent, Vector3(wx, cy + 0.80, z_cur), Vector3(1.30, 0.24, 17.7), stone_cap, Vector3(slope_deg, 0.0, 0.0))
 			# Crenelated merlons along the battlement top
 			for m_off: float in [-6.0, -2.0, 2.0, 6.0]:
@@ -361,13 +383,16 @@ func _populate_level_scenery(parent: Node3D) -> void:
 				var my := float(msp["y"]) + 1.24
 				add_box(parent, Vector3(mx, my, mz), Vector3(1.1, 0.72, 1.85), stone_wall)
 
-		# B. Glowing red hanging lanterns on curved wooden posts (outside playable road >= path_half_width + 2.23)
+		# B. Glowing red hanging lanterns on curved wooden posts (grounded via sample_surface_y!)
 		if not near_milestone:
 			var lantern_sides: Array = [-1, 1] if (cluster_idx % 2 == 0) else [1 if (cluster_idx % 4 == 1) else -1]
 			for side_i in lantern_sides:
 				var s_f := float(side_i)
 				var post_x := cx + s_f * (path_half_width + 2.85)
-				add_cylinder(parent, Vector3(post_x, cy + 2.2, z_cur), 0.11, 0.15, 4.8, dark_timber)
+				var post_gy := sample_surface_y(post_x, z_cur)
+				var post_bot := minf(cy - 0.2, post_gy - 0.8)
+				var post_top := cy + 4.6
+				add_cylinder(parent, Vector3(post_x, (post_bot + post_top) * 0.5, z_cur), 0.11, 0.15, post_top - post_bot, dark_timber)
 				# Curved wooden bracket arm extending slightly toward the wall edge (stays >= path_half_width + 2.23)
 				add_box(parent, Vector3(post_x - s_f * 0.45, cy + 4.45, z_cur), Vector3(1.15, 0.12, 0.12), crimson_wood, Vector3(0.0, 0.0, s_f * 14.0))
 				var lan_x := post_x - s_f * 0.62
@@ -376,22 +401,23 @@ func _populate_level_scenery(parent: Node3D) -> void:
 				add_cylinder(parent, Vector3(lan_x, cy + 4.02, z_cur), 0.16, 0.19, 0.09, gold_trim)
 				add_cylinder(parent, Vector3(lan_x, cy + 3.30, z_cur), 0.17, 0.11, 0.10, gold_trim)
 
-		# C. Windswept mountain pines clinging to the jade ridges on both sides
+		# C. Windswept mountain pines clinging to the jade ridges on both sides (grounded via sample_surface_y!)
 		for side_i in [-1, 1]:
 			var s_f := float(side_i)
 			var seed_v := float(cluster_idx * 7 + (11 if side_i > 0 else 3))
 			var pine_dist := path_half_width + 6.8 + fmod(absf(sin(seed_v) * 19.0), 10.5)
 			var pine_x := cx + s_f * pine_dist
-			var pine_y := cy - 1.8 - (pine_dist - path_half_width - 6.8) * 0.42
+			var pine_z := z_cur + s_f * 3.2
+			var pine_y := sample_surface_y(pine_x, pine_z) - 0.35
 			var pine_scale := 0.85 + fmod(absf(cos(seed_v * 1.7)), 0.75)
 			var lean_deg := s_f * (8.0 + fmod(seed_v * 3.1, 11.0))
-			_add_mountain_pine(parent, Vector3(pine_x, pine_y, z_cur + s_f * 3.2), pine_scale, lean_deg, pine_trunk, pine_foliage_a, pine_foliage_b)
+			_add_mountain_pine(parent, Vector3(pine_x, pine_y, pine_z), pine_scale, lean_deg, pine_trunk, pine_foliage_a, pine_foliage_b)
 
-		# D. Terraced pagoda guard-towers perched on alternating flanks
+		# D. Terraced pagoda guard-towers perched on alternating flanks (grounded via sample_surface_y!)
 		if not near_milestone and cluster_idx % 3 == 1:
 			var tower_side := 1.0 if (cluster_idx % 6 < 3) else -1.0
 			var gt_x := cx + tower_side * (path_half_width + 12.0)
-			var gt_y := cy - 3.6
+			var gt_y := sample_surface_y(gt_x, z_cur) - 0.5
 			_add_flanking_pagoda_tower(parent, Vector3(gt_x, gt_y, z_cur), stone_wall, crimson_wood, roof_jade, gold_trim, lantern_glow)
 
 		# E. Overhead ceremonial crimson paifang arches between milestones (clearance >= 7.8m!)
@@ -467,7 +493,10 @@ func _add_ceremonial_paifang(
 	var px := path_half_width + 2.75
 	for side_i in [-1, 1]:
 		var s_f := float(side_i)
-		add_box(arch, Vector3(s_f * px, 0.45, 0.0), Vector3(1.5, 1.6, 1.5), stone_mat)
+		var p_dy := sample_surface_y(pos.x + s_f * px, pos.z) - pos.y
+		var b_bot := minf(-0.35, p_dy - 1.2)
+		var b_top := 1.25
+		add_box(arch, Vector3(s_f * px, (b_bot + b_top) * 0.5, 0.0), Vector3(1.5, b_top - b_bot, 1.5), stone_mat)
 		add_cylinder(arch, Vector3(s_f * px, 4.2, 0.0), 0.32, 0.38, 8.2, crimson_mat)
 		# Lanterns suspended high at y = 7.25m (clear of road)
 		add_sphere(arch, Vector3(s_f * (px - 1.15), 7.25, 0.0), 0.36, lantern_mat, Vector3(0.92, 1.18, 0.92))
@@ -513,8 +542,8 @@ func _add_flanking_pagoda_tower(
 	tower.position = pos
 	parent.add_child(tower)
 
-	# Terraced stone foundation
-	add_box(tower, Vector3(0.0, 2.6, 0.0), Vector3(6.6, 7.6, 6.6), stone_mat)
+	# Terraced stone foundation (extended deeply into hillside so steep lateral slopes never expose a gap)
+	add_box(tower, Vector3(0.0, 1.9, 0.0), Vector3(6.6, 9.0, 6.6), stone_mat)
 	add_box(tower, Vector3(0.0, 6.6, 0.0), Vector3(7.1, 0.5, 7.1), stone_mat)
 
 	# Tier 1 crimson pavilion
@@ -567,8 +596,8 @@ func _build_summit_jade_temple(
 	temple.position = summit_pos + Vector3(0.0, 0.0, -21.0)
 	parent.add_child(temple)
 
-	# Stepped Imperial Stone Dais
-	add_box(temple, Vector3(0.0, -0.4, 0.0), Vector3(22.0, 2.4, 14.0), stone_mat)
+	# Stepped Imperial Stone Dais (extended deep downward so rear cliffside never floats)
+	add_box(temple, Vector3(0.0, -5.5, 0.0), Vector3(22.0, 12.6, 14.0), stone_mat)
 	add_box(temple, Vector3(0.0, 1.2, 0.0), Vector3(18.0, 1.2, 11.5), stone_mat)
 
 	# Tier 1 Crimson Sanctuary Hall with glowing jade lattice doors
@@ -596,10 +625,220 @@ func _build_summit_jade_temple(
 	for side_i in [-1, 1]:
 		var s_f := float(side_i)
 		var gx := s_f * (path_half_width + 3.4)
-		add_box(temple, Vector3(gx, 1.2, 12.0), Vector3(2.2, 3.0, 2.2), stone_mat)
+		add_box(temple, Vector3(gx, -0.9, 12.0), Vector3(2.2, 7.2, 2.2), stone_mat)
 		add_cylinder(temple, Vector3(gx, 5.2, 12.0), 0.45, 0.55, 6.0, crimson_mat)
 		# Stylized jade dragon orb + golden crest atop each summit guardian pillar
 		add_sphere(temple, Vector3(gx, 8.8, 12.0), 0.85, jade_glow_mat)
 		add_cylinder(temple, Vector3(gx, 8.0, 12.0), 0.72, 0.58, 0.35, gold_mat)
 		# Temple porch hanging lanterns
 		add_sphere(temple, Vector3(s_f * 7.8, 6.4, 5.6), 0.52, lantern_mat, Vector3(0.92, 1.18, 0.92))
+
+
+func _resolve_spaced_z(target_z: float, placed_zs: Array[float], min_gap: float) -> float:
+	var z_min := Z_START - 0.945 * total_length
+	var z_max := Z_START - 0.045 * total_length
+	var cand := clampf(target_z, z_min, z_max)
+	for step in range(28):
+		var ok := true
+		for ez in placed_zs:
+			if absf(cand - ez) < min_gap:
+				ok = false
+				break
+		if ok:
+			return cand
+		var dir := 1.0 if (step % 2 == 0) else -1.0
+		var mag := float((step >> 1) + 1) * 2.2
+		cand = clampf(target_z + dir * mag, z_min, z_max)
+	return cand
+
+
+func _populate_level_hazards(_parent: Node3D) -> void:
+	# Shared materials for Great Wall monsters & imperial obstacles
+	var jade_mat := make_mat(Color(0.14, 0.62, 0.40), 0.34, 0.16, Color(0.10, 0.45, 0.28), 0.25)
+	var amber_eye_mat := make_mat(Color(1.0, 0.72, 0.12), 0.20, 0.0, Color(1.0, 0.66, 0.08), 2.4)
+	var gold_mat := make_mat(Color(0.94, 0.76, 0.24), 0.28, 0.74, Color(0.94, 0.70, 0.18), 0.22)
+	var clay_mat := make_mat(Color(0.64, 0.43, 0.30), 0.86, 0.04)
+	var armor_mat := make_mat(Color(0.36, 0.30, 0.26), 0.68, 0.22)
+	var crimson_mat := make_mat(Color(0.78, 0.12, 0.10), 0.38, 0.08)
+	var bronze_mat := make_mat(Color(0.72, 0.56, 0.26), 0.34, 0.72)
+	var stone_mat := make_mat(Color(0.48, 0.46, 0.42), 0.90, 0.02)
+	var parchment_mat := make_mat(Color(0.90, 0.84, 0.68), 0.76, 0.02)
+	var wood_dark_mat := make_mat(Color(0.30, 0.18, 0.11), 0.80, 0.04)
+
+	var x_max := maxf(1.5, path_half_width - 1.3)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 6006
+
+	# 1. 18 Jade Foo-Pups (biters progressively denser toward the summit)
+	var foo_ts := progressive_ts(18, 0.05, 0.94, 1.65, 6011)
+	for i in range(foo_ts.size()):
+		var tz := Z_START - foo_ts[i] * total_length
+		var side := -1.0 if (i % 2 == 0) else 1.0
+		var x_off := side * rng.randf_range(x_max * 0.35, x_max)
+		spawn_themed_biter(tz, x_off, _create_jade_foo_pup_visual(jade_mat, gold_mat, amber_eye_mat), {
+			"name": "Jade Foo-Pup",
+			"patrol_radius": 4.0,
+			"move_speed": 4.0 + float(i % 3) * 0.18,
+			"detect_radius": 8.0,
+			"latch_duration": 1.8,
+			"cooldown": 2.5,
+			"tug_force": 36.0,
+			"hit_radius": 0.95,
+		})
+
+	# 2. 9 Terracotta Warrior Guards (patrols progressively denser toward the summit)
+	var warrior_ts := progressive_ts(9, 0.16, 0.94, 1.85, 6022)
+	for i in range(warrior_ts.size()):
+		var tz := Z_START - warrior_ts[i] * total_length
+		var side := 1.0 if (i % 2 == 0) else -1.0
+		var x_off := side * rng.randf_range(x_max * 0.25, x_max * 0.85)
+		spawn_themed_patrol(tz, x_off, _create_terracotta_warrior_visual(clay_mat, armor_mat, crimson_mat, bronze_mat, wood_dark_mat), {
+			"name": "Terracotta Warrior",
+			"patrol_radius": 4.3,
+			"move_speed": 2.7 + float(i % 3) * 0.15,
+			"knockback_impulse": 20.0,
+			"hit_radius": 1.45,
+			"cooldown": 2.3,
+		})
+
+	var placed_obstacle_zs: Array[float] = []
+	var upper_obstacle_anchors: Array[Dictionary] = []
+
+	# 3. 11 Sweeping Red-Lacquer Gate Bars (SWEEPER_BAR, kind = 0)
+	var gate_ts := progressive_ts(11, 0.07, 0.93, 1.7, 6033)
+	for i in range(gate_ts.size()):
+		var tz := _resolve_spaced_z(Z_START - gate_ts[i] * total_length, placed_obstacle_zs, 6.5)
+		placed_obstacle_zs.append(tz)
+		var side := -1.0 if (i % 2 == 0) else 1.0
+		var x_off := side * rng.randf_range(0.2, x_max * 0.42)
+		spawn_themed_obstacle(tz, x_off, _create_lacquer_gate_bar_visual(stone_mat, crimson_mat, gold_mat), {
+			"kind": 0,
+			"speed": 1.55 + float(i % 3) * 0.18,
+			"knock_impulse": 17.5,
+			"zone_radius": 3.0,
+		})
+		if difficulty_at_z(tz) > 0.6:
+			upper_obstacle_anchors.append({"z": tz, "x": x_off})
+
+	# 4. 11 Rolling War-Drum Crossers (MOVING_CROSSER, kind = 1)
+	var drum_ts := progressive_ts(11, 0.07, 0.93, 1.7, 6044)
+	for i in range(drum_ts.size()):
+		var tz := _resolve_spaced_z(Z_START - drum_ts[i] * total_length, placed_obstacle_zs, 6.5)
+		placed_obstacle_zs.append(tz)
+		var side := 1.0 if (i % 2 == 0) else -1.0
+		var x_off := side * rng.randf_range(0.0, x_max * 0.25)
+		spawn_themed_obstacle(tz, x_off, _create_war_drum_crosser_visual(crimson_mat, parchment_mat, gold_mat, wood_dark_mat), {
+			"kind": 1,
+			"speed": 1.75 + float(i % 3) * 0.18,
+			"travel_span": 4.2,
+			"knock_impulse": 19.0,
+			"zone_radius": 2.3,
+		})
+		if difficulty_at_z(tz) > 0.6:
+			upper_obstacle_anchors.append({"z": tz, "x": x_off})
+
+	# 5. Pair 4 extra Jade Foo-Pups guarding upper obstacles (t > 0.6)
+	var guard_count := 0
+	for idx in range(upper_obstacle_anchors.size()):
+		if idx % 3 != 0 or guard_count >= 4:
+			continue
+		var anchor: Dictionary = upper_obstacle_anchors[idx]
+		var gz := float(anchor["z"]) + (2.6 if (guard_count % 2 == 0) else -2.6)
+		var gx := -signf(float(anchor["x"]) if absf(float(anchor["x"])) > 0.1 else 1.0) * rng.randf_range(x_max * 0.55, x_max)
+		spawn_themed_biter(gz, gx, _create_jade_foo_pup_visual(jade_mat, gold_mat, amber_eye_mat), {
+			"name": "Jade Foo-Pup",
+			"patrol_radius": 3.8,
+			"move_speed": 4.2,
+			"detect_radius": 8.4,
+			"latch_duration": 1.85,
+			"cooldown": 2.3,
+			"tug_force": 37.0,
+			"hit_radius": 0.95,
+		})
+		guard_count += 1
+
+
+func _create_jade_foo_pup_visual(jade_mat: Material, gold_mat: Material, amber_eye_mat: Material) -> Node3D:
+	var root := Node3D.new()
+	# Stocky guardian lion paws resting on y = 0
+	for sx: float in [-0.26, 0.26]:
+		for sz: float in [-0.28, 0.28]:
+			add_cylinder(root, Vector3(sx, 0.18, sz), 0.10, 0.12, 0.36, jade_mat)
+	# Compact emerald-jade lion torso & curled imperial tail
+	add_sphere(root, Vector3(0.0, 0.46, 0.0), 0.36, jade_mat, Vector3(0.95, 0.88, 1.25))
+	add_sphere(root, Vector3(0.0, 0.72, -0.42), 0.18, gold_mat, Vector3(0.9, 1.2, 0.9))
+	# Lion head, curly golden mane ruff & fierce snout facing +Z
+	add_sphere(root, Vector3(0.0, 0.64, 0.34), 0.34, gold_mat, Vector3(1.12, 1.05, 0.78))
+	add_sphere(root, Vector3(0.0, 0.66, 0.46), 0.26, jade_mat)
+	add_box(root, Vector3(0.0, 0.58, 0.68), Vector3(0.28, 0.18, 0.22), jade_mat)
+	# Glowing amber eyes & sculpted ears
+	add_sphere(root, Vector3(-0.12, 0.72, 0.67), 0.075, amber_eye_mat)
+	add_sphere(root, Vector3(0.12, 0.72, 0.67), 0.075, amber_eye_mat)
+	add_prism(root, Vector3(-0.20, 0.92, 0.42), Vector3(0.12, 0.18, 0.12), jade_mat)
+	add_prism(root, Vector3(0.20, 0.92, 0.42), Vector3(0.12, 0.18, 0.12), jade_mat)
+	return root
+
+
+func _create_terracotta_warrior_visual(
+	clay_mat: Material,
+	armor_mat: Material,
+	crimson_mat: Material,
+	bronze_mat: Material,
+	wood_dark_mat: Material
+) -> Node3D:
+	var root := Node3D.new()
+	# Grounded armored boots & greaves
+	add_box(root, Vector3(-0.24, 0.46, 0.0), Vector3(0.28, 0.92, 0.32), clay_mat)
+	add_box(root, Vector3(0.24, 0.46, 0.0), Vector3(0.28, 0.92, 0.32), clay_mat)
+	# Layered terracotta lamellar armor torso & crimson waist sash
+	add_box(root, Vector3(0.0, 1.38, 0.0), Vector3(0.92, 1.02, 0.56), armor_mat)
+	add_box(root, Vector3(0.0, 1.02, 0.0), Vector3(0.98, 0.22, 0.62), crimson_mat)
+	# Pauldrons & armored arms
+	add_sphere(root, Vector3(-0.56, 1.72, 0.0), 0.24, armor_mat, Vector3(1.1, 0.85, 1.0))
+	add_sphere(root, Vector3(0.56, 1.72, 0.0), 0.24, armor_mat, Vector3(1.1, 0.85, 1.0))
+	add_capsule(root, Vector3(-0.56, 1.30, 0.08), 0.14, 0.68, clay_mat, Vector3(14.0, 0.0, 8.0))
+	add_capsule(root, Vector3(0.56, 1.36, 0.22), 0.14, 0.68, clay_mat, Vector3(-38.0, 0.0, -8.0))
+	# Sculpted terracotta head, topknot & crimson tassel
+	add_sphere(root, Vector3(0.0, 2.16, 0.02), 0.30, clay_mat, Vector3(0.95, 1.08, 0.98))
+	add_cylinder(root, Vector3(0.0, 2.52, -0.04), 0.11, 0.13, 0.22, armor_mat)
+	add_box(root, Vector3(0.0, 2.22, 0.28), Vector3(0.32, 0.07, 0.06), armor_mat)
+	# Imperial bronze spear / halberd held upright & forward
+	add_cylinder(root, Vector3(0.68, 1.55, 0.42), 0.04, 0.045, 2.95, wood_dark_mat, Vector3(16.0, 0.0, 0.0))
+	add_prism(root, Vector3(0.68, 3.06, 0.84), Vector3(0.22, 0.56, 0.10), bronze_mat, Vector3(16.0, 0.0, 0.0))
+	add_box(root, Vector3(0.68, 2.66, 0.72), Vector3(0.28, 0.18, 0.08), crimson_mat, Vector3(16.0, 0.0, 0.0))
+	return root
+
+
+func _create_lacquer_gate_bar_visual(stone_mat: Material, crimson_mat: Material, gold_mat: Material) -> Node3D:
+	var root := Node3D.new()
+	# Ornate grounded stone & gold pivot pedestal
+	add_cylinder(root, Vector3(0.0, 0.48, 0.0), 0.46, 0.62, 1.0, stone_mat)
+	add_cylinder(root, Vector3(0.0, 1.12, 0.0), 0.32, 0.36, 0.42, gold_mat)
+	add_sphere(root, Vector3(0.0, 1.50, 0.0), 0.28, crimson_mat)
+	# Long sweeping crimson-lacquer imperial gate bar with gold bands
+	add_cylinder(root, Vector3(0.0, 1.15, 0.0), 0.18, 0.18, 8.6, crimson_mat, Vector3(0.0, 0.0, 90.0))
+	for gx: float in [-4.1, -2.1, 2.1, 4.1]:
+		add_cylinder(root, Vector3(gx, 1.15, 0.0), 0.23, 0.23, 0.34, gold_mat, Vector3(0.0, 0.0, 90.0))
+		add_box(root, Vector3(gx, 0.80, 0.0), Vector3(0.14, 0.42, 0.14), crimson_mat)
+	return root
+
+
+func _create_war_drum_crosser_visual(
+	crimson_mat: Material,
+	parchment_mat: Material,
+	gold_mat: Material,
+	wood_dark_mat: Material
+) -> Node3D:
+	var root := Node3D.new()
+	# Rolling wooden carriage wheels grounded at y = 0
+	for wx: float in [-0.72, 0.72]:
+		for wz: float in [-0.72, 0.72]:
+			add_cylinder(root, Vector3(wx, 0.34, wz), 0.34, 0.34, 0.18, wood_dark_mat, Vector3(90.0, 0.0, 0.0))
+			add_cylinder(root, Vector3(wx, 0.34, wz), 0.12, 0.12, 0.22, gold_mat, Vector3(90.0, 0.0, 0.0))
+	add_box(root, Vector3(0.0, 0.56, 0.0), Vector3(1.75, 0.24, 1.55), wood_dark_mat)
+	# Massive imperial crimson war-drum with parchment drumheads & gold rim studs
+	add_cylinder(root, Vector3(0.0, 1.55, 0.0), 0.92, 0.92, 1.55, crimson_mat, Vector3(0.0, 0.0, 90.0))
+	add_cylinder(root, Vector3(0.0, 1.55, 0.0), 0.84, 0.84, 1.62, parchment_mat, Vector3(0.0, 0.0, 90.0))
+	add_cylinder(root, Vector3(-0.74, 1.55, 0.0), 0.96, 0.96, 0.12, gold_mat, Vector3(0.0, 0.0, 90.0))
+	add_cylinder(root, Vector3(0.74, 1.55, 0.0), 0.96, 0.96, 0.12, gold_mat, Vector3(0.0, 0.0, 90.0))
+	return root
