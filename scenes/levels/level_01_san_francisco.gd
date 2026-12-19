@@ -25,6 +25,10 @@ func _build_level() -> void:
 		"friction": 0.9,
 		"roughness": 0.86,
 		"metallic": 0.04,
+		"terrain_pattern": 1,
+		"terrain_detail_scale": 0.65,
+		"terrain_bump": 1.05,
+		"terrain_accent": Color(0.76, 0.72, 0.66),
 		"guard_curb_height": 0.36,
 		"path_color": Color(0.22, 0.23, 0.26),
 		"path_stripe_color": Color(0.96, 0.78, 0.16),
@@ -264,28 +268,36 @@ func _build_milestone_landmark(milestone_idx: int, _title: String, pos: Vector3,
 			# Milestone 1: Pier 39 Cable-Car Turnaround Stop & Boarding Shelter
 			for s_i in [-1, 1]:
 				var sx: float = float(s_i) * pillar_x
-				add_box(root, Vector3(sx, -0.6, 0.0), Vector3(2.4, 2.2, 5.2), wood_mat)
-				add_cylinder(root, Vector3(sx - float(s_i) * 0.7, 2.2, -1.8), 0.16, 0.18, 4.4, dark_iron)
-				add_cylinder(root, Vector3(sx - float(s_i) * 0.7, 2.2, 1.8), 0.16, 0.18, 4.4, dark_iron)
-				add_cylinder(root, Vector3(sx + float(s_i) * 0.7, 2.2, -1.8), 0.16, 0.18, 4.4, dark_iron)
-				add_cylinder(root, Vector3(sx + float(s_i) * 0.7, 2.2, 1.8), 0.16, 0.18, 4.4, dark_iron)
-				add_box(root, Vector3(sx, 4.45, 0.0), Vector3(2.6, 0.28, 5.2), gg_red)
-				add_prism(root, Vector3(sx, 5.15, 0.0), Vector3(2.8, 1.15, 5.2), cream_mat)
-				# Vintage cable-car stop sign post
-				add_cylinder(root, Vector3(sx - float(s_i) * 0.3, 1.8, 2.9), 0.08, 0.09, 3.6, dark_iron)
-				add_box(root, Vector3(sx - float(s_i) * 0.3, 3.3, 2.9), Vector3(0.9, 0.9, 0.12), gold_mat)
+				var base_y: float = sample_surface_y(pos.x + sx, pos.z) - pos.y - 0.25
+				add_box(root, Vector3(sx, base_y - 0.35, 0.0), Vector3(2.4, 2.8, 5.2), wood_mat)
+				add_cylinder(root, Vector3(sx - float(s_i) * 0.7, base_y + 2.45, -1.8), 0.16, 0.18, 4.4, dark_iron)
+				add_cylinder(root, Vector3(sx - float(s_i) * 0.7, base_y + 2.45, 1.8), 0.16, 0.18, 4.4, dark_iron)
+				add_cylinder(root, Vector3(sx + float(s_i) * 0.7, base_y + 2.45, -1.8), 0.16, 0.18, 4.4, dark_iron)
+				add_cylinder(root, Vector3(sx + float(s_i) * 0.7, base_y + 2.45, 1.8), 0.16, 0.18, 4.4, dark_iron)
+				add_box(root, Vector3(sx, base_y + 4.70, 0.0), Vector3(2.6, 0.28, 5.2), gg_red)
+				add_prism(root, Vector3(sx, base_y + 5.40, 0.0), Vector3(2.8, 1.15, 5.2), cream_mat)
+				# Vintage cable-car stop sign post grounded on slope
+				var post_x: float = sx - float(s_i) * 0.3
+				var post_y: float = sample_surface_y(pos.x + post_x, pos.z + 2.9) - pos.y - 0.25
+				add_cylinder(root, Vector3(post_x, post_y + 1.8, 2.9), 0.08, 0.09, 3.8, dark_iron)
+				add_box(root, Vector3(post_x, post_y + 3.4, 2.9), Vector3(0.9, 0.9, 0.12), gold_mat)
 		2:
 			# Milestone 2: Lombard Red Golden Gate Mini-Arch + Brick Flower Planters
 			for s_i in [-1, 1]:
 				var sx: float = float(s_i) * pillar_x
-				add_box(root, Vector3(sx, 4.2, 0.0), Vector3(1.15, 11.4, 1.15), gg_red)
+				var p_gy: float = sample_surface_y(pos.x + sx, pos.z) - pos.y - 0.35
+				var p_bot: float = minf(-1.5, p_gy - 1.2)
+				var p_h: float = 9.9 - p_bot
+				add_box(root, Vector3(sx, p_bot + p_h * 0.5, 0.0), Vector3(1.15, p_h, 1.15), gg_red)
 				add_box(root, Vector3(sx, 9.8, 0.0), Vector3(1.55, 0.75, 1.55), gg_red)
 				add_box(root, Vector3(sx, 11.1, 0.0), Vector3(0.85, 2.0, 0.85), gg_red)
 				add_sphere(root, Vector3(sx, 12.4, 0.0), 0.32, gold_mat)
-				# Lombard terracotta brick flowerbeds flanking the arch
-				add_box(root, Vector3(sx + float(s_i) * 1.4, 0.15, 2.4), Vector3(2.2, 1.5, 3.2), brick_mat)
-				add_sphere(root, Vector3(sx + float(s_i) * 1.4, 1.2, 2.0), 0.85, jade_mat)
-				add_sphere(root, Vector3(sx + float(s_i) * 1.4, 1.45, 2.8), 0.65, make_mat(Color(0.95, 0.44, 0.68), 0.75))
+				# Lombard terracotta brick flowerbeds flanking the arch (grounded on outer slope)
+				var fx: float = sx + float(s_i) * 1.4
+				var f_gy: float = sample_surface_y(pos.x + fx, pos.z + 2.4) - pos.y - 0.25
+				add_box(root, Vector3(fx, f_gy + 0.35, 2.4), Vector3(2.2, 2.1, 3.2), brick_mat)
+				add_sphere(root, Vector3(fx, f_gy + 1.55, 2.0), 0.85, jade_mat)
+				add_sphere(root, Vector3(fx, f_gy + 1.80, 2.8), 0.65, make_mat(Color(0.95, 0.44, 0.68), 0.75))
 			# High overhead Art-Deco struts (bottom at y >= 7.6m)
 			add_box(root, Vector3(0.0, 8.1, 0.0), Vector3(span_w, 0.9, 0.95), gg_red)
 			add_box(root, Vector3(0.0, 10.2, 0.0), Vector3(span_w - 0.6, 0.65, 0.75), gg_red)
@@ -294,7 +306,10 @@ func _build_milestone_landmark(milestone_idx: int, _title: String, pos: Vector3,
 			# Milestone 3: Chinatown Dragon Gate Arch with Tiered Jade Pagoda Roof & Lanterns
 			for s_i in [-1, 1]:
 				var sx: float = float(s_i) * pillar_x
-				add_box(root, Vector3(sx, 0.3, 0.0), Vector3(1.7, 2.2, 1.7), cream_mat)
+				var p_gy: float = sample_surface_y(pos.x + sx, pos.z) - pos.y - 0.35
+				var b_bot: float = minf(-0.8, p_gy - 1.2)
+				var b_h: float = 1.4 - b_bot
+				add_box(root, Vector3(sx, b_bot + b_h * 0.5, 0.0), Vector3(1.7, b_h, 1.7), cream_mat)
 				add_cylinder(root, Vector3(sx, 4.7, 0.0), 0.48, 0.56, 7.6, gg_red)
 				add_box(root, Vector3(sx, 8.2, 0.0), Vector3(1.5, 0.45, 1.5), gold_mat)
 			# Overhead pagoda beams & double-tier jade roofs (clearance >= 7.6m)
@@ -310,8 +325,11 @@ func _build_milestone_landmark(milestone_idx: int, _title: String, pos: Vector3,
 			# Milestone 4: Victorian Bay-Window Gazebo & Cable Car Barn Powerhouse Arch
 			for s_i in [-1, 1]:
 				var sx: float = float(s_i) * (pillar_x + 0.4)
+				var p_gy: float = sample_surface_y(pos.x + sx, pos.z) - pos.y - 0.35
+				var p_bot: float = minf(-1.0, p_gy - 1.2)
+				var p_h: float = 8.6 - p_bot
 				# Red brick Cable Car Barn pillars + Victorian sage gazebo side turret
-				add_box(root, Vector3(sx, 3.8, 0.0), Vector3(2.2, 9.6, 2.4), brick_mat)
+				add_box(root, Vector3(sx, p_bot + p_h * 0.5, 0.0), Vector3(2.2, p_h, 2.4), brick_mat)
 				add_box(root, Vector3(sx, 8.9, 0.0), Vector3(2.6, 0.55, 2.8), cream_mat)
 				add_prism(root, Vector3(sx, 10.3, 0.0), Vector3(2.5, 2.3, 2.6), sage_mat)
 				# Victorian bay-window alcove facing the road
@@ -324,7 +342,10 @@ func _build_milestone_landmark(milestone_idx: int, _title: String, pos: Vector3,
 			# Milestone 5: Grand Russian Hill Twin Golden Gate Suspension Gateway
 			for s_i in [-1, 1]:
 				var sx: float = float(s_i) * pillar_x
-				add_box(root, Vector3(sx, 5.5, 0.0), Vector3(1.3, 14.0, 1.3), gg_red)
+				var p_gy: float = sample_surface_y(pos.x + sx, pos.z) - pos.y - 0.35
+				var p_bot: float = minf(-1.5, p_gy - 1.5)
+				var p_h: float = 12.5 - p_bot
+				add_box(root, Vector3(sx, p_bot + p_h * 0.5, 0.0), Vector3(1.3, p_h, 1.3), gg_red)
 				add_box(root, Vector3(sx, 11.2, 0.0), Vector3(1.75, 0.7, 1.75), gg_red)
 				add_box(root, Vector3(sx, 13.0, 0.0), Vector3(1.05, 1.6, 1.05), gg_red)
 				add_sphere(root, Vector3(sx, 14.2, 0.0), 0.42, lantern_glow)
@@ -401,7 +422,7 @@ func _populate_level_scenery(parent: Node3D) -> void:
 			add_box(parent, Vector3(outer_rx, cy + 0.02, z), Vector3(0.09, 0.03, rail_seg_len), rail_steel, rail_rot)
 			add_box(parent, Vector3(inner_rx, cy + 0.02, z), Vector3(0.09, 0.03, rail_seg_len), rail_steel, rail_rot)
 
-		# B. Painted Lady Victorian Houses lining both flanks safely outside the road
+		# B. Painted Lady Victorian Houses lining both flanks safely outside the road (grounded via sample_surface_y)
 		for side_i in [-1, 1]:
 			var side_f: float = float(side_i)
 			var house_ox: float = side_f * (path_half_width + 7.6 + float((cluster_idx + (1 if side_i > 0 else 0)) % 3) * 1.4)
@@ -409,7 +430,10 @@ func _populate_level_scenery(parent: Node3D) -> void:
 			var h_width: float = 5.4 + float(posmod(cluster_idx + side_i, 2)) * 1.0
 			var h_height: float = 8.4 + float((cluster_idx * 3 + (1 if side_i > 0 else 0)) % 4) * 1.5
 			var h_depth: float = 7.4
-			var house_pos := Vector3(cx + house_ox, cy - 2.2, z + side_f * 2.5)
+			var hx: float = cx + house_ox
+			var hz: float = z + side_f * 2.5
+			var hy: float = sample_surface_y(hx, hz) - 0.35
+			var house_pos := Vector3(hx, hy, hz)
 			_build_painted_lady(
 				parent,
 				house_pos,
@@ -424,36 +448,45 @@ func _populate_level_scenery(parent: Node3D) -> void:
 				concrete_mat
 			)
 
-		# C. Sidewalk props safely outside road (offset >= path_half_width + 2.3m)
+		# C. Sidewalk props safely outside road (offset >= path_half_width + 2.3m), grounded via sample_surface_y
 		if not near_milestone:
 			# Vintage SF Streetlights alternating sides
 			var lamp_side: float = 1.0 if (cluster_idx % 2 == 0) else -1.0
 			var lamp_x: float = cx + lamp_side * (path_half_width + 2.35)
-			add_box(parent, Vector3(lamp_x, cy - 0.5, z), Vector3(0.55, 1.6, 0.55), concrete_mat)
-			add_cylinder(parent, Vector3(lamp_x, cy + 2.5, z), 0.10, 0.16, 5.2, iron_mat)
-			add_box(parent, Vector3(lamp_x - lamp_side * 0.45, cy + 5.05, z), Vector3(1.1, 0.12, 0.12), iron_mat)
-			add_sphere(parent, Vector3(lamp_x - lamp_side * 0.9, cy + 4.82, z), 0.28, lamp_glow)
+			var lamp_y: float = sample_surface_y(lamp_x, z) - 0.20
+			add_box(parent, Vector3(lamp_x, lamp_y + 0.15, z), Vector3(0.55, 1.8, 0.55), concrete_mat)
+			add_cylinder(parent, Vector3(lamp_x, lamp_y + 2.85, z), 0.10, 0.16, 5.2, iron_mat)
+			add_box(parent, Vector3(lamp_x - lamp_side * 0.45, lamp_y + 5.40, z), Vector3(1.1, 0.12, 0.12), iron_mat)
+			add_sphere(parent, Vector3(lamp_x - lamp_side * 0.9, lamp_y + 5.17, z), 0.28, lamp_glow)
 
 			# Lombard brick flowerbed & hydrangea cluster on opposite side
 			var bed_side: float = -lamp_side
+			var bed_z: float = z - 2.0
 			var bed_x: float = cx + bed_side * (path_half_width + 2.55)
-			add_box(parent, Vector3(bed_x, cy - 0.35, z - 2.0), Vector3(1.8, 1.55, 4.2), brick_mat, Vector3(slope_deg, 0.0, 0.0))
-			add_sphere(parent, Vector3(bed_x, cy + 0.72, z - 1.0), 0.78, bush_mat)
-			add_sphere(parent, Vector3(bed_x, cy + 0.85, z - 2.5), 0.72, bush_mat)
+			var bed_y: float = sample_surface_y(bed_x, bed_z) - 0.25
+			add_box(parent, Vector3(bed_x, bed_y + 0.20, bed_z), Vector3(1.8, 1.9, 4.2), brick_mat, Vector3(slope_deg, 0.0, 0.0))
+			add_sphere(parent, Vector3(bed_x, bed_y + 1.25, z - 1.0), 0.78, bush_mat)
+			add_sphere(parent, Vector3(bed_x, bed_y + 1.38, z - 2.5), 0.72, bush_mat)
 			var fl_mat: StandardMaterial3D = flower_mats[cluster_idx % flower_mats.size()]
-			add_sphere(parent, Vector3(bed_x - bed_side * 0.15, cy + 1.15, z - 1.5), 0.46, fl_mat)
-			add_sphere(parent, Vector3(bed_x + bed_side * 0.12, cy + 1.05, z - 3.0), 0.42, fl_mat)
+			add_sphere(parent, Vector3(bed_x - bed_side * 0.15, bed_y + 1.68, z - 1.5), 0.46, fl_mat)
+			add_sphere(parent, Vector3(bed_x + bed_side * 0.12, bed_y + 1.58, z - 3.0), 0.42, fl_mat)
 
 			# Tilted parked SF hatchback clinging to the steep sidewalk every 2nd cluster
 			if cluster_idx % 2 == 1:
 				var car_side: float = 1.0 if (((cluster_idx >> 1) % 2) == 0) else -1.0
-				var car_x: float = cx + car_side * (path_half_width + 2.75)
+				var car_z: float = z + 5.5
+				var car_sp: Dictionary = sample_spine(car_z)
+				var car_x: float = float(car_sp["x"]) + car_side * (path_half_width + 2.75)
+				var car_y: float = sample_surface_y(car_x, car_z) - 0.18
+				var car_slope_deg: float = rad_to_deg(float(car_sp["slope_rad"]))
+				var car_fwd: Vector3 = car_sp["forward"] as Vector3
+				var car_yaw_deg: float = rad_to_deg(atan2(-car_fwd.x, -car_fwd.z))
 				var car_mat: StandardMaterial3D = car_mats[cluster_idx % car_mats.size()]
 				_build_parked_hatchback(
 					parent,
-					Vector3(car_x, cy - 0.15, z + 5.5),
-					slope_deg,
-					yaw_deg,
+					Vector3(car_x, car_y, car_z),
+					car_slope_deg,
+					car_yaw_deg,
 					car_mat,
 					window_glass,
 					tire_mat,
@@ -463,8 +496,19 @@ func _populate_level_scenery(parent: Node3D) -> void:
 		cluster_idx += 1
 		z -= 18.0
 
+	# 1b. Dense grounded street-side boulders, curbs & hillside foliage tufts (zero floating!)
+	scatter_grounded_details(parent, {
+		"seed": 101,
+		"rock_count": 150,
+		"tuft_count": 190,
+		"rock_color": Color(0.42, 0.40, 0.38),
+		"tuft_color": Color(0.24, 0.50, 0.22),
+	})
+
 	# 2. Grand Summit Coit Tower Art-Deco Tribute rising right behind Summit Plaza!
-	_build_coit_tower_tribute(parent, _summit_pos + Vector3(0.0, 0.0, -24.5), coit_cream, concrete_mat, window_glass, lamp_glow, gg_orange)
+	var coit_pos := _summit_pos + Vector3(0.0, 0.0, -24.5)
+	coit_pos.y = sample_surface_y(coit_pos.x, coit_pos.z) - 0.30
+	_build_coit_tower_tribute(parent, coit_pos, coit_cream, concrete_mat, window_glass, lamp_glow, gg_orange)
 
 	# 3. Giant Distant Golden Gate Bridge Towers rising out of San Francisco Bay fog on the left vista
 	_build_golden_gate_vista(parent, gg_orange, concrete_mat, bay_water, lamp_glow)
@@ -520,7 +564,7 @@ func _build_parked_hatchback(
 	parent.add_child(car)
 
 	# Small sidewalk parking pad beneath wheels so it never floats on the slope edge
-	add_box(car, Vector3(0.0, -0.55, 0.0), Vector3(2.2, 1.1, 4.4), curb_mat)
+	add_box(car, Vector3(0.0, -0.85, 0.0), Vector3(2.2, 1.8, 4.4), curb_mat)
 	# Lower hatchback chassis
 	add_box(car, Vector3(0.0, 0.62, 0.0), Vector3(1.68, 0.68, 3.45), body_mat)
 	# Upper greenhouse cabin
@@ -646,3 +690,227 @@ func _build_distant_skyline(
 	]
 	for t_vec in towers:
 		add_box(skyline, Vector3(t_vec.x, t_vec.y, t_vec.z), Vector3(18.0, t_vec.w, 18.0), haze_mat)
+
+
+func _populate_level_hazards(_parent: Node3D) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1501
+	var max_x := maxf(1.5, path_half_width - 1.3)
+	var z_min := Z_START - 0.94 * total_length
+	var z_max := Z_START - 0.045 * total_length
+	var used_obs_zs: Array[float] = []
+	var upper_obs_anchors: Array[Vector2] = []
+
+	var place_spaced_obs_z := func(raw_z: float) -> float:
+		var candidate := clampf(raw_z, z_min, z_max)
+		for shift in [0.0, -6.8, 6.8, -13.6, 13.6, -20.4, 20.4, -27.2, 27.2]:
+			var test_z := clampf(candidate + shift, z_min, z_max)
+			var clear := true
+			for prev_z in used_obs_zs:
+				if absf(test_z - prev_z) < 6.4:
+					clear = false
+					break
+			if clear:
+				used_obs_zs.append(test_z)
+				return test_z
+		used_obs_zs.append(candidate)
+		return candidate
+
+	# 1. 18 Rabid Bay Seagulls chasing & latching onto the third leg + spraying red liquid!
+	var gull_ts: Array[float] = progressive_ts(18, 0.05, 0.94, 1.65, 1101)
+	for idx in range(gull_ts.size()):
+		var gt: float = gull_ts[idx]
+		var gz: float = clampf(Z_START - gt * total_length, z_min, z_max)
+		var side: float = -1.0 if (idx % 2 == 0) else 1.0
+		var x_off: float = side * rng.randf_range(0.28, 1.0) * max_x
+		spawn_themed_biter(gz, x_off, _build_bay_seagull_visual(), {
+			"name": "Rabid Bay Seagull",
+			"patrol_radius": 3.8,
+			"move_speed": 4.0,
+			"detect_radius": 8.0,
+			"latch_duration": 1.75,
+			"tug_force": 34.0,
+			"hit_radius": 1.0,
+		})
+
+	# 2. 9 Rampaging Sea Lions patrolling across the steep street with knockback barks!
+	var lion_ts: Array[float] = progressive_ts(9, 0.16, 0.94, 1.85, 1201)
+	for idx in range(lion_ts.size()):
+		var lt: float = lion_ts[idx]
+		var lz: float = clampf(Z_START - lt * total_length, z_min, z_max)
+		var side: float = 1.0 if (idx % 2 == 0) else -1.0
+		var x_off: float = side * rng.randf_range(0.20, 0.72) * max_x
+		spawn_themed_patrol(lz, x_off, _build_rampaging_sea_lion_visual(), {
+			"name": "Rampaging Sea Lion",
+			"patrol_radius": 4.4,
+			"move_speed": 2.9,
+			"knockback_impulse": 19.0,
+			"hit_radius": 1.45,
+			"cooldown": 2.4,
+		})
+
+	# 3. 11 Runaway Mini Cable Cars gliding back & forth across Lombard Street (MOVING_CROSSER)
+	var trolley_ts: Array[float] = progressive_ts(11, 0.07, 0.93, 1.7, 1301)
+	for idx in range(trolley_ts.size()):
+		var tz: float = float(place_spaced_obs_z.call(Z_START - trolley_ts[idx] * total_length))
+		var x_off: float = rng.randf_range(-0.22, 0.22) * max_x
+		spawn_themed_obstacle(tz, x_off, _build_mini_cable_car_visual(), {
+			"kind": 1,
+			"speed": 1.75 + float(idx % 3) * 0.14,
+			"travel_span": maxf(3.2, max_x - absf(x_off)),
+			"knock_impulse": 17.5,
+			"zone_radius": 2.1,
+		})
+		if difficulty_at_z(tz) > 0.6:
+			upper_obs_anchors.append(Vector2(tz, x_off))
+
+	# 4. 11 Foggy Steam Manhole Vents periodically blasting steam upward (GEYSER_BOUNCE)
+	var steam_ts: Array[float] = progressive_ts(11, 0.07, 0.93, 1.7, 1401)
+	for idx in range(steam_ts.size()):
+		var sz: float = float(place_spaced_obs_z.call(Z_START - steam_ts[idx] * total_length))
+		var side: float = -1.0 if (idx % 2 == 0) else 1.0
+		var x_off: float = side * rng.randf_range(0.22, 0.95) * max_x
+		spawn_themed_obstacle(sz, x_off, _build_steam_manhole_visual(), {
+			"kind": 2,
+			"burst_interval": 3.0 + float(idx % 3) * 0.25,
+			"knock_impulse": 19.5,
+			"zone_radius": 2.2,
+		})
+		if difficulty_at_z(sz) > 0.6:
+			upper_obs_anchors.append(Vector2(sz, x_off))
+
+	# 5. Pair 4 extra flanker seagulls near upper obstacles (t > 0.6) for an intense summit push
+	var pair_count := mini(4, upper_obs_anchors.size())
+	for p_idx in range(pair_count):
+		var anchor_idx := int((float(p_idx) + 0.5) * float(upper_obs_anchors.size()) / float(pair_count))
+		var anchor: Vector2 = upper_obs_anchors[clampi(anchor_idx, 0, upper_obs_anchors.size() - 1)]
+		var flank_side: float = (-signf(anchor.y) if absf(anchor.y) > 0.8 else (1.0 if p_idx % 2 == 0 else -1.0))
+		var bz: float = clampf(anchor.x + 3.4, z_min, z_max)
+		var bx: float = flank_side * rng.randf_range(0.45, 0.95) * max_x
+		spawn_themed_biter(bz, bx, _build_bay_seagull_visual(), {
+			"name": "Rabid Bay Seagull",
+			"patrol_radius": 3.5,
+			"move_speed": 4.1,
+			"detect_radius": 8.0,
+			"latch_duration": 1.75,
+			"tug_force": 34.0,
+			"hit_radius": 1.0,
+		})
+
+
+func _build_bay_seagull_visual() -> Node3D:
+	var root := Node3D.new()
+	root.name = "RabidBaySeagull"
+
+	var white_mat := make_mat(Color(0.95, 0.96, 0.98), 0.72)
+	var wing_grey := make_mat(Color(0.56, 0.60, 0.66), 0.68)
+	var tip_black := make_mat(Color(0.10, 0.11, 0.13), 0.60)
+	var beak_yellow := make_mat(Color(0.98, 0.78, 0.12), 0.36)
+	var angry_red := make_mat(Color(1.0, 0.14, 0.10), 0.20, 0.0, Color(1.0, 0.16, 0.10), 1.6)
+	var feet_orange := make_mat(Color(0.94, 0.46, 0.12), 0.55)
+
+	# Plump gull torso & tail feathers (facing +Z)
+	add_sphere(root, Vector3(0.0, 0.52, 0.0), 0.34, white_mat, Vector3(0.85, 0.78, 1.38))
+	add_prism(root, Vector3(0.0, 0.54, -0.50), Vector3(0.36, 0.14, 0.44), white_mat, Vector3(-12.0, 0.0, 0.0))
+
+	# Wide spread flapping grey wings with black tips
+	add_box(root, Vector3(-0.56, 0.64, -0.02), Vector3(0.78, 0.08, 0.38), wing_grey, Vector3(4.0, 10.0, 22.0))
+	add_box(root, Vector3(0.56, 0.64, -0.02), Vector3(0.78, 0.08, 0.38), wing_grey, Vector3(4.0, -10.0, -22.0))
+	add_box(root, Vector3(-0.98, 0.78, -0.08), Vector3(0.30, 0.07, 0.28), tip_black, Vector3(4.0, 14.0, 26.0))
+	add_box(root, Vector3(0.98, 0.78, -0.08), Vector3(0.30, 0.07, 0.28), tip_black, Vector3(4.0, -14.0, -26.0))
+
+	# Neck, head, sharp hooked yellow beak, and angry glowing red eyes
+	add_sphere(root, Vector3(0.0, 0.78, 0.36), 0.22, white_mat)
+	add_prism(root, Vector3(0.0, 0.76, 0.66), Vector3(0.14, 0.14, 0.38), beak_yellow, Vector3(90.0, 0.0, 0.0))
+	add_sphere(root, Vector3(-0.11, 0.84, 0.49), 0.048, angry_red)
+	add_sphere(root, Vector3(0.11, 0.84, 0.49), 0.048, angry_red)
+
+	# Scrappy orange legs & webbed feet
+	add_cylinder(root, Vector3(-0.12, 0.18, 0.04), 0.03, 0.03, 0.34, feet_orange)
+	add_cylinder(root, Vector3(0.12, 0.18, 0.04), 0.03, 0.03, 0.34, feet_orange)
+	add_box(root, Vector3(-0.12, 0.03, 0.10), Vector3(0.16, 0.04, 0.20), feet_orange)
+	add_box(root, Vector3(0.12, 0.03, 0.10), Vector3(0.16, 0.04, 0.20), feet_orange)
+	return root
+
+
+func _build_rampaging_sea_lion_visual() -> Node3D:
+	var root := Node3D.new()
+	root.name = "RampagingSeaLion"
+
+	var hide_dark := make_mat(Color(0.24, 0.17, 0.13), 0.48, 0.06)
+	var belly_tan := make_mat(Color(0.46, 0.34, 0.24), 0.56)
+	var fang_white := make_mat(Color(0.96, 0.95, 0.90), 0.35)
+	var bandana_red := make_mat(Color(0.86, 0.16, 0.14), 0.50)
+	var angry_eye := make_mat(Color(1.0, 0.32, 0.08), 0.20, 0.0, Color(1.0, 0.35, 0.10), 1.5)
+	var whisker_mat := make_mat(Color(0.92, 0.89, 0.82), 0.45)
+
+	# Chunky barrel torso & tail flipper
+	add_capsule(root, Vector3(0.0, 0.72, -0.05), 0.52, 1.35, hide_dark, Vector3(62.0, 0.0, 0.0))
+	add_sphere(root, Vector3(0.0, 0.68, 0.22), 0.42, belly_tan, Vector3(0.90, 0.95, 0.80))
+	add_box(root, Vector3(0.0, 0.26, -0.96), Vector3(0.68, 0.16, 0.52), hide_dark, Vector3(14.0, 0.0, 0.0))
+
+	# Wide muscular front flippers slapping the asphalt
+	add_box(root, Vector3(-0.68, 0.28, 0.20), Vector3(0.62, 0.14, 0.42), hide_dark, Vector3(0.0, 20.0, -18.0))
+	add_box(root, Vector3(0.68, 0.28, 0.20), Vector3(0.62, 0.14, 0.42), hide_dark, Vector3(0.0, -20.0, 18.0))
+
+	# Thick neck, red cable-car bandana, barking head & fangs
+	add_cylinder(root, Vector3(0.0, 1.18, 0.44), 0.30, 0.42, 0.55, hide_dark, Vector3(24.0, 0.0, 0.0))
+	add_cylinder(root, Vector3(0.0, 1.10, 0.42), 0.40, 0.43, 0.18, bandana_red, Vector3(24.0, 0.0, 0.0))
+	add_sphere(root, Vector3(0.0, 1.52, 0.58), 0.34, hide_dark)
+	add_sphere(root, Vector3(0.0, 1.46, 0.88), 0.20, belly_tan, Vector3(1.15, 0.82, 1.10))
+	add_sphere(root, Vector3(-0.14, 1.62, 0.84), 0.06, angry_eye)
+	add_sphere(root, Vector3(0.14, 1.62, 0.84), 0.06, angry_eye)
+	add_prism(root, Vector3(-0.08, 1.32, 0.96), Vector3(0.07, 0.14, 0.07), fang_white, Vector3(180.0, 0.0, 0.0))
+	add_prism(root, Vector3(0.08, 1.32, 0.96), Vector3(0.07, 0.14, 0.07), fang_white, Vector3(180.0, 0.0, 0.0))
+	add_box(root, Vector3(0.0, 1.44, 0.98), Vector3(0.76, 0.02, 0.02), whisker_mat, Vector3(0.0, 0.0, 6.0))
+	return root
+
+
+func _build_mini_cable_car_visual() -> Node3D:
+	var root := Node3D.new()
+	root.name = "RunawayMiniCableCar"
+
+	var trolley_red := make_mat(Color(0.82, 0.16, 0.14), 0.32, 0.25)
+	var gold_trim := make_mat(Color(0.96, 0.78, 0.22), 0.24, 0.78, Color(1.0, 0.82, 0.26), 0.30)
+	var cream_roof := make_mat(Color(0.95, 0.91, 0.82), 0.65)
+	var wood_deck := make_mat(Color(0.42, 0.25, 0.14), 0.78)
+	var glass_mat := make_mat(Color(0.20, 0.36, 0.48), 0.16, 0.40)
+	var iron_mat := make_mat(Color(0.14, 0.15, 0.17), 0.40, 0.72)
+	var headlight_mat := make_mat(Color(1.0, 0.94, 0.68), 0.15, 0.0, Color(1.0, 0.90, 0.52), 1.9)
+
+	# Oriented along X (glides back & forth across Lombard Street)
+	add_box(root, Vector3(0.0, 0.32, 0.0), Vector3(3.3, 0.24, 1.55), wood_deck)
+	add_box(root, Vector3(0.0, 0.82, 0.0), Vector3(2.9, 0.78, 1.48), trolley_red)
+	add_box(root, Vector3(0.0, 0.82, 0.0), Vector3(3.0, 0.14, 1.54), gold_trim)
+	add_box(root, Vector3(0.0, 1.48, 0.0), Vector3(2.55, 0.56, 1.38), glass_mat)
+	# Cream roof + raised clerestory monitor + brass bell
+	add_box(root, Vector3(0.0, 1.84, 0.0), Vector3(3.15, 0.18, 1.62), cream_roof)
+	add_box(root, Vector3(0.0, 2.02, 0.0), Vector3(2.35, 0.20, 1.05), trolley_red)
+	add_cylinder(root, Vector3(0.0, 2.24, 0.0), 0.10, 0.20, 0.24, gold_trim)
+	# Glowing brass headlights on both ends
+	add_sphere(root, Vector3(-1.52, 0.92, 0.0), 0.18, headlight_mat)
+	add_sphere(root, Vector3(1.52, 0.92, 0.0), 0.18, headlight_mat)
+	# Four flanged steel trolley wheels
+	for wx in [-1.05, 1.05]:
+		for wz in [-0.74, 0.74]:
+			add_cylinder(root, Vector3(wx, 0.22, wz), 0.22, 0.22, 0.14, iron_mat, Vector3(90.0, 0.0, 0.0))
+	return root
+
+
+func _build_steam_manhole_visual() -> Node3D:
+	var root := Node3D.new()
+	root.name = "FoggySteamManhole"
+
+	var iron_mat := make_mat(Color(0.22, 0.23, 0.26), 0.52, 0.75)
+	var hazard_ring := make_mat(Color(0.95, 0.68, 0.14), 0.42, 0.20, Color(0.95, 0.60, 0.10), 0.45)
+	var steam_mat := make_mat(Color(0.92, 0.96, 1.0), 0.92, 0.0, Color(0.72, 0.88, 1.0), 0.45, 0.56)
+
+	# Heavy cast-iron SF street manhole cover + warning rim flush on asphalt
+	add_cylinder(root, Vector3(0.0, 0.05, 0.0), 1.08, 1.14, 0.10, hazard_ring)
+	add_cylinder(root, Vector3(0.0, 0.08, 0.0), 0.92, 0.95, 0.10, iron_mat)
+	# Billowing Karl-the-Fog steam plume column (scales upward dramatically on eruption!)
+	add_cylinder(root, Vector3(0.0, 0.95, 0.0), 0.42, 0.72, 1.70, steam_mat)
+	add_sphere(root, Vector3(-0.22, 1.55, 0.12), 0.52, steam_mat)
+	add_sphere(root, Vector3(0.24, 1.80, -0.10), 0.48, steam_mat)
+	add_sphere(root, Vector3(0.0, 2.05, 0.04), 0.58, steam_mat)
+	return root

@@ -22,8 +22,14 @@ func _build_level() -> void:
 		"height": 180.0,
 		"half_width": 6.0,
 		"friction": 0.86,
-		"roughness": 0.42,
-		"metallic": 0.56,
+		"roughness": 0.38,
+		"metallic": 0.45,
+		"terrain_pattern": 5,
+		"terrain_detail_scale": 0.72,
+		"terrain_bump": 1.0,
+		"terrain_accent": Color(0.28, 0.34, 0.48),
+		"crack_emission_color": Color(0.10, 0.92, 1.0),
+		"crack_emission_strength": 1.65,
 		"guard_curb_height": 0.44,
 		"path_color": Color(0.24, 0.27, 0.34),
 		"path_stripe_color": Color(0.99, 0.84, 0.14),
@@ -260,8 +266,12 @@ func _build_milestone_landmark(milestone_idx: int, _title: String, pos: Vector3,
 		# Milestone 1: Yellow "SORRY! BROKEN ESCALATOR" Maintenance Gantry Arch + Subway Gate Kiosk
 		for side: float in [-1.0, 1.0]:
 			var sx := side * pillar_x
-			add_box(group, Vector3(sx, 3.6, 0.0), Vector3(1.1, 10.2, 1.1), dark_steel)
-			add_box(group, Vector3(sx, 1.2, 0.0), Vector3(1.35, 1.6, 1.35), caution_yellow)
+			var base_y := sample_surface_y(pos.x + sx, pos.z) - pos.y
+			var col_bot := base_y - 1.4
+			var col_top := 8.8
+			var col_h := maxf(4.0, col_top - col_bot)
+			add_box(group, Vector3(sx, (col_bot + col_top) * 0.5, 0.0), Vector3(1.1, col_h, 1.1), dark_steel)
+			add_box(group, Vector3(sx, base_y + 0.7, 0.0), Vector3(1.35, 1.6, 1.35), caution_yellow)
 			add_box(group, Vector3(sx, 4.8, 0.62), Vector3(0.28, 6.2, 0.14), caution_yellow)
 			add_box(group, Vector3(sx, 4.8, -0.62), Vector3(0.28, 6.2, 0.14), neon_cyan)
 
@@ -273,27 +283,38 @@ func _build_milestone_landmark(milestone_idx: int, _title: String, pos: Vector3,
 		for bx in [-5.8, -2.0, 2.0, 5.8]:
 			add_cylinder(group, Vector3(bx, 9.75, 0.0), 0.34, 0.42, 0.70, neon_amber)
 
-		# Subway station ticket kiosk tucked off to left side
-		add_box(group, Vector3(-pillar_x - 3.0, 1.8, -1.8), Vector3(3.4, 4.8, 4.8), dark_steel)
-		add_box(group, Vector3(-pillar_x - 1.25, 2.5, -1.8), Vector3(0.14, 1.8, 3.4), holo_cyan)
-		add_box(group, Vector3(-pillar_x - 3.0, 4.35, -1.8), Vector3(3.8, 0.36, 5.2), neon_cyan)
+		# Subway station ticket kiosk grounded cleanly on left flank
+		var kx := -pillar_x - 3.0
+		var kz := -1.8
+		var ky := sample_surface_y(pos.x + kx, pos.z + kz) - pos.y
+		var k_bot := ky - 1.6
+		var k_top := ky + 4.4
+		add_box(group, Vector3(kx, (k_bot + k_top) * 0.5, kz), Vector3(3.4, k_top - k_bot, 4.8), dark_steel)
+		add_box(group, Vector3(kx + 1.75, ky + 2.5, kz), Vector3(0.14, 1.8, 3.4), holo_cyan)
+		add_box(group, Vector3(kx, k_top + 0.18, kz), Vector3(3.8, 0.36, 5.2), neon_cyan)
 
 	elif milestone_idx == 2:
 		# Milestone 2: Glowing Tokyo Vending Machine Deck + Overhead Boss Coffee Hologram Arch
 		for side: float in [-1.0, 1.0]:
 			var sx := side * pillar_x
-			add_cylinder(group, Vector3(sx, 4.0, 0.0), 0.46, 0.56, 10.6, chrome_mat)
+			var base_y := sample_surface_y(pos.x + sx, pos.z) - pos.y
+			var col_bot := base_y - 1.4
+			var col_top := 9.2
+			add_cylinder(group, Vector3(sx, (col_bot + col_top) * 0.5, 0.0), 0.46, 0.56, col_top - col_bot, chrome_mat)
 			add_box(group, Vector3(sx, 4.4, 0.52), Vector3(0.18, 7.0, 0.14), neon_cyan)
-			# Side vending machine cluster on steel balcony deck
+			# Side vending machine cluster on grounded steel balcony deck
 			var vx := side * (pillar_x + 2.8)
-			add_box(group, Vector3(vx, -0.6, 0.0), Vector3(4.2, 2.4, 9.0), dark_steel)
+			var vy := sample_surface_y(pos.x + vx, pos.z) - pos.y
+			var deck_top := maxf(0.55, vy + 0.55)
+			var deck_bot := vy - 2.4
+			add_box(group, Vector3(vx, (deck_top + deck_bot) * 0.5, 0.0), Vector3(4.2, deck_top - deck_bot, 9.0), dark_steel)
 			var vm_colors := [neon_cyan, neon_pink, neon_amber]
 			for k in range(3):
 				var vz := -2.8 + float(k) * 2.8
 				var front_col: Material = vm_colors[k % vm_colors.size()]
-				add_box(group, Vector3(vx, 2.0, vz), Vector3(1.5, 3.0, 2.0), dark_steel)
-				add_box(group, Vector3(vx - side * 0.78, 2.35, vz), Vector3(0.12, 1.65, 1.6), front_col)
-				add_box(group, Vector3(vx - side * 0.78, 1.05, vz), Vector3(0.14, 0.45, 1.4), chrome_mat)
+				add_box(group, Vector3(vx, deck_top + 1.5, vz), Vector3(1.5, 3.0, 2.0), dark_steel)
+				add_box(group, Vector3(vx - side * 0.78, deck_top + 1.85, vz), Vector3(0.12, 1.65, 1.6), front_col)
+				add_box(group, Vector3(vx - side * 0.78, deck_top + 0.55, vz), Vector3(0.14, 0.45, 1.4), chrome_mat)
 
 		# Overhead neon canopy arch (clearance y >= 8.0m) + Giant Hologram Coffee Can!
 		add_box(group, Vector3(0.0, 8.9, 0.0), Vector3(pillar_x * 2.0 + 2.4, 1.1, 1.6), dark_steel)
@@ -312,32 +333,41 @@ func _build_milestone_landmark(milestone_idx: int, _title: String, pos: Vector3,
 		# Cyberpunk Torii-inspired Neon Arch (pillars at ±8.4m, clearance >= 8.0m)
 		for side: float in [-1.0, 1.0]:
 			var sx := side * pillar_x
-			add_cylinder(group, Vector3(sx, 4.3, 0.0), 0.52, 0.62, 11.2, lantern_red)
+			var base_y := sample_surface_y(pos.x + sx, pos.z) - pos.y
+			var col_bot := base_y - 1.4
+			var col_top := 9.9
+			add_cylinder(group, Vector3(sx, (col_bot + col_top) * 0.5, 0.0), 0.52, 0.62, col_top - col_bot, lantern_red)
 			add_box(group, Vector3(sx, 4.6, 0.58), Vector3(0.20, 7.6, 0.14), neon_amber)
 		add_box(group, Vector3(0.0, 8.5, 0.0), Vector3(pillar_x * 2.0 + 2.6, 0.85, 1.1), lantern_red)
 		add_box(group, Vector3(0.0, 9.8, 0.0), Vector3(pillar_x * 2.0 + 4.4, 0.95, 1.45), dark_steel)
 		add_box(group, Vector3(0.0, 9.8, 0.78), Vector3(pillar_x * 2.0 + 4.0, 0.32, 0.14), neon_pink)
 		add_box(group, Vector3(0.0, 9.8, -0.78), Vector3(pillar_x * 2.0 + 4.0, 0.32, 0.14), neon_cyan)
 
-		# Glowing Neon Ramen Kiosk on left platform (x = -11.4m)
+		# Glowing Neon Ramen Kiosk grounded on left platform (x = -11.4m)
 		var kx := -pillar_x - 3.0
-		add_box(group, Vector3(kx, -0.8, 0.0), Vector3(5.6, 2.8, 9.6), dark_steel)
-		add_box(group, Vector3(kx, 2.2, 0.0), Vector3(4.6, 3.6, 7.6), wood_dark)
-		add_box(group, Vector3(kx + 2.35, 1.5, 0.0), Vector3(0.6, 1.3, 6.8), chrome_mat)
-		add_box(group, Vector3(kx + 0.2, 4.4, 0.0), Vector3(5.6, 0.55, 8.8), dark_steel, Vector3(0.0, 0.0, -8.0))
-		add_box(group, Vector3(kx + 2.7, 4.1, 0.0), Vector3(0.18, 0.30, 8.6), neon_amber)
+		var ky := sample_surface_y(pos.x + kx, pos.z) - pos.y
+		var plat_top := maxf(0.4, ky + 0.5)
+		var plat_bot := ky - 2.4
+		add_box(group, Vector3(kx, (plat_top + plat_bot) * 0.5, 0.0), Vector3(5.6, plat_top - plat_bot, 9.6), dark_steel)
+		add_box(group, Vector3(kx, plat_top + 1.8, 0.0), Vector3(4.6, 3.6, 7.6), wood_dark)
+		add_box(group, Vector3(kx + 2.35, plat_top + 1.1, 0.0), Vector3(0.6, 1.3, 6.8), chrome_mat)
+		add_box(group, Vector3(kx + 0.2, plat_top + 4.0, 0.0), Vector3(5.6, 0.55, 8.8), dark_steel, Vector3(0.0, 0.0, -8.0))
+		add_box(group, Vector3(kx + 2.7, plat_top + 3.7, 0.0), Vector3(0.18, 0.30, 8.6), neon_amber)
 		# Glowing red paper chochin lanterns under eaves
 		for lz in [-3.0, -1.0, 1.0, 3.0]:
-			add_sphere(group, Vector3(kx + 2.55, 3.35, lz), 0.38, lantern_red, Vector3(0.9, 1.35, 0.9))
+			add_sphere(group, Vector3(kx + 2.55, plat_top + 2.95, lz), 0.38, lantern_red, Vector3(0.9, 1.35, 0.9))
 		# Giant glowing rooftop ramen bowl sign with chopsticks
-		add_cylinder(group, Vector3(kx, 5.8, 0.0), 1.65, 0.95, 1.5, lantern_red)
-		add_cylinder(group, Vector3(kx, 6.6, 0.0), 1.55, 1.55, 0.24, broth_gold)
-		add_box(group, Vector3(kx + 0.3, 7.6, -0.4), Vector3(0.14, 2.6, 0.14), chrome_mat, Vector3(14.0, 0.0, -24.0))
-		add_box(group, Vector3(kx + 0.5, 7.6, 0.2), Vector3(0.14, 2.6, 0.14), chrome_mat, Vector3(-12.0, 0.0, -28.0))
+		add_cylinder(group, Vector3(kx, plat_top + 5.4, 0.0), 1.65, 0.95, 1.5, lantern_red)
+		add_cylinder(group, Vector3(kx, plat_top + 6.2, 0.0), 1.55, 1.55, 0.24, broth_gold)
+		add_box(group, Vector3(kx + 0.3, plat_top + 7.2, -0.4), Vector3(0.14, 2.6, 0.14), chrome_mat, Vector3(14.0, 0.0, -24.0))
+		add_box(group, Vector3(kx + 0.5, plat_top + 7.2, 0.2), Vector3(0.14, 2.6, 0.14), chrome_mat, Vector3(-12.0, 0.0, -28.0))
 
-		# Giant hologram billboard on right side (x = +11.4m)
+		# Giant hologram billboard grounded on right side (x = +11.4m)
 		var bx := pillar_x + 3.0
-		add_cylinder(group, Vector3(bx, 3.5, 0.0), 0.42, 0.52, 9.0, dark_steel)
+		var by := sample_surface_y(pos.x + bx, pos.z) - pos.y
+		var pole_bot := by - 1.8
+		var pole_top := 8.0
+		add_cylinder(group, Vector3(bx, (pole_bot + pole_top) * 0.5, 0.0), 0.42, 0.52, pole_top - pole_bot, dark_steel)
 		add_box(group, Vector3(bx, 7.6, 0.0), Vector3(0.45, 5.2, 7.8), dark_steel)
 		add_box(group, Vector3(bx - 0.30, 7.6, 0.0), Vector3(0.16, 4.6, 7.2), holo_pink)
 		add_box(group, Vector3(bx - 0.34, 10.1, 0.0), Vector3(0.22, 0.26, 7.8), neon_cyan)
@@ -346,13 +376,19 @@ func _build_milestone_landmark(milestone_idx: int, _title: String, pos: Vector3,
 		# Milestone 4: Arcade Overpass — Twin Giant Hologram Billboards + Double-Deck Neon Arch
 		for side: float in [-1.0, 1.0]:
 			var sx := side * pillar_x
-			add_box(group, Vector3(sx, 4.6, 0.0), Vector3(1.2, 12.0, 1.6), dark_steel)
+			var base_y := sample_surface_y(pos.x + sx, pos.z) - pos.y
+			var col_bot := base_y - 1.4
+			var col_top := 10.8
+			add_box(group, Vector3(sx, (col_bot + col_top) * 0.5, 0.0), Vector3(1.2, col_top - col_bot, 1.6), dark_steel)
 			add_box(group, Vector3(sx, 5.2, 0.86), Vector3(0.24, 8.6, 0.14), neon_pink if side < 0.0 else neon_cyan)
 			add_box(group, Vector3(sx, 5.2, -0.86), Vector3(0.24, 8.6, 0.14), neon_cyan if side < 0.0 else neon_pink)
 
-			# Giant angled hologram billboard tower outside each pillar
+			# Giant angled hologram billboard tower grounded outside each pillar
 			var bx := side * (pillar_x + 3.4)
-			add_box(group, Vector3(bx, 4.2, -0.8), Vector3(1.1, 11.4, 1.1), dark_steel)
+			var by := sample_surface_y(pos.x + bx, pos.z - 0.8) - pos.y
+			var b_bot := by - 2.0
+			var b_top := 9.8
+			add_box(group, Vector3(bx, (b_bot + b_top) * 0.5, -0.8), Vector3(1.1, b_top - b_bot, 1.1), dark_steel)
 			add_box(group, Vector3(bx, 8.6, -0.8), Vector3(0.45, 6.2, 8.2), dark_steel)
 			add_box(group, Vector3(bx - side * 0.32, 8.6, -0.8), Vector3(0.18, 5.5, 7.5), holo_cyan if side < 0.0 else holo_pink)
 			add_box(group, Vector3(bx - side * 0.36, 11.6, -0.8), Vector3(0.24, 0.30, 8.2), neon_pink if side < 0.0 else neon_cyan)
@@ -371,7 +407,10 @@ func _build_milestone_landmark(milestone_idx: int, _title: String, pos: Vector3,
 		var glass_panel := make_mat(Color(0.32, 0.72, 0.96), 0.12, 0.35, Color(0.12, 0.56, 0.86), 0.45, 0.45)
 		for side: float in [-1.0, 1.0]:
 			var sx := side * (pillar_x + 0.4)
-			add_box(group, Vector3(sx, 5.6, 0.0), Vector3(1.6, 14.5, 2.2), dark_steel)
+			var base_y := sample_surface_y(pos.x + sx, pos.z) - pos.y
+			var col_bot := base_y - 2.0
+			var col_top := 12.85
+			add_box(group, Vector3(sx, (col_bot + col_top) * 0.5, 0.0), Vector3(1.6, col_top - col_bot, 2.2), dark_steel)
 			add_box(group, Vector3(sx, 6.0, 0.0), Vector3(1.85, 11.2, 1.2), glass_panel)
 			add_box(group, Vector3(sx, 6.4, 1.18), Vector3(0.28, 12.0, 0.16), neon_cyan)
 			add_box(group, Vector3(sx, 6.4, -1.18), Vector3(0.28, 12.0, 0.16), neon_pink)
@@ -388,6 +427,16 @@ func _build_milestone_landmark(milestone_idx: int, _title: String, pos: Vector3,
 
 
 func _populate_level_scenery(parent: Node3D) -> void:
+	scatter_grounded_details(parent, {
+		"seed": 707,
+		"rock_count": 120,
+		"tuft_count": 170,
+		"rock_color": Color(0.22, 0.24, 0.30),
+		"tuft_color": Color(1.0, 0.18, 0.72),
+		"tuft_emission": Color(1.0, 0.14, 0.68),
+		"tuft_emission_energy": 1.8,
+	})
+
 	# Shared materials created ONCE for silky-smooth 240 FPS rendering
 	var tower_dark := make_mat(Color(0.07, 0.08, 0.14), 0.42, 0.65)
 	var tower_mid := make_mat(Color(0.11, 0.13, 0.21), 0.36, 0.72)
@@ -422,16 +471,19 @@ func _populate_level_scenery(parent: Node3D) -> void:
 		var cy := float(sp["y"])
 		var slope_deg := rad_to_deg(float(sp["slope_rad"]))
 
-		# 1. Sleek glass-and-chrome neon handrail balustrades outside both edges
+		# 1. Sleek glass-and-chrome neon handrail balustrades grounded outside both edges
 		for side: float in [-1.0, 1.0]:
 			var rx := cx + side * safe_edge_x
+			var ry := sample_surface_y(rx, z)
 			var rail_neon: StandardMaterial3D = neon_cyan if side < 0.0 else neon_pink
-			add_box(parent, Vector3(rx, cy - 0.55, z), Vector3(0.45, 2.4, 15.5), steel_frame, Vector3(slope_deg, 0.0, 0.0))
+			var skirt_bot := minf(cy - 1.75, ry - 1.6)
+			var skirt_top := cy + 0.55
+			add_box(parent, Vector3(rx, (skirt_bot + skirt_top) * 0.5, z), Vector3(0.45, skirt_top - skirt_bot, 15.5), steel_frame, Vector3(slope_deg, 0.0, 0.0))
 			add_box(parent, Vector3(rx, cy + 1.05, z), Vector3(0.16, 1.15, 15.2), rail_glass, Vector3(slope_deg, 0.0, 0.0))
 			add_box(parent, Vector3(rx, cy + 1.72, z), Vector3(0.32, 0.18, 15.6), chrome_mat, Vector3(slope_deg, 0.0, 0.0))
 			add_box(parent, Vector3(rx - side * 0.22, cy + 0.58, z), Vector3(0.10, 0.14, 15.4), rail_neon, Vector3(slope_deg, 0.0, 0.0))
 
-		# 2. Towering dark-glass cyberpunk skyscrapers on both sides with glowing window grids
+		# 2. Towering dark-glass cyberpunk skyscrapers grounded on both sides with glowing window grids
 		for side_i in range(2):
 			var side := -1.0 if side_i == 0 else 1.0
 			var h_seed := float((cluster_idx * 7 + side_i * 5) % 11)
@@ -440,7 +492,9 @@ func _populate_level_scenery(parent: Node3D) -> void:
 			var b_h := 56.0 + h_seed * 6.5
 			var dist_x := path_half_width + 15.0 + b_w * 0.5 + float((cluster_idx + side_i) % 3) * 4.5
 			var bx := cx + side * dist_x
-			var by := cy - 26.0 + b_h * 0.5
+			var b_ground := sample_surface_y(bx, z)
+			var b_base := minf(cy - 26.0, b_ground - 14.0)
+			var by := b_base + b_h * 0.5
 			var body_mat: StandardMaterial3D = tower_dark if ((cluster_idx + side_i) % 2 == 0) else tower_mid
 			var trim_mat: StandardMaterial3D = neon_cycle[(cluster_idx + side_i) % neon_cycle.size()]
 			var w_mat: StandardMaterial3D = win_cycle[(cluster_idx * 2 + side_i) % win_cycle.size()]
@@ -461,13 +515,16 @@ func _populate_level_scenery(parent: Node3D) -> void:
 			# Rooftop neon crown frame
 			add_box(parent, Vector3(bx, by + b_h * 0.5 + 0.45, z), Vector3(b_w * 0.92, 0.7, b_d * 0.92), trim_mat)
 
-		# 3. Bright pink/cyan/amber glowing neon signboards projecting toward the corridor
+		# 3. Bright pink/cyan/amber glowing neon signboards on grounded pylons projecting toward the corridor
 		var sign_side := 1.0 if (cluster_idx % 2 == 0) else -1.0
 		var sign_x := cx + sign_side * (path_half_width + 9.2)
-		var sign_y := cy + 6.2 + float(cluster_idx % 3) * 2.2
+		var sign_g := sample_surface_y(sign_x, z)
+		var sign_y := maxf(cy + 6.2, sign_g + 6.8) + float(cluster_idx % 3) * 2.2
 		var sign_neon: StandardMaterial3D = neon_cycle[(cluster_idx + 1) % neon_cycle.size()]
 		var sign_sub: StandardMaterial3D = neon_cycle[(cluster_idx + 2) % neon_cycle.size()]
-		add_box(parent, Vector3(sign_x + sign_side * 2.4, sign_y, z), Vector3(4.8, 0.28, 0.28), steel_frame)
+		var pylon_bot := sign_g - 1.8
+		add_cylinder(parent, Vector3(sign_x + sign_side * 0.35, (pylon_bot + sign_y) * 0.5, z), 0.24, 0.32, maxf(2.0, sign_y - pylon_bot), steel_frame)
+		add_box(parent, Vector3(sign_x + sign_side * 3.4, sign_y, z), Vector3(6.8, 0.28, 0.28), steel_frame)
 		if cluster_idx % 3 == 0:
 			# Tall vertical Tokyo katakana-style neon blade sign
 			add_box(parent, Vector3(sign_x, sign_y + 1.4, z), Vector3(0.42, 6.2, 1.85), steel_frame)
@@ -479,46 +536,53 @@ func _populate_level_scenery(parent: Node3D) -> void:
 			add_box(parent, Vector3(sign_x - sign_side * 0.24, sign_y, z), Vector3(0.14, 1.9, 4.6), sign_neon)
 			add_box(parent, Vector3(sign_x - sign_side * 0.26, sign_y + 1.18, z), Vector3(0.18, 0.22, 5.1), sign_sub)
 
-		# 4. Colorful drink vending machines tucked safely on side service platforms
+		# 4. Colorful drink vending machines tucked safely on grounded side service platforms
 		if cluster_idx % 2 == 1:
 			var vm_side := -sign_side
 			var vx := cx + vm_side * (path_half_width + 4.1)
+			var vy := sample_surface_y(vx, z)
 			var vm_body: StandardMaterial3D = vm_bodies[cluster_idx % vm_bodies.size()]
 			var vm_glow: StandardMaterial3D = neon_cycle[cluster_idx % neon_cycle.size()]
-			add_box(parent, Vector3(vx, cy - 1.35, z), Vector3(2.8, 2.6, 3.2), steel_frame)
-			add_box(parent, Vector3(vx, cy + 1.35, z), Vector3(1.35, 2.8, 1.9), vm_body)
-			add_box(parent, Vector3(vx - vm_side * 0.70, cy + 1.65, z), Vector3(0.12, 1.45, 1.55), vm_glow)
-			add_box(parent, Vector3(vx - vm_side * 0.70, cy + 0.55, z), Vector3(0.14, 0.38, 1.35), chrome_mat)
+			var plat_top := maxf(cy - 0.05, vy + 0.15)
+			var plat_bot := vy - 2.2
+			add_box(parent, Vector3(vx, (plat_top + plat_bot) * 0.5, z), Vector3(2.8, plat_top - plat_bot, 3.2), steel_frame)
+			add_box(parent, Vector3(vx, plat_top + 1.4, z), Vector3(1.35, 2.8, 1.9), vm_body)
+			add_box(parent, Vector3(vx - vm_side * 0.70, plat_top + 1.7, z), Vector3(0.12, 1.45, 1.55), vm_glow)
+			add_box(parent, Vector3(vx - vm_side * 0.70, plat_top + 0.6, z), Vector3(0.14, 0.38, 1.35), chrome_mat)
 
-		# 5. Orange traffic cones with reflective collars along outer maintenance ledge
+		# 5. Orange traffic cones grounded via sample_surface_y along outer maintenance ledge
 		if cluster_idx % 2 == 0:
 			var cone_side := 1.0 if ((cluster_idx >> 1) % 2 == 0) else -1.0
 			for c_off: float in [-2.6, 2.6]:
 				var kz := z + c_off
 				var ksp := sample_spine(kz)
 				var kx := float(ksp["x"]) + cone_side * (path_half_width + 2.55)
-				var ky := float(ksp["y"])
-				add_box(parent, Vector3(kx, ky - 0.12, kz), Vector3(0.76, 0.24, 0.76), cone_orange)
-				add_cylinder(parent, Vector3(kx, ky + 0.48, kz), 0.07, 0.28, 1.05, cone_orange)
-				add_cylinder(parent, Vector3(kx, ky + 0.62, kz), 0.15, 0.21, 0.22, cone_white)
+				var ky := sample_surface_y(kx, kz)
+				add_box(parent, Vector3(kx, ky + 0.06, kz), Vector3(0.76, 0.24, 0.76), cone_orange)
+				add_cylinder(parent, Vector3(kx, ky + 0.60, kz), 0.07, 0.28, 1.05, cone_orange)
+				add_cylinder(parent, Vector3(kx, ky + 0.74, kz), 0.15, 0.21, 0.22, cone_white)
 
-		# 6. Glowing overhead neon light arches (clearance >= 7.9m!) every 2nd cluster
+		# 6. Glowing overhead neon light arches (clearance >= 7.9m!) grounded every 2nd cluster
 		if cluster_idx % 2 == 0 and cluster_idx > 0:
 			var arch_x := path_half_width + 2.8 # 8.8m from center
 			var arch_neon: StandardMaterial3D = neon_cycle[(cluster_idx >> 1) % neon_cycle.size()]
 			var arch_top_y := cy + 8.6
 			for side: float in [-1.0, 1.0]:
-				add_box(parent, Vector3(cx + side * arch_x, cy + 3.8, z), Vector3(0.55, 9.8, 0.55), steel_frame)
+				var leg_x := cx + side * arch_x
+				var leg_bot := sample_surface_y(leg_x, z) - 1.6
+				var leg_h := maxf(4.0, arch_top_y - leg_bot)
+				add_box(parent, Vector3(leg_x, (leg_bot + arch_top_y) * 0.5, z), Vector3(0.55, leg_h, 0.55), steel_frame)
 				add_box(parent, Vector3(cx + side * (arch_x - 0.32), cy + 4.4, z), Vector3(0.14, 7.6, 0.22), arch_neon)
 			add_box(parent, Vector3(cx, arch_top_y, z), Vector3(arch_x * 2.0 + 0.9, 0.62, 0.75), steel_frame)
 			add_box(parent, Vector3(cx, arch_top_y - 0.36, z), Vector3(arch_x * 2.0 - 0.6, 0.18, 0.32), arch_neon)
 
-		# 7. Grand distant skyline megatowers for epic Shibuya night depth
+		# 7. Grand distant skyline megatowers grounded for epic Shibuya night depth
 		if cluster_idx % 5 == 2:
 			for d_side: float in [-1.0, 1.0]:
 				var dx := cx + d_side * (64.0 + float((cluster_idx * 3) % 18))
 				var dh := 115.0 + float((cluster_idx * 9) % 45)
-				var dy := cy - 35.0 + dh * 0.5
+				var d_base := minf(cy - 35.0, sample_surface_y(dx, z - 8.0) - 18.0)
+				var dy := d_base + dh * 0.5
 				var d_neon: StandardMaterial3D = neon_cycle[(cluster_idx + (0 if d_side < 0.0 else 2)) % neon_cycle.size()]
 				add_box(parent, Vector3(dx, dy, z - 8.0), Vector3(22.0, dh, 22.0), tower_dark)
 				add_box(parent, Vector3(dx, dy + dh * 0.5 + 0.9, z - 8.0), Vector3(20.5, 1.4, 20.5), d_neon)
@@ -528,17 +592,19 @@ func _populate_level_scenery(parent: Node3D) -> void:
 		z -= 18.0
 		cluster_idx += 1
 
-	# 8. Shibuya Sky Rooftop Helipad Framing around the Summit Pad (outside pad edges!)
+	# 8. Shibuya Sky Rooftop Helipad Framing around the Summit Pad (grounded outside pad edges!)
 	var s_pos := _summit_pos
 	var pad_center := s_pos + Vector3(0.0, 0.0, -9.0)
 	var heli_ring_x := path_half_width + 4.4 # 10.4m from center, outside summit pad width
 	for side: float in [-1.0, 1.0]:
-		# Glowing corner aviation beacon towers flanking Shibuya Sky rooftop
+		# Glowing corner aviation beacon towers grounded below Shibuya Sky rooftop
 		for bz_off: float in [-7.5, 7.5]:
 			var bx := pad_center.x + side * heli_ring_x
 			var bz := pad_center.z + bz_off
-			add_cylinder(parent, Vector3(bx, pad_center.y + 3.2, bz), 0.32, 0.46, 6.8, steel_frame)
-			add_sphere(parent, Vector3(bx, pad_center.y + 6.9, bz), 0.45, neon_cyan if bz_off < 0.0 else neon_pink)
+			var b_bot := minf(pad_center.y - 0.5, sample_surface_y(bx, bz) - 2.2)
+			var b_top := pad_center.y + 6.6
+			add_cylinder(parent, Vector3(bx, (b_bot + b_top) * 0.5, bz), 0.32, 0.46, b_top - b_bot, steel_frame)
+			add_sphere(parent, Vector3(bx, b_top + 0.3, bz), 0.45, neon_cyan if bz_off < 0.0 else neon_pink)
 	# Glowing helipad "H" decal bars resting flush on the back of the rooftop plaza
 	var h_y := pad_center.y + 0.06
 	var h_z := pad_center.z - 2.2
@@ -549,3 +615,235 @@ func _populate_level_scenery(parent: Node3D) -> void:
 	for side: float in [-1.0, 1.0]:
 		add_box(parent, Vector3(pad_center.x + side * 14.0, pad_center.y - 18.0, pad_center.z - 22.0), Vector3(11.0, 74.0, 11.0), tower_mid)
 		add_box(parent, Vector3(pad_center.x + side * 14.0, pad_center.y + 19.6, pad_center.z - 22.0), Vector3(10.2, 0.9, 10.2), neon_cyan if side < 0.0 else neon_pink)
+
+
+func _resolve_spaced_z(
+	target_z: float,
+	placed_zs: Array[float],
+	min_gap: float,
+	extra_zs: Array[float] = [],
+	extra_gap: float = 0.0
+) -> float:
+	var z_min := Z_START - 0.945 * total_length
+	var z_max := Z_START - 0.045 * total_length
+	var cand := clampf(target_z, z_min, z_max)
+	for step in range(36):
+		var ok := true
+		for ez in placed_zs:
+			if absf(cand - ez) < min_gap:
+				ok = false
+				break
+		if ok and extra_gap > 0.0:
+			for xz in extra_zs:
+				if absf(cand - xz) < extra_gap:
+					ok = false
+					break
+		if ok:
+			return cand
+		var dir := 1.0 if (step % 2 == 0) else -1.0
+		var mag := float((step >> 1) + 1) * 2.4
+		cand = clampf(target_z + dir * mag, z_min, z_max)
+	return cand
+
+
+func _populate_level_hazards(_parent: Node3D) -> void:
+	var x_max := maxf(1.5, path_half_width - 1.3)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7007
+
+	# 1. 18 Rogue Cyber-Cats / Glitch Roombas (BITER, progressively denser toward the summit)
+	var biter_ts := progressive_ts(18, 0.05, 0.94, 1.65, 7011)
+	for i in range(biter_ts.size()):
+		var z := Z_START - biter_ts[i] * total_length
+		var side := -1.0 if (i % 2 == 0) else 1.0
+		var x_off := side * rng.randf_range(x_max * 0.35, x_max)
+		spawn_themed_biter(z, x_off, _create_cyber_cat_visual(i), {
+			"name": "Rogue Cyber-Cat" if (i % 2 == 0) else "Glitch Roomba",
+			"patrol_radius": 4.2,
+			"move_speed": 4.1 + float(i % 3) * 0.16,
+			"detect_radius": 8.0,
+			"latch_duration": 1.75,
+			"tug_force": 38.0,
+			"hit_radius": 1.0,
+		})
+
+	# 2. 9 Rampaging Vending-Machine Mechs (PATROL_KNOCKBACK)
+	var patrol_ts := progressive_ts(9, 0.16, 0.94, 1.85, 7022)
+	for i in range(patrol_ts.size()):
+		var z := Z_START - patrol_ts[i] * total_length
+		var side := -1.0 if (i % 2 == 0) else 1.0
+		var x_off := side * rng.randf_range(x_max * 0.25, x_max * 0.85)
+		spawn_themed_patrol(z, x_off, _create_vending_mech_visual(i), {
+			"name": "Rampaging Vending-Machine Mech",
+			"patrol_radius": 4.5,
+			"move_speed": 2.8 + float(i % 3) * 0.16,
+			"knockback_impulse": 20.5,
+			"hit_radius": 1.55,
+		})
+
+	var placed_obstacle_zs: Array[float] = []
+	var conveyor_zs: Array[float] = []
+	var upper_obstacle_anchors: Array[Dictionary] = []
+
+	# 3. 12 Sliding Neon Subway Turnstiles (MOVING_CROSSER, kind = 1)
+	var crosser_ts := progressive_ts(12, 0.07, 0.93, 1.7, 7033)
+	for i in range(crosser_ts.size()):
+		var z := _resolve_spaced_z(Z_START - crosser_ts[i] * total_length, placed_obstacle_zs, 6.5)
+		placed_obstacle_zs.append(z)
+		var side := 1.0 if (i % 2 == 0) else -1.0
+		var x_off := side * rng.randf_range(0.0, x_max * 0.25)
+		spawn_themed_obstacle(z, x_off, _create_neon_turnstile_visual(i), {
+			"kind": 1,
+			"speed": 2.0 + float(i % 3) * 0.20,
+			"travel_span": 4.1,
+			"knock_impulse": 17.5,
+			"zone_radius": 2.15,
+		})
+		if difficulty_at_z(z) > 0.6:
+			upper_obstacle_anchors.append({"z": z, "x": x_off})
+
+	# 4. 10 Reverse-Escalator Conveyor Belts (WIND_CONVEYOR, kind = 3, well-spaced to stay fair & beatable)
+	var conveyor_ts := progressive_ts(10, 0.07, 0.93, 1.7, 7044)
+	for i in range(conveyor_ts.size()):
+		var z := _resolve_spaced_z(Z_START - conveyor_ts[i] * total_length, placed_obstacle_zs, 6.5, conveyor_zs, 16.0)
+		placed_obstacle_zs.append(z)
+		conveyor_zs.append(z)
+		var side := -1.0 if (i % 2 == 0) else 1.0
+		var x_off := side * rng.randf_range(x_max * 0.15, x_max * 0.55)
+		spawn_themed_obstacle(z, x_off, _create_reverse_conveyor_visual(i), {
+			"kind": 3,
+			"speed": 1.8,
+			"zone_radius": 2.75,
+			"push_direction": Vector3(0.0, 0.0, 1.0),
+			"push_force": 56.0,
+		})
+		if difficulty_at_z(z) > 0.6:
+			upper_obstacle_anchors.append({"z": z, "x": x_off})
+
+	# 5. Pair 4 extra Cyber-Cats / Glitch Roombas guarding upper obstacles (t > 0.6)
+	var guard_count := 0
+	for idx in range(upper_obstacle_anchors.size()):
+		if idx % 3 != 0 or guard_count >= 4:
+			continue
+		var anchor: Dictionary = upper_obstacle_anchors[idx]
+		var gz := float(anchor["z"]) + (2.5 if (guard_count % 2 == 0) else -2.5)
+		var gx := -signf(float(anchor["x"]) if absf(float(anchor["x"])) > 0.1 else 1.0) * rng.randf_range(x_max * 0.55, x_max)
+		spawn_themed_biter(gz, gx, _create_cyber_cat_visual(100 + guard_count), {
+			"name": "Rogue Cyber-Cat" if (guard_count % 2 == 0) else "Glitch Roomba",
+			"patrol_radius": 4.0,
+			"move_speed": 4.25,
+			"detect_radius": 8.4,
+			"latch_duration": 1.8,
+			"tug_force": 38.0,
+			"hit_radius": 1.0,
+		})
+		guard_count += 1
+
+
+func _create_cyber_cat_visual(idx: int) -> Node3D:
+	var root := Node3D.new()
+	root.name = "RogueCyberCat_%d" % idx
+	var chrome := make_mat(Color(0.80, 0.85, 0.92), 0.18, 0.90)
+	var dark_chassis := make_mat(Color(0.12, 0.14, 0.22), 0.35, 0.78)
+	var neon_pink := make_mat(Color(1.0, 0.18, 0.72), 0.16, 0.25, Color(1.0, 0.14, 0.68), 1.9)
+	var visor_cyan := make_mat(Color(0.12, 0.96, 1.0), 0.12, 0.30, Color(0.08, 0.94, 1.0), 2.1)
+
+	# Roomba-style hovering chrome disc base + neon-pink bumper ring
+	add_cylinder(root, Vector3(0.0, 0.14, 0.0), 0.52, 0.56, 0.18, dark_chassis)
+	add_cylinder(root, Vector3(0.0, 0.16, 0.0), 0.58, 0.58, 0.07, neon_pink)
+
+	# Sleek cyber-cat body & head mounted atop chassis
+	add_sphere(root, Vector3(0.0, 0.42, -0.05), 0.34, chrome, Vector3(0.95, 0.80, 1.25))
+	add_sphere(root, Vector3(0.0, 0.64, 0.26), 0.25, chrome, Vector3(1.05, 0.92, 0.98))
+
+	# Glowing cyan cyber-visor eyes
+	add_box(root, Vector3(0.0, 0.68, 0.46), Vector3(0.42, 0.12, 0.10), visor_cyan)
+
+	# Perky chrome & neon-pink triangular robotic cat ears
+	add_prism(root, Vector3(-0.17, 0.92, 0.24), Vector3(0.14, 0.22, 0.10), chrome, Vector3(6.0, 0.0, 16.0))
+	add_prism(root, Vector3(0.17, 0.92, 0.24), Vector3(0.14, 0.22, 0.10), chrome, Vector3(6.0, 0.0, -16.0))
+	add_prism(root, Vector3(-0.17, 0.91, 0.28), Vector3(0.07, 0.13, 0.05), neon_pink, Vector3(6.0, 0.0, 16.0))
+	add_prism(root, Vector3(0.17, 0.91, 0.28), Vector3(0.07, 0.13, 0.05), neon_pink, Vector3(6.0, 0.0, -16.0))
+
+	# Whipping neon-pink cyber antenna tail
+	add_capsule(root, Vector3(0.0, 0.66, -0.46), 0.045, 0.48, chrome, Vector3(42.0, 0.0, 0.0))
+	add_sphere(root, Vector3(0.0, 0.90, -0.62), 0.08, neon_pink)
+	return root
+
+
+func _create_vending_mech_visual(idx: int) -> Node3D:
+	var root := Node3D.new()
+	root.name = "VendingMech_%d" % idx
+	var body_cols: Array[Color] = [
+		Color(0.90, 0.14, 0.24),
+		Color(0.14, 0.42, 0.92),
+		Color(0.86, 0.18, 0.68),
+		Color(0.12, 0.72, 0.84),
+	]
+	var body_mat := make_mat(body_cols[idx % body_cols.size()], 0.30, 0.52)
+	var steel := make_mat(Color(0.14, 0.16, 0.22), 0.36, 0.80)
+	var chrome := make_mat(Color(0.78, 0.84, 0.92), 0.20, 0.90)
+	var neon_cyan := make_mat(Color(0.14, 0.96, 1.0), 0.14, 0.20, Color(0.10, 0.92, 1.0), 1.9)
+	var neon_pink := make_mat(Color(1.0, 0.20, 0.68), 0.14, 0.20, Color(1.0, 0.16, 0.64), 1.9)
+	var neon_amber := make_mat(Color(1.0, 0.76, 0.14), 0.16, 0.20, Color(1.0, 0.70, 0.08), 1.7)
+
+	# Stubby hydraulic robot feet & legs resting at y = 0
+	for side: float in [-1.0, 1.0]:
+		add_box(root, Vector3(side * 0.42, 0.10, 0.06), Vector3(0.38, 0.20, 0.56), steel)
+		add_cylinder(root, Vector3(side * 0.42, 0.44, 0.0), 0.13, 0.15, 0.52, chrome)
+		# Stubby robot arms ready to shove
+		add_capsule(root, Vector3(side * 0.84, 1.48, 0.16), 0.11, 0.54, chrome, Vector3(-35.0, 0.0, side * 18.0))
+		add_sphere(root, Vector3(side * 0.92, 1.32, 0.42), 0.14, neon_pink)
+
+	# Glowing Japanese vending machine torso
+	add_box(root, Vector3(0.0, 1.66, 0.0), Vector3(1.38, 2.05, 0.96), body_mat)
+	# Illuminated front drink window + colorful drink cans
+	add_box(root, Vector3(0.0, 1.95, 0.50), Vector3(1.10, 0.96, 0.08), neon_cyan)
+	for row_y: float in [1.72, 2.12]:
+		for cx_off: float in [-0.34, 0.0, 0.34]:
+			var can_mat := neon_pink if (absf(cx_off) > 0.1) else neon_amber
+			add_cylinder(root, Vector3(cx_off, row_y, 0.55), 0.07, 0.07, 0.20, can_mat)
+	# Dispenser chute & glowing rooftop kanji sign
+	add_box(root, Vector3(0.0, 1.02, 0.50), Vector3(0.92, 0.34, 0.10), steel)
+	add_box(root, Vector3(0.0, 2.80, 0.0), Vector3(1.26, 0.26, 0.72), neon_pink)
+	# Angry glowing scanner eyes on top visor
+	add_box(root, Vector3(-0.28, 2.54, 0.51), Vector3(0.28, 0.12, 0.08), neon_amber)
+	add_box(root, Vector3(0.28, 2.54, 0.51), Vector3(0.28, 0.12, 0.08), neon_amber)
+	return root
+
+
+func _create_neon_turnstile_visual(idx: int) -> Node3D:
+	var root := Node3D.new()
+	root.name = "NeonTurnstile_%d" % idx
+	var steel := make_mat(Color(0.16, 0.19, 0.26), 0.32, 0.82)
+	var chrome := make_mat(Color(0.82, 0.88, 0.95), 0.18, 0.90)
+	var neon_pink := make_mat(Color(1.0, 0.18, 0.68), 0.16, 0.20, Color(1.0, 0.14, 0.64), 2.0)
+	var neon_cyan := make_mat(Color(0.12, 0.95, 1.0), 0.16, 0.20, Color(0.08, 0.90, 1.0), 2.0)
+	var caution := make_mat(Color(1.0, 0.82, 0.10), 0.28, 0.15, Color(1.0, 0.76, 0.06), 1.1)
+
+	# Sleek Tokyo subway IC-card turnstile housing + glowing sliding barrier wings
+	add_box(root, Vector3(0.0, 0.58, 0.0), Vector3(0.55, 1.16, 1.65), steel)
+	add_box(root, Vector3(0.0, 1.18, 0.0), Vector3(0.60, 0.10, 1.72), chrome)
+	# IC-card glowing cyan tap pad on top
+	add_box(root, Vector3(0.0, 1.25, 0.52), Vector3(0.32, 0.05, 0.36), neon_cyan)
+	# Wide neon barrier wings projecting left & right
+	add_box(root, Vector3(-1.05, 0.72, 0.0), Vector3(1.55, 0.72, 0.14), neon_pink)
+	add_box(root, Vector3(1.05, 0.72, 0.0), Vector3(1.55, 0.72, 0.14), neon_pink)
+	add_box(root, Vector3(0.0, 0.14, 0.0), Vector3(3.4, 0.18, 0.34), caution)
+	return root
+
+
+func _create_reverse_conveyor_visual(idx: int) -> Node3D:
+	var root := Node3D.new()
+	root.name = "ReverseEscalatorBelt_%d" % idx
+	var dark_belt := make_mat(Color(0.10, 0.12, 0.18), 0.45, 0.72)
+	var neon_cyan := make_mat(Color(0.10, 0.94, 1.0), 0.14, 0.20, Color(0.08, 0.92, 1.0), 2.0)
+	var neon_amber := make_mat(Color(1.0, 0.66, 0.10), 0.18, 0.20, Color(1.0, 0.58, 0.06), 1.8)
+
+	# Low-profile glowing cyber escalator turbine pad with directional downhill chevrons
+	add_cylinder(root, Vector3(0.0, 0.06, 0.0), 2.75, 2.85, 0.12, dark_belt)
+	add_cylinder(root, Vector3(0.0, 0.11, 0.0), 2.90, 2.90, 0.06, neon_amber)
+	for cz: float in [-1.35, 0.0, 1.35]:
+		add_box(root, Vector3(-0.48, 0.14, cz - 0.22), Vector3(1.15, 0.06, 0.22), neon_cyan, Vector3(0.0, 32.0, 0.0))
+		add_box(root, Vector3(0.48, 0.14, cz - 0.22), Vector3(1.15, 0.06, 0.22), neon_cyan, Vector3(0.0, -32.0, 0.0))
+	return root

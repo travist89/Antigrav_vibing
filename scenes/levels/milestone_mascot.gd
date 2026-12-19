@@ -3,6 +3,8 @@ extends Node3D
 ## Animated 3D milestone mascot that greets Sisyphus at each major landmark
 ## along a level's hill with floating motivational words and a celebration hop.
 
+const ExactColliderBuilder := preload("res://scenes/levels/exact_collider_builder.gd")
+
 signal mascot_greeted(milestone_index: int, milestone_title: String, mascot_name: String, message: String)
 
 @export var mascot_name: String = "Hill Mascot"
@@ -92,6 +94,35 @@ func _build_pedestal_and_bubble() -> void:
 	_pedestal_ring.material_override = ring_mat
 	_pedestal_ring.position = Vector3(0.0, 0.07, 0.0)
 	add_child(_pedestal_ring)
+
+	# Exact 1:1 per-mesh tight NPC collision matching the mascot's 3D body & pedestal!
+	if get_node_or_null("MascotCollider") == null:
+		var npc_body := StaticBody3D.new()
+		npc_body.name = "MascotCollider"
+		npc_body.collision_layer = 1
+		npc_body.collision_mask = 0
+		var pmat := PhysicsMaterial.new()
+		pmat.friction = 0.75
+		pmat.bounce = 0.12
+		npc_body.physics_material_override = pmat
+		var added := ExactColliderBuilder.populate_exact_colliders(npc_body, _visual_root, 0.14, 18)
+		# Pedestal cylinder collider
+		var ped_shape := CollisionShape3D.new()
+		var ped_cyl := CylinderShape3D.new()
+		ped_cyl.radius = 1.32
+		ped_cyl.height = 0.16
+		ped_shape.shape = ped_cyl
+		ped_shape.position = Vector3(0.0, 0.08, 0.0)
+		npc_body.add_child(ped_shape)
+		if added == 0:
+			var cap_shape := CollisionShape3D.new()
+			var cap := CapsuleShape3D.new()
+			cap.radius = 0.65
+			cap.height = 2.0
+			cap_shape.shape = cap
+			cap_shape.position = Vector3(0.0, 1.0, 0.0)
+			npc_body.add_child(cap_shape)
+		add_child(npc_body)
 
 	if is_instance_valid(_visual_root):
 		_visual_root.position.y = _base_visual_y + 0.14

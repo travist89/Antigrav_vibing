@@ -26,11 +26,19 @@ const MilestoneMascotScript := preload("res://scenes/levels/milestone_mascot.gd"
 @export var off_path_margin: float = 16.0
 @export var fall_depth_margin: float = 15.0
 
+const LEVEL_TERRAIN_DETAIL_SHADER := preload("res://scenes/levels/level_terrain_detail.gdshader")
+const ThemedMonsterScript := preload("res://scenes/levels/themed_level_monster.gd")
+const ThemedObstacleScript := preload("res://scenes/levels/themed_level_obstacle.gd")
+const ExactColliderBuilder := preload("res://scenes/levels/exact_collider_builder.gd")
+
 var _player_node: Node3D = null
 var _course_root: Node3D = null
 var _props_root: Node3D = null
 var _hazards_root: Node3D = null
 var _mascots: Array[Node3D] = []
+var _themed_monsters: Array[Node3D] = []
+var _themed_obstacles: Array[Node3D] = []
+var _curb_h: float = 0.34
 var _milestone_records: Array[Dictionary] = []
 var _wheelbarrows: Array[Node3D] = []
 var _summit_pos: Vector3 = Vector3(0.0, 175.0, -545.0)
@@ -140,6 +148,12 @@ func configure_player(player_node: Node3D) -> void:
 	for m in _mascots:
 		if is_instance_valid(m) and m.has_method("configure_player"):
 			m.configure_player(player_node)
+	for tm in _themed_monsters:
+		if is_instance_valid(tm) and tm.has_method("set_player"):
+			tm.set_player(player_node)
+	for ob in _themed_obstacles:
+		if is_instance_valid(ob) and ob.has_method("set_player"):
+			ob.set_player(player_node)
 
 
 func get_milestone_positions() -> Array[Dictionary]:
@@ -180,6 +194,12 @@ func reset_course_state() -> void:
 	for m in _mascots:
 		if is_instance_valid(m) and m.has_method("reset_mascot"):
 			m.reset_mascot()
+	for tm in _themed_monsters:
+		if is_instance_valid(tm) and tm.has_method("reset_monster"):
+			tm.reset_monster()
+	for ob in _themed_obstacles:
+		if is_instance_valid(ob) and ob.has_method("reset_obstacle"):
+			ob.reset_obstacle()
 
 
 func _physics_process(delta: float) -> void:
@@ -331,7 +351,104 @@ func build_long_hill(cfg: Dictionary) -> void:
 
 	# 7. Populate subclass scenic world & bespoke obstacles!
 	_populate_level_scenery(_props_root)
+	_attach_solid_prop_colliders(_props_root)
 	_populate_level_hazards(_hazards_root)
+
+
+func _attach_solid_prop_colliders(props_root: Node3D) -> void:
+	## Gives all nearby roadside props & milestone landmarks (within ±18m of the
+	## climbable path) tight, 1:1 exact StaticBody3D collision matching their 3D meshes.
+	if not is_instance_valid(props_root):
+		return
+	var col_body := StaticBody3D.new()
+	col_body.name = "PropsExactCollision"
+	col_body.collision_layer = 1
+	col_body.collision_mask = 0
+	var pmat := PhysicsMaterial.new()
+	pmat.friction = 0.78
+	pmat.bounce = 0.10
+	col_body.physics_material_override = pmat
+
+	var added := 0
+	var stack: Array[Node] = [props_root]
+	while not stack.is_empty() and added < 900:
+		var node: Node = stack.pop_back()
+		if node is StaticBody3D or node is RigidBody3D or node is MultiMeshInstance3D:
+			continue
+		for child in node.get_children():
+			stack.append(child)
+		if not (node is MeshInstance3D):
+			continue
+		var mi := node as MeshInstance3D
+		if mi.mesh == null or not mi.visible:
+			continue
+		var rel_xf := ExactColliderBuilder._relative_transform(mi, props_root)
+		var pos := rel_xf.origin
+		# Only build collision for props reachable from the climbable path (±18m laterally).
+		if pos.z > 8.0 or pos.z < Z_START - total_length - 25.0:
+			continue
+		var sp := sample_spine(pos.z)
+		if absf(pos.x - float(sp["x"])) > path_half_width + 12.0:
+			continue
+		if pos.y - float(sp["y"]) > 12.0:
+			continue
+
+		var mat := mi.material_override as StandardMaterial3D
+		if mat != null and mat.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA and mat.albedo_color.a < 0.65:
+			continue
+
+		var scl := rel_xf.basis.get_scale()
+		var mesh := mi.mesh
+		var shape: Shape3D = null
+		if mesh is BoxMesh:
+			var bm := mesh as BoxMesh
+			var sz := Vector3(bm.size.x * absf(scl.x), bm.size.y * absf(scl.y), bm.size.z * absf(scl.z))
+			if maxf(sz.x, maxf(sz.y, sz.z)) < 0.30:
+				continue
+			var bs := BoxShape3D.new()
+			bs.size = Vector3(maxf(sz.x, 0.12), maxf(sz.y, 0.12), maxf(sz.z, 0.12))
+			shape = bs
+		elif mesh is CylinderMesh:
+			var cm := mesh as CylinderMesh
+			var r := maxf(cm.top_radius, cm.bottom_radius) * maxf(absf(scl.x), absf(scl.z))
+			var h := cm.height * absf(scl.y)
+			if maxf(r * 2.0, h) < 0.30:
+				continue
+			var cs := CylinderShape3D.new()
+			cs.radius = maxf(0.10, r)
+			cs.height = maxf(0.12, h)
+			shape = cs
+		elif mesh is SphereMesh:
+			var sm := mesh as SphereMesh
+			var rx := sm.radius * absf(scl.x)
+			var ry := (sm.height * 0.5) * absf(scl.y)
+			var rz := sm.radius * absf(scl.z)
+			if maxf(rx, maxf(ry, rz)) * 2.0 < 0.35:
+				continue
+			var ss := SphereShape3D.new()
+			ss.radius = maxf(0.12, (rx + ry + rz) / 3.0)
+			shape = ss
+		elif mesh is CapsuleMesh:
+			var capm := mesh as CapsuleMesh
+			var cr := capm.radius * maxf(absf(scl.x), absf(scl.z))
+			var ch := capm.height * absf(scl.y)
+			if maxf(cr * 2.0, ch) < 0.30:
+				continue
+			var caps := CapsuleShape3D.new()
+			caps.radius = maxf(0.10, cr)
+			caps.height = maxf(cr * 2.0 + 0.04, ch)
+			shape = caps
+
+		if shape == null:
+			continue
+		var col := CollisionShape3D.new()
+		col.shape = shape
+		col.transform = Transform3D(rel_xf.basis.orthonormalized(), pos)
+		col_body.add_child(col)
+		added += 1
+
+	if added > 0:
+		props_root.add_child(col_body)
 
 
 func _compute_spine() -> void:
@@ -435,6 +552,7 @@ func _build_ribbon_terrain(cfg: Dictionary) -> void:
 	var slope_col: Color = cfg.get("slope_color", Color(0.32, 0.46, 0.28))
 	var cliff_col: Color = cfg.get("cliff_color", slope_col.darkened(0.32))
 	var curb_h := float(cfg.get("guard_curb_height", 0.34))
+	_curb_h = curb_h
 	var hw := path_half_width
 
 	# 13 cross-section profile points (left cliff -> left slope -> curb -> road -> center -> road -> curb -> right slope -> right cliff)
@@ -531,11 +649,16 @@ func _build_ribbon_terrain(cfg: Dictionary) -> void:
 	st.generate_normals()
 	var mesh := st.commit()
 
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = float(cfg.get("roughness", 0.88))
-	mat.metallic = float(cfg.get("metallic", 0.04))
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var mat := ShaderMaterial.new()
+	mat.shader = LEVEL_TERRAIN_DETAIL_SHADER
+	mat.set_shader_parameter("pattern_mode", int(cfg.get("terrain_pattern", 0)))
+	mat.set_shader_parameter("base_roughness", float(cfg.get("roughness", 0.84)))
+	mat.set_shader_parameter("base_metallic", float(cfg.get("metallic", 0.05)))
+	mat.set_shader_parameter("detail_scale", float(cfg.get("terrain_detail_scale", 0.55)))
+	mat.set_shader_parameter("bump_strength", float(cfg.get("terrain_bump", 0.90)))
+	mat.set_shader_parameter("accent_tint", cfg.get("terrain_accent", Color(0.86, 0.83, 0.78)))
+	mat.set_shader_parameter("crack_emission_color", cfg.get("crack_emission_color", Color.BLACK))
+	mat.set_shader_parameter("crack_emission_strength", float(cfg.get("crack_emission_strength", 0.0)))
 	if mesh.get_surface_count() > 0:
 		mesh.surface_set_material(0, mat)
 
@@ -655,12 +778,222 @@ func spawn_sign(parent: Node3D, pos: Vector3, text: String, yaw_deg: float) -> N
 	var sign_node := FUNNY_SIGN_SCENE.instantiate() as Node3D
 	if sign_node == null:
 		return null
-	sign_node.position = pos
+	var grounded_y := sample_surface_y(pos.x, pos.z) - 0.08
+	sign_node.position = Vector3(pos.x, grounded_y, pos.z)
 	sign_node.rotation_degrees = Vector3(0.0, yaw_deg, 0.0)
 	if "sign_text" in sign_node:
 		sign_node.sign_text = text
 	parent.add_child(sign_node)
 	return sign_node
+
+
+func sample_surface_y(x: float, z: float) -> float:
+	## Exact terrain surface height at ANY world (x, z), matching the 13-point
+	## ribbon cross-section and outer flanking ridge noise so ZERO props float.
+	if z >= Z_START:
+		return 0.0
+	var sp := sample_spine(z)
+	var cx := float(sp["x"])
+	var cy := float(sp["y"])
+	var ox := x - cx
+	var hw := path_half_width
+
+	var x_offsets: Array[float] = [
+		-hw - 42.0, -hw - 20.0, -hw - 7.5, -hw - 1.4, -hw - 0.55,
+		-hw + 0.1, 0.0, hw - 0.1,
+		hw + 0.55, hw + 1.4, hw + 7.5, hw + 20.0, hw + 42.0
+	]
+	var y_offsets: Array[float] = [
+		-26.0, -9.5, -2.6, 0.15, _curb_h,
+		0.0, 0.0, 0.0,
+		_curb_h, 0.15, -2.6, -9.5, -26.0
+	]
+	var cols := x_offsets.size()
+
+	var eval_col_y := func(ci: int) -> float:
+		var oy := y_offsets[ci]
+		if ci <= 2 or ci >= cols - 3:
+			oy += sin(z * 0.075 + x_offsets[ci] * 0.11) * 1.9 + cos(z * 0.17 - x_offsets[ci] * 0.06) * 0.95
+		return cy + oy
+
+	if ox <= x_offsets[0]:
+		return eval_col_y.call(0)
+	if ox >= x_offsets[cols - 1]:
+		return eval_col_y.call(cols - 1)
+
+	for i in range(cols - 1):
+		if ox >= x_offsets[i] and ox <= x_offsets[i + 1]:
+			var span := maxf(0.0001, x_offsets[i + 1] - x_offsets[i])
+			var frac := (ox - x_offsets[i]) / span
+			return lerpf(float(eval_col_y.call(i)), float(eval_col_y.call(i + 1)), frac)
+	return cy
+
+
+func progressive_ts(count: int, t_start: float = 0.06, t_end: float = 0.95, density_bias: float = 1.7, seed_val: int = 4242) -> Array[float]:
+	## Returns `count` climb fractions between t_start..t_end that get progressively DENSER
+	## toward the summit (density_bias > 1 packs more spawns near the top), with slight jitter.
+	var out: Array[float] = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_val
+	for i in range(maxi(count, 0)):
+		var u := (float(i) + 0.5) / float(maxi(count, 1))
+		var shaped := 1.0 - pow(1.0 - u, density_bias)
+		var jitter := rng.randf_range(-0.35, 0.35) / float(maxi(count, 1))
+		out.append(clampf(lerpf(t_start, t_end, shaped) + jitter, t_start, t_end))
+	return out
+
+
+func difficulty_at_z(z: float) -> float:
+	## 0.0 at the bottom of the climb -> 1.0 at the summit.
+	return clampf((Z_START - z) / maxf(1.0, total_length), 0.0, 1.0)
+
+
+func _scale_monster_cfg(cfg: Dictionary, z: float, is_patrol: bool) -> Dictionary:
+	## Auto-scales any spawned monster harder the further up the climb it sits.
+	var c := cfg.duplicate()
+	if bool(c.get("no_difficulty_scale", false)):
+		return c
+	var d := difficulty_at_z(z)
+	c["move_speed"] = float(c.get("move_speed", 2.8 if is_patrol else 3.8)) * lerpf(0.85, 1.55, d)
+	c["detect_radius"] = float(c.get("detect_radius", 6.0 if is_patrol else 7.8)) * lerpf(0.85, 1.45, d)
+	c["patrol_radius"] = float(c.get("patrol_radius", 4.5)) * lerpf(0.9, 1.3, d)
+	c["cooldown"] = float(c.get("cooldown", 2.6)) * lerpf(1.2, 0.55, d)
+	c["latch_duration"] = float(c.get("latch_duration", 1.8)) * lerpf(0.8, 1.5, d)
+	c["tug_force"] = float(c.get("tug_force", 34.0)) * lerpf(0.75, 1.6, d)
+	c["knockback_impulse"] = float(c.get("knockback_impulse", 18.0)) * lerpf(0.75, 1.55, d)
+	return c
+
+
+func _scale_obstacle_cfg(cfg: Dictionary, z: float) -> Dictionary:
+	var c := cfg.duplicate()
+	if bool(c.get("no_difficulty_scale", false)):
+		return c
+	var d := difficulty_at_z(z)
+	c["speed"] = float(c.get("speed", 2.4)) * lerpf(0.8, 1.65, d)
+	c["knock_impulse"] = float(c.get("knock_impulse", 16.0)) * lerpf(0.8, 1.5, d)
+	c["push_force"] = float(c.get("push_force", 52.0)) * lerpf(0.75, 1.6, d)
+	c["burst_interval"] = float(c.get("burst_interval", 3.2)) * lerpf(1.25, 0.6, d)
+	return c
+
+
+func spawn_themed_biter(z: float, x_offset: float, visual: Node3D, cfg: Dictionary = {}) -> Node3D:
+	var sp := sample_spine(z)
+	var wx := float(sp["x"]) + x_offset
+	var wy := sample_surface_y(wx, z)
+	var m := ThemedMonsterScript.new() as Node3D
+	var m_cfg := _scale_monster_cfg(cfg, z, false)
+	m_cfg["behavior"] = ThemedMonsterScript.MonsterBehavior.BITER
+	_hazards_root.add_child(m)
+	m.setup(self, visual, Vector3(wx, wy, z), m_cfg)
+	if is_instance_valid(_player_node):
+		m.set_player(_player_node)
+	_themed_monsters.append(m)
+	return m
+
+
+func spawn_themed_patrol(z: float, x_offset: float, visual: Node3D, cfg: Dictionary = {}) -> Node3D:
+	var sp := sample_spine(z)
+	var wx := float(sp["x"]) + x_offset
+	var wy := sample_surface_y(wx, z)
+	var m := ThemedMonsterScript.new() as Node3D
+	var m_cfg := _scale_monster_cfg(cfg, z, true)
+	m_cfg["behavior"] = ThemedMonsterScript.MonsterBehavior.PATROL_KNOCKBACK
+	_hazards_root.add_child(m)
+	m.setup(self, visual, Vector3(wx, wy, z), m_cfg)
+	if is_instance_valid(_player_node):
+		m.set_player(_player_node)
+	_themed_monsters.append(m)
+	return m
+
+
+func spawn_themed_obstacle(z: float, x_offset: float, visual: Node3D, cfg: Dictionary = {}) -> Node3D:
+	var sp := sample_spine(z)
+	var wx := float(sp["x"]) + x_offset
+	var wy := sample_surface_y(wx, z)
+	var ob := ThemedObstacleScript.new() as Node3D
+	_hazards_root.add_child(ob)
+	ob.setup(visual, Vector3(wx, wy, z), _scale_obstacle_cfg(cfg, z))
+	if is_instance_valid(_player_node):
+		ob.set_player(_player_node)
+	_themed_obstacles.append(ob)
+	return ob
+
+
+func scatter_grounded_details(parent: Node3D, cfg: Dictionary = {}) -> void:
+	## Scatters dense, theme-matched 3D ground details (rocks, tufts, crystals, debris)
+	## via MultiMeshInstance3D — every single instance grounded via sample_surface_y().
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(cfg.get("seed", 1337))
+
+	var rock_count := int(cfg.get("rock_count", 160))
+	var tuft_count := int(cfg.get("tuft_count", 180))
+	var rock_color: Color = cfg.get("rock_color", Color(0.45, 0.42, 0.38))
+	var tuft_color: Color = cfg.get("tuft_color", Color(0.28, 0.48, 0.22))
+	var tuft_emission: Color = cfg.get("tuft_emission", Color.BLACK)
+	var tuft_emission_energy: float = float(cfg.get("tuft_emission_energy", 0.0))
+	var rock_scale_range: Vector2 = cfg.get("rock_scale", Vector2(0.35, 1.25))
+	var tuft_scale_range: Vector2 = cfg.get("tuft_scale", Vector2(0.45, 1.35))
+
+	if rock_count > 0:
+		var rock_mesh := SphereMesh.new()
+		rock_mesh.radius = 0.42
+		rock_mesh.height = 0.62
+		rock_mesh.radial_segments = 7
+		rock_mesh.rings = 4
+		rock_mesh.material = make_mat(rock_color, 0.88, 0.05)
+
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = rock_mesh
+		mm.instance_count = rock_count
+
+		for i in range(rock_count):
+			var t := rng.randf_range(0.02, 0.98)
+			var z := Z_START - t * total_length
+			var sp := sample_spine(z)
+			var side := 1.0 if (i % 2 == 0) else -1.0
+			var off_x := side * rng.randf_range(path_half_width + 0.4, path_half_width + 16.0)
+			var wx := float(sp["x"]) + off_x
+			var wy := sample_surface_y(wx, z) - 0.14
+			var sc := rng.randf_range(rock_scale_range.x, rock_scale_range.y)
+			var basis := Basis.from_euler(Vector3(rng.randf_range(-0.3, 0.3), rng.randf_range(0.0, TAU), rng.randf_range(-0.3, 0.3)))
+			basis = basis.scaled(Vector3(sc * rng.randf_range(0.8, 1.4), sc * rng.randf_range(0.55, 1.05), sc * rng.randf_range(0.8, 1.4)))
+			mm.set_instance_transform(i, Transform3D(basis, Vector3(wx, wy, z)))
+
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = "GroundedDetailRocks"
+		mmi.multimesh = mm
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(mmi)
+
+	if tuft_count > 0:
+		var tuft_mesh := PrismMesh.new()
+		tuft_mesh.size = Vector3(0.42, 0.72, 0.36)
+		tuft_mesh.material = make_mat(tuft_color, 0.78, 0.04, tuft_emission, tuft_emission_energy)
+
+		var mm2 := MultiMesh.new()
+		mm2.transform_format = MultiMesh.TRANSFORM_3D
+		mm2.mesh = tuft_mesh
+		mm2.instance_count = tuft_count
+
+		for j in range(tuft_count):
+			var t2 := rng.randf_range(0.01, 0.99)
+			var z2 := Z_START - t2 * total_length
+			var sp2 := sample_spine(z2)
+			var side2 := 1.0 if (j % 2 == 0) else -1.0
+			var off_x2 := side2 * rng.randf_range(path_half_width + 0.2, path_half_width + 14.5)
+			var wx2 := float(sp2["x"]) + off_x2
+			var wy2 := sample_surface_y(wx2, z2) + 0.12
+			var sc2 := rng.randf_range(tuft_scale_range.x, tuft_scale_range.y)
+			var basis2 := Basis.from_euler(Vector3(rng.randf_range(-0.18, 0.18), rng.randf_range(0.0, TAU), rng.randf_range(-0.18, 0.18)))
+			basis2 = basis2.scaled(Vector3(sc2, sc2 * rng.randf_range(0.7, 1.45), sc2))
+			mm2.set_instance_transform(j, Transform3D(basis2, Vector3(wx2, wy2, z2)))
+
+		var mmi2 := MultiMeshInstance3D.new()
+		mmi2.name = "GroundedDetailTufts"
+		mmi2.multimesh = mm2
+		mmi2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(mmi2)
 
 
 func spawn_rolling_boulder_spawner(z: float, interval: float = 5.2, max_boulders: int = 3) -> Node3D:

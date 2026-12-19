@@ -24,6 +24,12 @@ func _build_level() -> void:
 		"friction": 0.87,
 		"roughness": 0.84,
 		"metallic": 0.08,
+		"terrain_pattern": 4,
+		"terrain_detail_scale": 0.50,
+		"terrain_bump": 1.25,
+		"terrain_accent": Color(0.28, 0.14, 0.12),
+		"crack_emission_color": Color(1.0, 0.34, 0.04),
+		"crack_emission_strength": 2.4,
 		"guard_curb_height": 0.42,
 		"path_color": Color(0.18, 0.16, 0.17),
 		"path_stripe_color": Color(1.0, 0.48, 0.10),
@@ -240,8 +246,12 @@ func _build_milestone_landmark(milestone_idx: int, _title: String, pos: Vector3,
 		# Obsidian Skull / Fang Gate (pillars at +-8.0m, overhead lintel >= 8.2m, fangs >= 7.3m)
 		for side: float in [-1.0, 1.0]:
 			var sx := side * px
-			# Heavy basalt pedestal
-			add_box(lm, Vector3(sx, 0.9, 0.0), Vector3(2.8, 2.2, 2.8), basalt_mat)
+			var dy := sample_surface_y(pos.x + sx, pos.z) - pos.y
+			var base_bot := minf(-0.4, dy - 1.2)
+			var base_top := 2.0
+			var base_h := base_top - base_bot
+			# Heavy basalt pedestal grounded into mountainside
+			add_box(lm, Vector3(sx, (base_bot + base_top) * 0.5, 0.0), Vector3(2.8, base_h, 2.8), basalt_mat)
 			# Jagged curving obsidian fang pillar
 			add_prism(lm, Vector3(sx, 4.9, 0.0), Vector3(2.2, 7.6, 2.2), obsidian_mat, Vector3(0.0, 0.0, side * 8.0))
 			# Inner molten magma vein inlay
@@ -264,18 +274,26 @@ func _build_milestone_landmark(milestone_idx: int, _title: String, pos: Vector3,
 		# Glowing Forge Anvil Shrine (flanking forge anvils + glowing overhead iron gantry at y = 8.4m)
 		for side: float in [-1.0, 1.0]:
 			var sx := side * (px + 0.4)
-			# Basalt forge altar
-			add_box(lm, Vector3(sx, 0.8, 0.0), Vector3(3.4, 2.0, 3.6), basalt_mat)
+			var dy := sample_surface_y(pos.x + sx, pos.z) - pos.y
+			var altar_bot := minf(-0.4, dy - 1.2)
+			var altar_top := 1.8
+			var altar_h := altar_top - altar_bot
+			# Basalt forge altar grounded into hillside
+			add_box(lm, Vector3(sx, (altar_bot + altar_top) * 0.5, 0.0), Vector3(3.4, altar_h, 3.6), basalt_mat)
 			add_box(lm, Vector3(sx, 1.95, 0.0), Vector3(2.8, 0.35, 3.0), magma_mat)
 			# Giant blacksmith anvil silhouette
 			add_box(lm, Vector3(sx, 2.75, 0.0), Vector3(1.3, 1.25, 1.6), iron_mat)
 			add_box(lm, Vector3(sx, 3.65, 0.0), Vector3(1.9, 0.78, 3.1), iron_mat)
 			add_prism(lm, Vector3(sx, 3.65, 2.05), Vector3(1.35, 1.45, 0.75), ember_mat, Vector3(90.0, 0.0, 0.0))
-			# Iron gantry column behind anvil
-			add_box(lm, Vector3(sx + side * 0.4, 5.1, -1.3), Vector3(1.05, 7.8, 1.05), iron_mat)
+			# Iron gantry column behind anvil grounded to surface
+			var col_x := sx + side * 0.4
+			var col_dy := sample_surface_y(pos.x + col_x, pos.z - 1.3) - pos.y
+			var col_bot := minf(1.2, col_dy - 1.0)
+			var col_top := 9.0
+			add_box(lm, Vector3(col_x, (col_bot + col_top) * 0.5, -1.3), Vector3(1.05, col_top - col_bot, 1.05), iron_mat)
 			# Glowing brazier flame bowl atop column
-			add_cylinder(lm, Vector3(sx + side * 0.4, 9.25, -1.3), 1.05, 0.65, 0.95, iron_mat)
-			add_sphere(lm, Vector3(sx + side * 0.4, 9.85, -1.3), 0.78, ember_mat, Vector3(1.0, 1.35, 1.0))
+			add_cylinder(lm, Vector3(col_x, 9.25, -1.3), 1.05, 0.65, 0.95, iron_mat)
+			add_sphere(lm, Vector3(col_x, 9.85, -1.3), 0.78, ember_mat, Vector3(1.0, 1.35, 1.0))
 
 		# High forged iron forge-beam connecting columns (bottom at y = 7.95m)
 		add_box(lm, Vector3(0.0, 8.55, -1.3), Vector3((px + 0.8) * 2.0, 1.15, 1.15), iron_mat)
@@ -287,18 +305,35 @@ func _build_milestone_landmark(milestone_idx: int, _title: String, pos: Vector3,
 		# Basalt Iron-Chain Arch (tall hexagonal basalt monoliths + overhead arched iron span & chains)
 		for side: float in [-1.0, 1.0]:
 			var sx := side * px
-			var main_col := add_cylinder(lm, Vector3(sx, 4.6, 0.0), 1.05, 1.35, 9.6, basalt_mat) as MeshInstance3D
+			var dy := sample_surface_y(pos.x + sx, pos.z) - pos.y
+			var col_bot := minf(-0.4, dy - 1.2)
+			var col_top := 9.4
+			var main_col := add_cylinder(lm, Vector3(sx, (col_bot + col_top) * 0.5, 0.0), 1.05, 1.35, col_top - col_bot, basalt_mat) as MeshInstance3D
 			if main_col != null and main_col.mesh is CylinderMesh:
 				(main_col.mesh as CylinderMesh).radial_segments = 6
-			var sub_col := add_cylinder(lm, Vector3(sx + side * 1.5, 3.0, -0.8), 0.75, 0.95, 6.4, obsidian_mat, Vector3(0.0, 0.0, -side * 10.0)) as MeshInstance3D
+			var sub_x := sx + side * 1.5
+			var sub_dy := sample_surface_y(pos.x + sub_x, pos.z - 0.8) - pos.y
+			var sub_bot := minf(-0.4, sub_dy - 1.2)
+			var sub_top := 6.2
+			var sub_col := add_cylinder(lm, Vector3(sub_x, (sub_bot + sub_top) * 0.5, -0.8), 0.75, 0.95, sub_top - sub_bot, obsidian_mat, Vector3(0.0, 0.0, -side * 10.0)) as MeshInstance3D
 			if sub_col != null and sub_col.mesh is CylinderMesh:
 				(sub_col.mesh as CylinderMesh).radial_segments = 6
 			# Glowing rune bands around pillars
 			add_cylinder(lm, Vector3(sx, 3.2, 0.0), 1.24, 1.24, 0.42, magma_mat)
 			add_cylinder(lm, Vector3(sx, 6.2, 0.0), 1.16, 1.16, 0.42, magma_mat)
-			# Outer iron chain anchor post & sloped chain rising to pillar crown (stays outside |x| >= 8.0)
-			add_cylinder(lm, Vector3(sx + side * 2.8, 1.3, 2.2), 0.36, 0.44, 3.0, iron_mat)
-			add_cylinder(lm, Vector3(sx + side * 1.4, 4.8, 1.1), 0.16, 0.16, 7.2, iron_mat, Vector3(-18.0, 0.0, side * 22.0))
+			# Outer iron chain anchor post grounded at terrain height & sloped chain rising to pillar crown
+			var anc_x := sx + side * 2.8
+			var anc_dy := sample_surface_y(pos.x + anc_x, pos.z + 2.2) - pos.y
+			add_cylinder(lm, Vector3(anc_x, anc_dy + 1.1, 2.2), 0.36, 0.44, 3.2, iron_mat)
+			var p_from := Vector3(anc_x, anc_dy + 2.3, 2.2)
+			var p_to := Vector3(sx, 7.6, 0.0)
+			var c_mid := (p_from + p_to) * 0.5
+			var c_diff := p_to - p_from
+			var c_len := c_diff.length()
+			if c_len > 0.5:
+				var c_yaw := rad_to_deg(atan2(c_diff.x, c_diff.z))
+				var c_pitch := rad_to_deg(asin(clampf(-c_diff.y / c_len, -0.95, 0.95)))
+				add_box(lm, c_mid, Vector3(0.24, 0.24, c_len), iron_mat, Vector3(c_pitch, c_yaw, 0.0))
 
 		# High overhead forged iron arch trusses (clearance >= 7.8m)
 		add_box(lm, Vector3(-px * 0.48, 8.95, 0.0), Vector3(px * 1.08, 0.95, 1.15), iron_mat, Vector3(0.0, 0.0, 14.0))
@@ -334,14 +369,25 @@ func _build_caldera_crown_monument(
 		add_box(parent, Vector3(sx, spire_h * 0.42, sz + 0.85), Vector3(0.38, spire_h * 0.72, 0.35), magma_mat, Vector3(-10.0, 0.0, lean_z))
 		add_prism(parent, Vector3(sx, spire_h + 0.65, sz - 0.6), Vector3(1.1, 1.9, 1.1), ember_mat, Vector3(-10.0, 0.0, lean_z))
 
-	# Basalt caldera throne rim linking the crown base
-	add_box(parent, Vector3(0.0, 0.6, -17.2), Vector3(19.0, 2.2, 3.2), basalt_mat)
+	# Basalt caldera throne rim linking the crown base (extended downward so it anchors into the summit cliff)
+	add_box(parent, Vector3(0.0, -0.6, -17.2), Vector3(19.0, 4.6, 3.6), basalt_mat)
 	add_box(parent, Vector3(0.0, 1.8, -16.8), Vector3(16.0, 0.45, 1.6), magma_mat)
-	# Floating radiant caldera orb over the central spire
-	add_sphere(parent, Vector3(0.0, 18.2, -17.8), 1.95, ember_mat)
+	# Radiant caldera orb cradled atop the central spire
+	add_sphere(parent, Vector3(0.0, 17.6, -17.8), 1.95, ember_mat)
 
 
 func _populate_level_scenery(parent: Node3D) -> void:
+	# Dense grounded obsidian shards & glowing magma crystals across the caldera slopes!
+	scatter_grounded_details(parent, {
+		"seed": 505,
+		"rock_count": 200,
+		"tuft_count": 160,
+		"rock_color": Color(0.18, 0.15, 0.16),
+		"tuft_color": Color(1.0, 0.38, 0.06),
+		"tuft_emission": Color(1.0, 0.32, 0.04),
+		"tuft_emission_energy": 1.6,
+	})
+
 	# Shared materials created ONCE for 240 FPS performance across the 570m climb!
 	var basalt_mat := make_mat(Color(0.17, 0.15, 0.16), 0.86, 0.06)
 	var obsidian_mat := make_mat(Color(0.08, 0.07, 0.11), 0.34, 0.28)
@@ -366,38 +412,41 @@ func _populate_level_scenery(parent: Node3D) -> void:
 		var h_seed := sin(float(cluster_idx) * 2.37 + 0.5)
 		var h_seed2 := cos(float(cluster_idx) * 1.71 + 1.1)
 
-		# 1. Glowing emissive molten lava rivers flowing down BOTH flanking gullies (below road edge)
+		# 1. Glowing emissive molten lava rivers flowing down BOTH flanking gullies (grounded to terrain!)
 		for side: float in [-1.0, 1.0]:
 			var river_x := cx + side * (hw + 11.4 + h_seed * 0.9 * side)
-			var river_y := cy - 4.45
+			var river_y := sample_surface_y(river_x, z) - 0.15
 			add_box(
 				parent,
 				Vector3(river_x, river_y, z),
-				Vector3(5.2, 0.65, step_z + 3.2),
+				Vector3(5.2, 1.4, step_z + 3.2),
 				lava_river_mat,
 				Vector3(slope_deg, 0.0, 0.0)
 			)
 			# Brighter molten-gold central current ribbon
 			add_box(
 				parent,
-				Vector3(river_x - side * 0.35, river_y + 0.36, z),
-				Vector3(1.85, 0.16, step_z + 2.8),
+				Vector3(river_x - side * 0.35, river_y + 0.72, z),
+				Vector3(1.85, 0.18, step_z + 2.8),
 				lava_core_mat,
 				Vector3(slope_deg, 0.0, 0.0)
 			)
 
-		# 2. Iron chain posts safely outside playable curb (|offset_x| >= path_half_width + 2.4)
+		# 2. Iron chain posts safely outside playable curb, grounded via sample_surface_y()
 		for side: float in [-1.0, 1.0]:
 			var post_x := cx + side * (hw + 2.45)
-			add_cylinder(parent, Vector3(post_x, cy + 1.05, z), 0.22, 0.28, 2.5, iron_mat)
+			var post_gy := sample_surface_y(post_x, z)
+			add_cylinder(parent, Vector3(post_x, post_gy + 0.95, z), 0.22, 0.28, 2.6, iron_mat)
 			# Ember-lantern finial on alternating posts
 			if (cluster_idx + (0 if side < 0.0 else 1)) % 2 == 0:
-				add_sphere(parent, Vector3(post_x, cy + 2.45, z), 0.24, lava_core_mat)
+				add_sphere(parent, Vector3(post_x, post_gy + 2.35, z), 0.24, lava_core_mat)
 			# Sloped iron chain rail linking backward along the outer ridge
 			if cluster_idx > 0:
 				var prev_sp := sample_spine(z + step_z)
-				var prev_pos := Vector3(float(prev_sp["x"]) + side * (hw + 2.45), float(prev_sp["y"]) + 1.75, z + step_z)
-				var curr_pos := Vector3(post_x, cy + 1.75, z)
+				var prev_x := float(prev_sp["x"]) + side * (hw + 2.45)
+				var prev_gy := sample_surface_y(prev_x, z + step_z)
+				var prev_pos := Vector3(prev_x, prev_gy + 1.65, z + step_z)
+				var curr_pos := Vector3(post_x, post_gy + 1.65, z)
 				var mid := (prev_pos + curr_pos) * 0.5
 				var diff := curr_pos - prev_pos
 				var seg_len := diff.length()
@@ -412,21 +461,19 @@ func _populate_level_scenery(parent: Node3D) -> void:
 						Vector3(pitch_deg, yaw_deg, 0.0)
 					)
 
-		# 3. Sharp tilted hexagonal basalt columns (alternating dominant sides for rhythm)
+		# 3. Sharp tilted hexagonal basalt columns grounded individually via sample_surface_y()
 		var basalt_side := 1.0 if (cluster_idx % 2 == 0) else -1.0
 		var col_base_x := cx + basalt_side * (hw + 4.4 + absf(h_seed) * 2.2)
 		for k in range(3):
 			var col_h := 4.8 + float(k) * 2.1 + absf(h_seed2) * 2.4
 			var col_r := 0.72 + float(2 - k) * 0.18
-			var col_off := Vector3(
-				basalt_side * float(k) * 1.15,
-				col_h * 0.42 - 1.2,
-				(float(k) - 1.0) * 1.45
-			)
+			var wx := col_base_x + basalt_side * float(k) * 1.15
+			var wz := z + (float(k) - 1.0) * 1.45
+			var col_gy := sample_surface_y(wx, wz)
 			var lean := Vector3(h_seed * 8.0, float(k) * 28.0, -basalt_side * (10.0 + float(k) * 5.0))
 			var col_mi := add_cylinder(
 				parent,
-				Vector3(col_base_x, cy, z) + col_off,
+				Vector3(wx, col_gy + col_h * 0.36 - 0.65, wz),
 				col_r * 0.88,
 				col_r,
 				col_h,
@@ -436,37 +483,44 @@ func _populate_level_scenery(parent: Node3D) -> void:
 			if col_mi != null and col_mi.mesh is CylinderMesh:
 				(col_mi.mesh as CylinderMesh).radial_segments = 6
 
-		# 4. Steaming magma vents with glowing orange crystal plumes on opposite flank
+		# 4. Steaming magma vents with glowing orange crystal plumes grounded via sample_surface_y()
 		var vent_side := -basalt_side
 		var vent_x := cx + vent_side * (hw + 5.2 + absf(h_seed2) * 2.6)
-		var vent_y := cy - 1.35
-		add_cylinder(parent, Vector3(vent_x, vent_y + 1.1, z), 0.78, 1.95, 2.6, crag_mat)
-		add_cylinder(parent, Vector3(vent_x, vent_y + 2.35, z), 0.62, 0.62, 0.25, lava_core_mat)
+		var vent_y := sample_surface_y(vent_x, z) - 0.45
+		add_cylinder(parent, Vector3(vent_x, vent_y + 1.2, z), 0.78, 1.95, 2.8, crag_mat)
+		add_cylinder(parent, Vector3(vent_x, vent_y + 2.55, z), 0.62, 0.62, 0.25, lava_core_mat)
 		# Glowing orange crystal plume shards bursting from vent
-		add_prism(parent, Vector3(vent_x, vent_y + 3.45, z), Vector3(0.75, 2.3, 0.75), crystal_mat, Vector3(6.0, float(cluster_idx) * 25.0, vent_side * 10.0))
-		add_prism(parent, Vector3(vent_x + vent_side * 0.55, vent_y + 3.05, z + 0.35), Vector3(0.55, 1.65, 0.55), lava_core_mat, Vector3(-14.0, 35.0, -vent_side * 24.0))
+		add_prism(parent, Vector3(vent_x, vent_y + 3.65, z), Vector3(0.75, 2.3, 0.75), crystal_mat, Vector3(6.0, float(cluster_idx) * 25.0, vent_side * 10.0))
+		add_prism(parent, Vector3(vent_x + vent_side * 0.55, vent_y + 3.25, z + 0.35), Vector3(0.55, 1.65, 0.55), lava_core_mat, Vector3(-14.0, 35.0, -vent_side * 24.0))
 		# Rising translucent ember-steam puffs
-		add_sphere(parent, Vector3(vent_x, vent_y + 5.1, z), 1.05, steam_mat, Vector3(1.1, 0.85, 1.1))
-		add_sphere(parent, Vector3(vent_x + vent_side * 0.6, vent_y + 6.9, z - 0.5), 1.45, steam_mat, Vector3(1.25, 0.9, 1.2))
+		add_sphere(parent, Vector3(vent_x, vent_y + 5.3, z), 1.05, steam_mat, Vector3(1.1, 0.85, 1.1))
+		add_sphere(parent, Vector3(vent_x + vent_side * 0.6, vent_y + 7.1, z - 0.5), 1.45, steam_mat, Vector3(1.25, 0.9, 1.2))
 
-		# 5. Charred volcanic crags jutting out of outer chasm walls
+		# 5. Charred volcanic crags jutting out of outer chasm walls (grounded to chasm wall!)
 		for side: float in [-1.0, 1.0]:
 			if (cluster_idx + (1 if side > 0.0 else 0)) % 2 == 0:
 				var crag_x := cx + side * (hw + 17.5 + absf(h_seed) * 6.5)
+				var crag_z := z + h_seed * 4.0
+				var crag_gy := sample_surface_y(crag_x, crag_z)
 				var crag_h := 9.5 + absf(h_seed2) * 8.5
 				add_prism(
 					parent,
-					Vector3(crag_x, cy - 5.5 + crag_h * 0.42, z + h_seed * 4.0),
+					Vector3(crag_x, crag_gy + crag_h * 0.32 - 1.2, crag_z),
 					Vector3(5.6, crag_h, 4.8),
 					obsidian_mat if cluster_idx % 3 == 0 else crag_mat,
 					Vector3(h_seed * 12.0, float(cluster_idx) * 19.0, -side * 16.0)
 				)
 
-		# 6. Occasional dramatic high obsidian lava-arch spanning far overhead (clearance >= 9.0m)
+		# 6. Occasional dramatic high obsidian lava-arch spanning far overhead (grounded pillars, clearance >= 9.0m)
 		if cluster_idx == 7 or cluster_idx == 16 or cluster_idx == 24:
 			var arch_x := hw + 3.6
-			add_prism(parent, Vector3(cx - arch_x, cy + 5.5, z), Vector3(2.8, 12.5, 2.8), obsidian_mat, Vector3(0.0, 0.0, -14.0))
-			add_prism(parent, Vector3(cx + arch_x, cy + 5.5, z), Vector3(2.8, 12.5, 2.8), obsidian_mat, Vector3(0.0, 0.0, 14.0))
+			var left_gy := sample_surface_y(cx - arch_x, z)
+			var right_gy := sample_surface_y(cx + arch_x, z)
+			var arch_top := cy + 11.4
+			var lh := arch_top - (left_gy - 1.5)
+			var rh := arch_top - (right_gy - 1.5)
+			add_prism(parent, Vector3(cx - arch_x, (left_gy - 1.5 + arch_top) * 0.5, z), Vector3(2.8, lh, 2.8), obsidian_mat, Vector3(0.0, 0.0, -14.0))
+			add_prism(parent, Vector3(cx + arch_x, (right_gy - 1.5 + arch_top) * 0.5, z), Vector3(2.8, rh, 2.8), obsidian_mat, Vector3(0.0, 0.0, 14.0))
 			add_box(parent, Vector3(cx, cy + 10.6, z), Vector3(arch_x * 2.0 + 1.0, 1.6, 2.2), basalt_mat)
 			add_box(parent, Vector3(cx, cy + 9.75, z), Vector3(arch_x * 1.4, 0.35, 0.8), lava_river_mat)
 
@@ -501,3 +555,195 @@ func _populate_level_scenery(parent: Node3D) -> void:
 	crown_root.position = _summit_pos
 	parent.add_child(crown_root)
 	_build_caldera_crown_monument(crown_root, obsidian_mat, basalt_mat, lava_river_mat, lava_core_mat)
+
+
+func _populate_level_hazards(_parent: Node3D) -> void:
+	# Shared hazard materials
+	var obsidian_mat := make_mat(Color(0.09, 0.08, 0.11), 0.38, 0.25)
+	var basalt_mat := make_mat(Color(0.20, 0.16, 0.17), 0.86, 0.06)
+	var iron_mat := make_mat(Color(0.24, 0.21, 0.22), 0.40, 0.80)
+	var magma_mat := make_mat(Color(1.0, 0.36, 0.05), 0.26, 0.05, Color(1.0, 0.34, 0.04), 2.2)
+	var ember_mat := make_mat(Color(1.0, 0.78, 0.16), 0.20, 0.0, Color(1.0, 0.68, 0.10), 2.8)
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5501
+	var max_x := maxf(1.5, path_half_width - 1.3)
+	var z_min := Z_START - 0.94 * total_length
+	var z_max := Z_START - 0.045 * total_length
+	var used_obs_zs: Array[float] = []
+	var upper_obs_anchors: Array[Vector2] = []
+
+	var place_spaced_obs_z := func(raw_z: float) -> float:
+		var candidate := clampf(raw_z, z_min, z_max)
+		for shift in [0.0, -6.8, 6.8, -13.6, 13.6, -20.4, 20.4, -27.2, 27.2]:
+			var test_z := clampf(candidate + shift, z_min, z_max)
+			var clear := true
+			for prev_z in used_obs_zs:
+				if absf(test_z - prev_z) < 6.4:
+					clear = false
+					break
+			if clear:
+				used_obs_zs.append(test_z)
+				return test_z
+		used_obs_zs.append(candidate)
+		return candidate
+
+	# 1. 18 Magma Imps / Fire Crabs (biters that chase, latch & spray red liquid)
+	var imp_ts: Array[float] = progressive_ts(18, 0.05, 0.94, 1.65, 5101)
+	for i in range(imp_ts.size()):
+		var tz := clampf(Z_START - imp_ts[i] * total_length, z_min, z_max)
+		var side: float = -1.0 if (i % 2 == 0) else 1.0
+		var x_off: float = side * rng.randf_range(0.28, 1.0) * max_x
+		spawn_themed_biter(tz, x_off, _create_magma_imp_visual(obsidian_mat, magma_mat, ember_mat), {
+			"name": "Magma Imp",
+			"patrol_radius": 3.8,
+			"move_speed": 4.0 + float(i % 2) * 0.25,
+			"detect_radius": 8.0,
+			"latch_duration": 1.85,
+			"cooldown": 2.5,
+			"tug_force": 38.0,
+			"hit_radius": 0.95,
+		})
+
+	# 2. 9 Obsidian Lava Golems (heavy glowing-cracked rock golems stomping across the bridge)
+	var golem_ts: Array[float] = progressive_ts(9, 0.16, 0.94, 1.85, 5201)
+	for i in range(golem_ts.size()):
+		var tz := clampf(Z_START - golem_ts[i] * total_length, z_min, z_max)
+		var side: float = 1.0 if (i % 2 == 0) else -1.0
+		var x_off: float = side * rng.randf_range(0.18, 0.68) * max_x
+		spawn_themed_patrol(tz, x_off, _create_lava_golem_visual(obsidian_mat, basalt_mat, magma_mat, ember_mat), {
+			"name": "Obsidian Lava Golem",
+			"patrol_radius": 4.2,
+			"move_speed": 2.6 + float(i % 2) * 0.25,
+			"knockback_impulse": 22.0,
+			"hit_radius": 1.55,
+			"cooldown": 2.4,
+		})
+
+	# 3. 12 Erupting Lava Geysers (GEYSER_BOUNCE, kind = 2) blasting glowing magma columns upward
+	var geyser_ts: Array[float] = progressive_ts(12, 0.07, 0.93, 1.7, 5301)
+	for i in range(geyser_ts.size()):
+		var tz := float(place_spaced_obs_z.call(Z_START - geyser_ts[i] * total_length))
+		var side: float = -1.0 if (i % 2 == 0) else 1.0
+		var x_off: float = side * rng.randf_range(0.20, 0.95) * max_x
+		spawn_themed_obstacle(tz, x_off, _create_lava_geyser_visual(basalt_mat, magma_mat, ember_mat), {
+			"kind": 2,
+			"burst_interval": 2.8 + float(i % 3) * 0.30,
+			"knock_impulse": 20.0,
+			"zone_radius": 2.4,
+		})
+		if difficulty_at_z(tz) > 0.6:
+			upper_obs_anchors.append(Vector2(tz, x_off))
+
+	# 4. 11 Swinging Forged Iron Chains / Basalt Sweepers (SWEEPER_BAR, kind = 0)
+	var sweeper_ts: Array[float] = progressive_ts(11, 0.07, 0.93, 1.7, 5401)
+	for i in range(sweeper_ts.size()):
+		var tz := float(place_spaced_obs_z.call(Z_START - sweeper_ts[i] * total_length))
+		var x_off: float = rng.randf_range(-0.28, 0.28) * max_x
+		spawn_themed_obstacle(tz, x_off, _create_iron_sweeper_visual(iron_mat, basalt_mat, magma_mat, ember_mat), {
+			"kind": 0,
+			"speed": 1.65 + float(i % 3) * 0.14,
+			"knock_impulse": 18.0,
+			"zone_radius": 3.0,
+		})
+		if difficulty_at_z(tz) > 0.6:
+			upper_obs_anchors.append(Vector2(tz, x_off))
+
+	# 5. Pair 4 extra Magma Imps near upper obstacles (t > 0.6)
+	var pair_count := mini(4, upper_obs_anchors.size())
+	for p_idx in range(pair_count):
+		var anchor_idx := int((float(p_idx) + 0.5) * float(upper_obs_anchors.size()) / float(pair_count))
+		var anchor: Vector2 = upper_obs_anchors[clampi(anchor_idx, 0, upper_obs_anchors.size() - 1)]
+		var flank_side: float = (-signf(anchor.y) if absf(anchor.y) > 0.8 else (1.0 if p_idx % 2 == 0 else -1.0))
+		var bz := clampf(anchor.x + 3.4, z_min, z_max)
+		var bx := flank_side * rng.randf_range(0.45, 0.95) * max_x
+		spawn_themed_biter(bz, bx, _create_magma_imp_visual(obsidian_mat, magma_mat, ember_mat), {
+			"name": "Magma Imp",
+			"patrol_radius": 3.5,
+			"move_speed": 4.2,
+			"detect_radius": 8.0,
+			"latch_duration": 1.85,
+			"cooldown": 2.5,
+			"tug_force": 38.0,
+			"hit_radius": 0.95,
+		})
+
+
+func _create_magma_imp_visual(obsidian_mat: Material, magma_mat: Material, ember_mat: Material) -> Node3D:
+	var root := Node3D.new()
+	# Jagged charred-obsidian crab/imp carapace
+	add_sphere(root, Vector3(0.0, 0.44, 0.0), 0.42, obsidian_mat, Vector3(1.15, 0.78, 1.05))
+	add_box(root, Vector3(0.0, 0.48, 0.0), Vector3(0.62, 0.16, 0.56), magma_mat)
+	# Stubby obsidian legs resting on y = 0
+	for sx: float in [-0.34, 0.34]:
+		for sz: float in [-0.22, 0.22]:
+			add_capsule(root, Vector3(sx, 0.18, sz), 0.08, 0.32, obsidian_mat, Vector3(sz * 40.0, 0.0, -sx * 65.0))
+	# Snapping fiery front claws facing +Z
+	add_prism(root, Vector3(-0.44, 0.42, 0.42), Vector3(0.22, 0.34, 0.28), magma_mat, Vector3(72.0, 20.0, 0.0))
+	add_prism(root, Vector3(0.44, 0.42, 0.42), Vector3(0.22, 0.34, 0.28), magma_mat, Vector3(72.0, -20.0, 0.0))
+	# Glowing molten eyes & jagged fiery horns
+	add_sphere(root, Vector3(-0.16, 0.56, 0.36), 0.09, ember_mat)
+	add_sphere(root, Vector3(0.16, 0.56, 0.36), 0.09, ember_mat)
+	add_prism(root, Vector3(-0.24, 0.86, 0.05), Vector3(0.16, 0.42, 0.16), ember_mat, Vector3(-18.0, 0.0, 24.0))
+	add_prism(root, Vector3(0.24, 0.86, 0.05), Vector3(0.16, 0.42, 0.16), ember_mat, Vector3(-18.0, 0.0, -24.0))
+	add_prism(root, Vector3(0.0, 0.82, -0.22), Vector3(0.18, 0.36, 0.18), magma_mat, Vector3(-30.0, 0.0, 0.0))
+	return root
+
+
+func _create_lava_golem_visual(
+	obsidian_mat: Material,
+	basalt_mat: Material,
+	magma_mat: Material,
+	ember_mat: Material
+) -> Node3D:
+	var root := Node3D.new()
+	# Heavy stomping obsidian legs grounded at y = 0
+	add_box(root, Vector3(-0.46, 0.48, 0.0), Vector3(0.52, 0.96, 0.56), basalt_mat)
+	add_box(root, Vector3(0.46, 0.48, 0.0), Vector3(0.52, 0.96, 0.56), basalt_mat)
+	add_box(root, Vector3(-0.46, 0.52, 0.29), Vector3(0.22, 0.45, 0.08), magma_mat)
+	add_box(root, Vector3(0.46, 0.52, 0.29), Vector3(0.22, 0.45, 0.08), magma_mat)
+	# Massive boulder torso with glowing molten fissures
+	add_box(root, Vector3(0.0, 1.55, 0.0), Vector3(1.65, 1.35, 1.12), obsidian_mat)
+	add_box(root, Vector3(0.0, 1.55, 0.0), Vector3(1.72, 0.24, 1.18), magma_mat)
+	add_sphere(root, Vector3(0.0, 1.58, 0.52), 0.32, ember_mat)
+	# Hulking basalt boulder arms & fists
+	add_box(root, Vector3(-1.12, 1.48, 0.12), Vector3(0.54, 1.38, 0.56), basalt_mat, Vector3(12.0, 0.0, 10.0))
+	add_box(root, Vector3(1.12, 1.48, 0.12), Vector3(0.54, 1.38, 0.56), basalt_mat, Vector3(12.0, 0.0, -10.0))
+	add_sphere(root, Vector3(-1.22, 0.85, 0.26), 0.32, magma_mat)
+	add_sphere(root, Vector3(1.22, 0.85, 0.26), 0.32, magma_mat)
+	# Craggy obsidian head with glowing molten visor eyes & crown spikes
+	add_box(root, Vector3(0.0, 2.52, 0.06), Vector3(0.86, 0.74, 0.78), obsidian_mat)
+	add_box(root, Vector3(0.0, 2.56, 0.46), Vector3(0.62, 0.16, 0.08), ember_mat)
+	add_prism(root, Vector3(-0.32, 3.04, 0.0), Vector3(0.26, 0.52, 0.26), magma_mat, Vector3(0.0, 0.0, 16.0))
+	add_prism(root, Vector3(0.32, 3.04, 0.0), Vector3(0.26, 0.52, 0.26), magma_mat, Vector3(0.0, 0.0, -16.0))
+	return root
+
+
+func _create_lava_geyser_visual(basalt_mat: Material, magma_mat: Material, ember_mat: Material) -> Node3D:
+	var root := Node3D.new()
+	# Grounded basalt crater ring
+	add_cylinder(root, Vector3(0.0, 0.22, 0.0), 0.95, 1.45, 0.52, basalt_mat)
+	# Glowing magma core & upward-blasting column (scales on Y during eruption!)
+	add_cylinder(root, Vector3(0.0, 0.95, 0.0), 0.52, 0.72, 1.75, magma_mat)
+	add_prism(root, Vector3(0.0, 2.05, 0.0), Vector3(0.88, 1.15, 0.88), ember_mat)
+	return root
+
+
+func _create_iron_sweeper_visual(
+	iron_mat: Material,
+	basalt_mat: Material,
+	magma_mat: Material,
+	ember_mat: Material
+) -> Node3D:
+	var root := Node3D.new()
+	# Heavy forged-iron capstan base grounded at y = 0
+	add_cylinder(root, Vector3(0.0, 0.55, 0.0), 0.52, 0.72, 1.2, basalt_mat)
+	add_cylinder(root, Vector3(0.0, 1.28, 0.0), 0.36, 0.36, 0.55, iron_mat)
+	add_sphere(root, Vector3(0.0, 1.68, 0.0), 0.32, ember_mat)
+	# Sweeping forged-iron chain beam with molten-heated basalt spikes
+	add_box(root, Vector3(0.0, 1.18, 0.0), Vector3(8.4, 0.36, 0.36), iron_mat)
+	add_box(root, Vector3(0.0, 1.18, 0.0), Vector3(7.6, 0.14, 0.44), magma_mat)
+	for sx: float in [-3.9, -2.2, 2.2, 3.9]:
+		add_cylinder(root, Vector3(sx, 1.18, 0.0), 0.34, 0.34, 0.62, basalt_mat, Vector3(0.0, 0.0, 90.0))
+		add_prism(root, Vector3(sx, 1.58, 0.0), Vector3(0.32, 0.46, 0.32), ember_mat)
+	return root

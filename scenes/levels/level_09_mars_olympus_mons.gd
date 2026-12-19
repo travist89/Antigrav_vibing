@@ -32,6 +32,10 @@ func _build_level() -> void:
 		"friction": 0.85,
 		"roughness": 0.89,
 		"metallic": 0.04,
+		"terrain_pattern": 0,
+		"terrain_detail_scale": 0.48,
+		"terrain_bump": 1.20,
+		"terrain_accent": Color(0.68, 0.30, 0.16),
 		"path_color": Color(0.68, 0.34, 0.22),
 		"path_stripe_color": Color(0.89, 0.69, 0.56),
 		"shoulder_color": Color(0.55, 0.23, 0.14),
@@ -273,8 +277,12 @@ func _build_milestone_landmark(milestone_idx: int, _title: String, pos: Vector3,
 			# 15% — ARES LANDING ZONE: Twin Rocket-Thruster Gantry Arch + NASA/Mars Flag Monument
 			for s in [-1.0, 1.0]:
 				var px: float = s * pillar_x
-				add_cylinder(landmark, Vector3(px, 0.2, 0.0), 1.25, 1.65, 3.4, regolith_base_mat)
-				add_cylinder(landmark, Vector3(px, 4.4, 0.0), 0.72, 0.86, 8.6, white_mat)
+				var gy := _local_ground_y(pos, px, 0.0)
+				add_cylinder(landmark, Vector3(px, gy + 0.6, 0.0), 1.25, 1.70, 3.2, regolith_base_mat)
+				var col_bot := gy - 0.6
+				var col_top := 8.7
+				var col_h := maxf(4.0, col_top - col_bot)
+				add_cylinder(landmark, Vector3(px, (col_bot + col_top) * 0.5, 0.0), 0.72, 0.86, col_h, white_mat)
 				add_cylinder(landmark, Vector3(px, 6.2, 0.0), 0.78, 0.78, 1.3, orange_mat)
 				add_cylinder(landmark, Vector3(px, 9.4, 0.0), 0.16, 0.68, 1.8, gold_mat)
 				var orb := add_sphere(landmark, Vector3(px, 10.5, 0.0), 0.34, cyan_glow_mat)
@@ -283,37 +291,44 @@ func _build_milestone_landmark(milestone_idx: int, _title: String, pos: Vector3,
 			add_box(landmark, Vector3(0.0, 8.3, 0.0), Vector3(pillar_x * 2.0 + 1.4, 1.1, 1.2), white_mat)
 			add_box(landmark, Vector3(0.0, 8.3, 0.64), Vector3(pillar_x * 1.6, 0.38, 0.12), orange_mat)
 
-			# Mission Flag Monument on right flank
+			# Mission Flag Monument on right flank (strictly grounded)
 			var fx := pillar_x + 3.0
-			add_cylinder(landmark, Vector3(fx, -0.8, -1.8), 1.1, 1.4, 2.2, steel_mat)
-			add_cylinder(landmark, Vector3(fx, 4.4, -1.8), 0.11, 0.14, 9.2, white_mat)
-			add_box(landmark, Vector3(fx + 1.7, 7.6, -1.8), Vector3(3.2, 1.8, 0.12), solar_mat)
-			add_box(landmark, Vector3(fx + 1.7, 7.6, -1.72), Vector3(1.1, 1.1, 0.10), orange_mat)
+			var f_gy := _local_ground_y(pos, fx, -1.8)
+			add_cylinder(landmark, Vector3(fx, f_gy + 0.3, -1.8), 1.1, 1.45, 2.2, steel_mat)
+			add_cylinder(landmark, Vector3(fx, f_gy + 5.2, -1.8), 0.11, 0.14, 9.2, white_mat)
+			add_box(landmark, Vector3(fx + 1.7, f_gy + 8.4, -1.8), Vector3(3.2, 1.8, 0.12), solar_mat)
+			add_box(landmark, Vector3(fx + 1.7, f_gy + 8.4, -1.72), Vector3(1.1, 1.1, 0.10), orange_mat)
 
 		2:
 			# 32% — BIODOME ALPHA: White Geodesic Martian Biodomes + Hydroponics + Ribbed Arch
 			var dome_l_x := -(path_half_width + 7.2)
-			var dome_l_y := -1.8
-			add_cylinder(landmark, Vector3(dome_l_x, dome_l_y - 1.6, -1.0), 5.6, 6.2, 4.0, white_mat)
-			add_sphere(landmark, Vector3(dome_l_x, dome_l_y + 0.4, -1.0), 5.2, glass_mat, Vector3(1.0, 0.85, 1.0))
+			var dome_l_y := _local_ground_y(pos, dome_l_x, -1.0)
+			add_cylinder(landmark, Vector3(dome_l_x, dome_l_y - 1.4, -1.0), 5.6, 6.4, 5.2, white_mat)
+			add_sphere(landmark, Vector3(dome_l_x, dome_l_y + 1.0, -1.0), 5.2, glass_mat, Vector3(1.0, 0.85, 1.0))
 			# Geodesic frame ribs
-			add_box(landmark, Vector3(dome_l_x, dome_l_y + 2.4, -1.0), Vector3(10.5, 0.22, 0.26), white_mat)
-			add_box(landmark, Vector3(dome_l_x, dome_l_y + 2.4, -1.0), Vector3(0.26, 0.22, 10.5), white_mat)
+			add_box(landmark, Vector3(dome_l_x, dome_l_y + 3.0, -1.0), Vector3(10.5, 0.22, 0.26), white_mat)
+			add_box(landmark, Vector3(dome_l_x, dome_l_y + 3.0, -1.0), Vector3(0.26, 0.22, 10.5), white_mat)
 			# Glowing hydroponic plant beds inside dome
-			add_box(landmark, Vector3(dome_l_x - 1.5, dome_l_y + 0.9, -1.0), Vector3(1.6, 0.85, 4.8), hydro_green_mat)
-			add_box(landmark, Vector3(dome_l_x + 1.5, dome_l_y + 0.9, -1.0), Vector3(1.6, 0.85, 4.8), hydro_green_mat)
+			add_box(landmark, Vector3(dome_l_x - 1.5, dome_l_y + 1.5, -1.0), Vector3(1.6, 0.85, 4.8), hydro_green_mat)
+			add_box(landmark, Vector3(dome_l_x + 1.5, dome_l_y + 1.5, -1.0), Vector3(1.6, 0.85, 4.8), hydro_green_mat)
 			# Pressurized airlock tube stopping well outside the road (ends at x = -8.4)
-			add_cylinder(landmark, Vector3(-9.6, 0.9, -1.0), 1.05, 1.05, 3.0, white_mat, Vector3(0.0, 0.0, 90.0))
+			var lock_gy := _local_ground_y(pos, -9.6, -1.0)
+			add_cylinder(landmark, Vector3(-9.6, maxf(dome_l_y + 1.4, lock_gy + 0.9), -1.0), 1.05, 1.05, 3.0, white_mat, Vector3(0.0, 0.0, 90.0))
+			add_cylinder(landmark, Vector3(-9.6, lock_gy + 0.2, -1.0), 0.45, 0.55, 2.2, steel_mat)
 
-			# Sister mini-dome on right flank
+			# Sister mini-dome on right flank (strictly grounded)
 			var dome_r_x := path_half_width + 6.4
-			add_cylinder(landmark, Vector3(dome_r_x, -2.6, 0.8), 3.6, 4.2, 4.2, white_mat)
-			add_sphere(landmark, Vector3(dome_r_x, -0.5, 0.8), 3.4, glass_mat, Vector3(1.0, 0.88, 1.0))
-			add_sphere(landmark, Vector3(dome_r_x, 0.1, 0.8), 1.8, hydro_green_mat, Vector3(1.0, 0.55, 1.0))
+			var dome_r_y := _local_ground_y(pos, dome_r_x, 0.8)
+			add_cylinder(landmark, Vector3(dome_r_x, dome_r_y - 1.2, 0.8), 3.6, 4.3, 4.6, white_mat)
+			add_sphere(landmark, Vector3(dome_r_x, dome_r_y + 1.0, 0.8), 3.4, glass_mat, Vector3(1.0, 0.88, 1.0))
+			add_sphere(landmark, Vector3(dome_r_x, dome_r_y + 1.5, 0.8), 1.8, hydro_green_mat, Vector3(1.0, 0.55, 1.0))
 
 			# Clean white overhead habitat arch (y = 8.4m)
 			for s in [-1.0, 1.0]:
-				add_cylinder(landmark, Vector3(s * pillar_x, 4.0, 0.0), 0.55, 0.68, 8.6, white_mat)
+				var gy := _local_ground_y(pos, s * pillar_x, 0.0)
+				var col_bot := gy - 0.8
+				var col_top := 8.5
+				add_cylinder(landmark, Vector3(s * pillar_x, (col_bot + col_top) * 0.5, 0.0), 0.55, 0.68, maxf(4.0, col_top - col_bot), white_mat)
 			add_box(landmark, Vector3(0.0, 8.4, 0.0), Vector3(pillar_x * 2.0 + 1.0, 0.85, 1.0), white_mat)
 			add_box(landmark, Vector3(0.0, 8.95, 0.0), Vector3(pillar_x * 1.4, 0.25, 0.35), cyan_glow_mat)
 
@@ -321,7 +336,10 @@ func _build_milestone_landmark(milestone_idx: int, _title: String, pos: Vector3,
 			# 50% — RED DUST HALFWAY: Solar-Farm Energy Gate
 			for s in [-1.0, 1.0]:
 				var px: float = s * (pillar_x + 0.4)
-				add_box(landmark, Vector3(px, 3.8, 0.0), Vector3(1.4, 9.0, 1.4), steel_mat)
+				var gy := _local_ground_y(pos, px, 0.0)
+				var col_bot := gy - 0.8
+				var col_top := 8.6
+				add_box(landmark, Vector3(px, (col_bot + col_top) * 0.5, 0.0), Vector3(1.4, maxf(4.0, col_top - col_bot), 1.4), steel_mat)
 				add_box(landmark, Vector3(px, 4.4, 0.0), Vector3(1.65, 2.6, 1.65), gold_mat)
 				# Sweeping twin solar wing panels extending outward
 				add_box(
@@ -347,17 +365,23 @@ func _build_milestone_landmark(milestone_idx: int, _title: String, pos: Vector3,
 		4:
 			# 68% — RADAR RELAY RIDGE: Spinning Deep-Space Radar Dish Relay Station
 			for s in [-1.0, 1.0]:
-				add_box(landmark, Vector3(s * pillar_x, 4.2, 0.0), Vector3(0.95, 9.2, 0.95), steel_mat)
+				var gy := _local_ground_y(pos, s * pillar_x, 0.0)
+				var col_bot := gy - 0.8
+				var col_top := 8.8
+				add_box(landmark, Vector3(s * pillar_x, (col_bot + col_top) * 0.5, 0.0), Vector3(0.95, maxf(4.0, col_top - col_bot), 0.95), steel_mat)
 			add_box(landmark, Vector3(0.0, 8.6, 0.0), Vector3(pillar_x * 2.0 + 1.2, 0.8, 0.9), white_mat)
 			add_box(landmark, Vector3(0.0, 9.1, 0.0), Vector3(pillar_x * 1.2, 0.24, 0.24), red_beacon_mat)
 
-			# Giant spinning radar dish tower on right ridge
+			# Giant spinning radar dish tower on right ridge (strictly grounded)
 			var rx := path_half_width + 4.8
-			add_cylinder(landmark, Vector3(rx, 2.2, -1.2), 1.4, 2.1, 9.6, white_mat)
-			add_cylinder(landmark, Vector3(rx, 5.2, -1.2), 1.55, 1.55, 0.9, orange_mat)
+			var r_gy := _local_ground_y(pos, rx, -1.2)
+			var r_top := maxf(7.6, r_gy + 8.5)
+			var r_bot := r_gy - 1.2
+			add_cylinder(landmark, Vector3(rx, (r_bot + r_top) * 0.5, -1.2), 1.4, 2.2, r_top - r_bot, white_mat)
+			add_cylinder(landmark, Vector3(rx, r_top - 2.2, -1.2), 1.55, 1.55, 0.9, orange_mat)
 			var dish_pivot := Node3D.new()
 			dish_pivot.name = "SpinningRadarDish"
-			dish_pivot.position = Vector3(rx, 7.6, -1.2)
+			dish_pivot.position = Vector3(rx, r_top, -1.2)
 			landmark.add_child(dish_pivot)
 			add_cylinder(dish_pivot, Vector3(0.0, 0.4, 0.0), 0.45, 0.65, 1.2, steel_mat)
 			add_cylinder(dish_pivot, Vector3(0.0, 1.8, 0.55), 3.9, 1.1, 1.15, white_mat, Vector3(52.0, 0.0, 0.0))
@@ -366,17 +390,23 @@ func _build_milestone_landmark(milestone_idx: int, _title: String, pos: Vector3,
 			_beacon_orbs.append(feed)
 			_spinning_dishes.append(dish_pivot)
 
-			# Secondary relay mast on left flank
+			# Secondary relay mast on left flank (strictly grounded)
 			var lx := -(path_half_width + 3.8)
-			add_cylinder(landmark, Vector3(lx, 4.5, 0.8), 0.32, 0.52, 11.4, white_mat)
-			var top_red := add_sphere(landmark, Vector3(lx, 10.4, 0.8), 0.36, red_beacon_mat)
+			var l_gy := _local_ground_y(pos, lx, 0.8)
+			var l_top := maxf(10.2, l_gy + 10.5)
+			var l_bot := l_gy - 1.0
+			add_cylinder(landmark, Vector3(lx, (l_bot + l_top) * 0.5, 0.8), 0.32, 0.55, l_top - l_bot, white_mat)
+			var top_red := add_sphere(landmark, Vector3(lx, l_top + 0.25, 0.8), 0.36, red_beacon_mat)
 			_beacon_orbs.append(top_red)
 
 		_:
 			# 85% — STRATOSPHERE RIM: Orbital Stratosphere Gateway & Observation Pod
 			for s in [-1.0, 1.0]:
 				var px: float = s * (pillar_x + 0.4)
-				add_box(landmark, Vector3(px, 5.0, 0.0), Vector3(1.5, 11.6, 1.5), white_mat)
+				var gy := _local_ground_y(pos, px, 0.0)
+				var col_bot := gy - 0.8
+				var col_top := 10.8
+				add_box(landmark, Vector3(px, (col_bot + col_top) * 0.5, 0.0), Vector3(1.5, maxf(5.0, col_top - col_bot), 1.5), white_mat)
 				add_box(landmark, Vector3(px, 7.2, 0.0), Vector3(1.75, 1.4, 1.75), gold_mat)
 				add_cylinder(landmark, Vector3(px, 12.2, 0.0), 0.14, 0.42, 3.2, steel_mat)
 				var spire_orb := add_sphere(landmark, Vector3(px, 14.0, 0.0), 0.42, cyan_glow_mat)
@@ -387,11 +417,12 @@ func _build_milestone_landmark(milestone_idx: int, _title: String, pos: Vector3,
 			# Vertical orbital cyan beacon beam rising above the arch center
 			add_cylinder(landmark, Vector3(0.0, 16.5, 0.0), 0.28, 0.42, 13.0, cyan_glow_mat)
 
-			# Pressurized stratosphere observation pod on left flank
+			# Pressurized stratosphere observation pod on left flank (strictly grounded)
 			var pod_x := -(path_half_width + 6.0)
-			add_cylinder(landmark, Vector3(pod_x, -1.6, -1.2), 2.8, 3.4, 4.4, steel_mat)
-			add_sphere(landmark, Vector3(pod_x, 1.2, -1.2), 3.0, glass_mat, Vector3(1.0, 0.9, 1.0))
-			add_sphere(landmark, Vector3(pod_x, 1.1, -1.2), 1.4, hydro_green_mat, Vector3(1.0, 0.6, 1.0))
+			var pod_gy := _local_ground_y(pos, pod_x, -1.2)
+			add_cylinder(landmark, Vector3(pod_x, pod_gy - 0.4, -1.2), 2.8, 3.5, 4.4, steel_mat)
+			add_sphere(landmark, Vector3(pod_x, pod_gy + 2.2, -1.2), 3.0, glass_mat, Vector3(1.0, 0.9, 1.0))
+			add_sphere(landmark, Vector3(pod_x, pod_gy + 2.1, -1.2), 1.4, hydro_green_mat, Vector3(1.0, 0.6, 1.0))
 
 
 func _populate_level_scenery(parent: Node3D) -> void:
@@ -414,13 +445,21 @@ func _populate_level_scenery(parent: Node3D) -> void:
 
 	var safe_min_ox := path_half_width + 2.4 # 8.8m (safely >= path_half_width + 2.2)
 
+	# Dense grounded Martian regolith rocks & iron-oxide spires via MultiMesh!
+	scatter_grounded_details(parent, {
+		"seed": 909,
+		"rock_count": 220,
+		"tuft_count": 140,
+		"rock_color": Color(0.54, 0.24, 0.14),
+		"tuft_color": Color(0.76, 0.38, 0.20),
+	})
+
 	# 1. Loop along the 640m Olympus Mons spine placing ~34 rich Martian scenery clusters
 	var cluster_idx := 0
 	var z := -12.0
 	while z >= -total_length + 10.0:
 		var sp := sample_spine(z)
 		var cx := float(sp["x"])
-		var cy := float(sp["y"])
 		var prog := float(sp["progress"])
 
 		var near_milestone := false
@@ -431,72 +470,87 @@ func _populate_level_scenery(parent: Node3D) -> void:
 
 		var side := 1.0 if (cluster_idx % 2 == 0) else -1.0
 
-		# A. Roadside rover warning beacons safely outside the crater-rim curb
+		# A. Roadside rover warning beacons safely outside the crater-rim curb (strictly grounded)
 		var beacon_ox := safe_min_ox + 0.4
-		var beacon_y := _approx_flank_y(cy, beacon_ox)
-		var beacon_pos := Vector3(cx + side * beacon_ox, beacon_y, z)
-		add_cylinder(parent, beacon_pos + Vector3(0.0, 0.85, 0.0), 0.16, 0.22, 2.6, orange_safety_mat)
-		add_cylinder(parent, beacon_pos + Vector3(0.0, 1.45, 0.0), 0.18, 0.18, 0.42, white_hab_mat)
+		var beacon_x := cx + side * beacon_ox
+		var beacon_y := sample_surface_y(beacon_x, z)
+		var beacon_pos := Vector3(beacon_x, beacon_y, z)
+		add_cylinder(parent, beacon_pos + Vector3(0.0, 1.05, 0.0), 0.16, 0.24, 2.8, orange_safety_mat)
+		add_cylinder(parent, beacon_pos + Vector3(0.0, 1.65, 0.0), 0.18, 0.18, 0.42, white_hab_mat)
 		var strobe_mat := cyan_beacon_mat if (cluster_idx % 2 == 0) else amber_beacon_mat
-		var strobe := add_sphere(parent, beacon_pos + Vector3(0.0, 2.35, 0.0), 0.22, strobe_mat)
+		var strobe := add_sphere(parent, beacon_pos + Vector3(0.0, 2.55, 0.0), 0.22, strobe_mat)
 		if cluster_idx % 3 == 0:
 			_beacon_orbs.append(strobe)
 
-		# B. Rusty red Martian boulder clusters on the opposite flank
+		# B. Rusty red Martian boulder clusters on the opposite flank (each rock individually grounded!)
 		var rock_side := -side
 		var rock_ox := safe_min_ox + 2.6 + float(cluster_idx % 4) * 1.4
-		var rock_y := _approx_flank_y(cy, rock_ox)
-		var rock_base := Vector3(cx + rock_side * rock_ox, rock_y, z + 2.0)
-		add_sphere(parent, rock_base + Vector3(0.0, 0.2, 0.0), 1.65, rust_rock_mat, Vector3(1.3, 0.72, 1.1))
-		add_sphere(parent, rock_base + Vector3(rock_side * 1.9, -0.3, -1.4), 1.15, dark_mesa_mat, Vector3(1.15, 0.82, 1.25))
+		var r1_x := cx + rock_side * rock_ox
+		var r1_z := z + 2.0
+		var r1_y := sample_surface_y(r1_x, r1_z)
+		add_sphere(parent, Vector3(r1_x, r1_y + 0.35, r1_z), 1.65, rust_rock_mat, Vector3(1.3, 0.72, 1.1))
+		var r2_x := r1_x + rock_side * 1.9
+		var r2_z := r1_z - 1.4
+		var r2_y := sample_surface_y(r2_x, r2_z)
+		add_sphere(parent, Vector3(r2_x, r2_y + 0.25, r2_z), 1.15, dark_mesa_mat, Vector3(1.15, 0.82, 1.25))
+		var r3_x := r1_x - rock_side * 1.1
+		var r3_z := r1_z + 1.5
+		var r3_y := sample_surface_y(r3_x, r3_z)
 		add_box(
 			parent,
-			rock_base + Vector3(-rock_side * 1.1, -0.2, 1.5),
-			Vector3(1.4, 1.1, 1.2),
+			Vector3(r3_x, r3_y + 0.25, r3_z),
+			Vector3(1.4, 1.2, 1.2),
 			ochre_band_mat,
 			Vector3(8.0, float(cluster_idx * 37 % 180), -10.0)
 		)
 
-		# C. Layered Martian mesas rising out of the outer canyon flanks
+		# C. Layered Martian mesas rising out of the outer canyon flanks (strictly grounded)
 		if cluster_idx % 2 == 0:
 			var mesa_side := side if (cluster_idx % 4 == 0) else -side
 			var mesa_ox := path_half_width + 18.0 + float(cluster_idx % 3) * 5.5
-			var mesa_y := _approx_flank_y(cy, mesa_ox)
+			var mesa_x := cx + mesa_side * mesa_ox
+			var mesa_z := z - 3.0
+			var mesa_y := sample_surface_y(mesa_x, mesa_z)
 			var mesa_h := 11.0 + float(cluster_idx % 4) * 4.5
 			var mesa_w := 10.5 + float(cluster_idx % 3) * 3.8
-			var mp := Vector3(cx + mesa_side * mesa_ox, mesa_y, z - 3.0)
-			add_cylinder(parent, mp + Vector3(0.0, mesa_h * 0.28 - 4.0, 0.0), mesa_w * 0.72, mesa_w, mesa_h * 0.65 + 8.0, dark_mesa_mat)
+			var mp := Vector3(mesa_x, mesa_y, mesa_z)
+			add_cylinder(parent, mp + Vector3(0.0, mesa_h * 0.28 - 4.0, 0.0), mesa_w * 0.72, mesa_w, mesa_h * 0.65 + 10.0, dark_mesa_mat)
 			add_cylinder(parent, mp + Vector3(0.0, mesa_h * 0.68, 0.0), mesa_w * 0.62, mesa_w * 0.74, mesa_h * 0.34, ochre_band_mat)
 			add_cylinder(parent, mp + Vector3(0.0, mesa_h * 0.94, 0.0), mesa_w * 0.56, mesa_w * 0.60, mesa_h * 0.18, rust_rock_mat)
 
-		# D. Periodic Mars colony props (skipped right on milestone terraces to avoid crowding)
+		# D. Periodic Mars colony props (skipped right on milestone terraces to avoid crowding; all grounded!)
 		if not near_milestone:
 			var prop_kind := cluster_idx % 4
 			if prop_kind == 0:
 				# Angled blue solar-panel array
 				var sol_ox := safe_min_ox + 3.4
-				var sol_y := _approx_flank_y(cy, sol_ox)
-				var sp_pos := Vector3(cx + side * sol_ox, sol_y, z - 2.0)
-				add_cylinder(parent, sp_pos + Vector3(0.0, 0.6, 0.0), 0.22, 0.32, 3.8, steel_mat)
-				add_box(parent, sp_pos + Vector3(0.0, 2.55, 0.0), Vector3(4.6, 0.16, 2.8), solar_blue_mat, Vector3(26.0, -side * 18.0, 0.0))
-				add_box(parent, sp_pos + Vector3(0.0, 2.45, 0.0), Vector3(4.8, 0.10, 0.18), white_hab_mat, Vector3(26.0, -side * 18.0, 0.0))
+				var sol_x := cx + side * sol_ox
+				var sol_z := z - 2.0
+				var sol_y := sample_surface_y(sol_x, sol_z)
+				var sp_pos := Vector3(sol_x, sol_y, sol_z)
+				add_cylinder(parent, sp_pos + Vector3(0.0, 0.95, 0.0), 0.22, 0.34, 3.6, steel_mat)
+				add_box(parent, sp_pos + Vector3(0.0, 2.75, 0.0), Vector3(4.6, 0.16, 2.8), solar_blue_mat, Vector3(26.0, -side * 18.0, 0.0))
+				add_box(parent, sp_pos + Vector3(0.0, 2.65, 0.0), Vector3(4.8, 0.10, 0.18), white_hab_mat, Vector3(26.0, -side * 18.0, 0.0))
 			elif prop_kind == 1:
 				# Translucent-glass biodome habitat with glowing green hydroponic interior
 				var dom_ox := safe_min_ox + 5.8
-				var dom_y := _approx_flank_y(cy, dom_ox)
-				var dp := Vector3(cx + side * dom_ox, dom_y, z - 1.5)
-				add_cylinder(parent, dp + Vector3(0.0, -1.6, 0.0), 3.6, 4.1, 4.4, white_hab_mat)
-				add_sphere(parent, dp + Vector3(0.0, 0.6, 0.0), 3.4, dome_glass_mat, Vector3(1.0, 0.85, 1.0))
-				add_box(parent, dp + Vector3(0.0, 0.95, 0.0), Vector3(2.8, 0.72, 1.9), hydro_green_mat)
-				add_box(parent, dp + Vector3(0.0, 1.9, 0.0), Vector3(6.8, 0.16, 0.20), white_hab_mat)
+				var dom_x := cx + side * dom_ox
+				var dom_z := z - 1.5
+				var dom_y := sample_surface_y(dom_x, dom_z)
+				var dp := Vector3(dom_x, dom_y, dom_z)
+				add_cylinder(parent, dp + Vector3(0.0, -1.2, 0.0), 3.6, 4.3, 4.8, white_hab_mat)
+				add_sphere(parent, dp + Vector3(0.0, 1.0, 0.0), 3.4, dome_glass_mat, Vector3(1.0, 0.85, 1.0))
+				add_box(parent, dp + Vector3(0.0, 1.35, 0.0), Vector3(2.8, 0.72, 1.9), hydro_green_mat)
+				add_box(parent, dp + Vector3(0.0, 2.3, 0.0), Vector3(6.8, 0.16, 0.20), white_hab_mat)
 			elif prop_kind == 2:
 				# White space-comm radar dish station
 				var com_ox := safe_min_ox + 4.4
-				var com_y := _approx_flank_y(cy, com_ox)
-				var cp := Vector3(cx + side * com_ox, com_y, z)
-				add_cylinder(parent, cp + Vector3(0.0, 1.5, 0.0), 0.42, 0.68, 6.2, white_hab_mat)
+				var com_x := cx + side * com_ox
+				var com_y := sample_surface_y(com_x, z)
+				var cp := Vector3(com_x, com_y, z)
+				add_cylinder(parent, cp + Vector3(0.0, 1.9, 0.0), 0.42, 0.72, 6.2, white_hab_mat)
 				var mini_dish := Node3D.new()
-				mini_dish.position = cp + Vector3(0.0, 4.7, 0.0)
+				mini_dish.position = cp + Vector3(0.0, 5.0, 0.0)
 				parent.add_child(mini_dish)
 				add_cylinder(mini_dish, Vector3(0.0, 0.7, 0.35), 2.1, 0.55, 0.68, white_hab_mat, Vector3(48.0, 0.0, 0.0))
 				add_cylinder(mini_dish, Vector3(0.0, 1.25, 1.05), 0.08, 0.10, 1.3, gold_foil_mat, Vector3(48.0, 0.0, 0.0))
@@ -504,25 +558,28 @@ func _populate_level_scenery(parent: Node3D) -> void:
 			else:
 				# Gold-foil rover supply crate / weather mast
 				var sup_ox := safe_min_ox + 3.0
-				var sup_y := _approx_flank_y(cy, sup_ox)
-				var wp := Vector3(cx + side * sup_ox, sup_y, z - 1.0)
-				add_box(parent, wp + Vector3(0.0, 0.4, 0.0), Vector3(1.8, 2.2, 1.8), gold_foil_mat)
-				add_cylinder(parent, wp + Vector3(0.0, 3.0, 0.0), 0.08, 0.12, 3.4, steel_mat)
-				add_sphere(parent, wp + Vector3(0.0, 4.8, 0.0), 0.24, cyan_beacon_mat)
+				var sup_x := cx + side * sup_ox
+				var sup_z := z - 1.0
+				var sup_y := sample_surface_y(sup_x, sup_z)
+				var wp := Vector3(sup_x, sup_y, sup_z)
+				add_box(parent, wp + Vector3(0.0, 0.75, 0.0), Vector3(1.8, 2.3, 1.8), gold_foil_mat)
+				add_cylinder(parent, wp + Vector3(0.0, 3.3, 0.0), 0.08, 0.12, 3.4, steel_mat)
+				add_sphere(parent, wp + Vector3(0.0, 5.1, 0.0), 0.24, cyan_beacon_mat)
 
 		cluster_idx += 1
 		z -= 18.5
 
-	# 2. Grand distant Martian shield-volcano vistas & caldera mesas flanking the upper sky
+	# 2. Grand distant Martian shield-volcano vistas & caldera mesas flanking the upper sky (grounded into canyon floor)
 	var vista_zs: Array[float] = [-110.0, -250.0, -395.0, -540.0]
 	for v_idx in range(vista_zs.size()):
 		var vz := vista_zs[v_idx]
 		var vsp := sample_spine(vz)
 		var vcx := float(vsp["x"])
-		var vcy := float(vsp["y"])
 		var v_side := 1.0 if (v_idx % 2 == 0) else -1.0
-		var vp := Vector3(vcx + v_side * 68.0, vcy - 28.0, vz)
-		add_cylinder(parent, vp + Vector3(0.0, 14.0, 0.0), 22.0, 34.0, 36.0, dark_mesa_mat)
+		var vx := vcx + v_side * 68.0
+		var vy := sample_surface_y(vx, vz)
+		var vp := Vector3(vx, vy, vz)
+		add_cylinder(parent, vp + Vector3(0.0, 10.0, 0.0), 22.0, 36.0, 46.0, dark_mesa_mat)
 		add_cylinder(parent, vp + Vector3(0.0, 36.0, 0.0), 17.0, 22.0, 12.0, ochre_band_mat)
 		add_cylinder(parent, vp + Vector3(0.0, 44.0, 0.0), 14.5, 16.5, 6.0, rust_rock_mat)
 
@@ -548,30 +605,233 @@ func _populate_level_scenery(parent: Node3D) -> void:
 	for s_off in star_offsets:
 		add_sphere(parent, _summit_pos + s_off, 1.35, star_mat)
 
-	# 4. Summit Orbital Beacon & Grand Mars Flag Enhancements (safely behind/flanking the summit pad)
-	var beacon_base := _summit_pos + Vector3(0.0, 0.0, -16.8)
+	# 4. Summit Orbital Beacon & Grand Mars Flag Enhancements (safely seated ON the summit pad)
+	var beacon_base := _summit_pos + Vector3(0.0, 0.0, -15.8)
 	add_cylinder(parent, beacon_base + Vector3(0.0, 1.2, 0.0), 2.4, 3.2, 3.2, white_hab_mat)
 	add_cylinder(parent, beacon_base + Vector3(0.0, 6.2, 0.0), 0.75, 1.25, 8.2, gold_foil_mat)
 	add_cylinder(parent, beacon_base + Vector3(0.0, 24.0, 0.0), 0.36, 0.52, 28.0, cyan_beacon_mat)
 	var apex_orb := add_sphere(parent, beacon_base + Vector3(0.0, 10.8, 0.0), 1.05, cyan_beacon_mat)
 	_beacon_orbs.append(apex_orb)
 
-	# Flanking solar wings behind the summit monument
+	# Flanking solar wings seated solidly on the SummitPad (within pad_half_width = 9.4m)
 	for s in [-1.0, 1.0]:
-		var wing_pos := _summit_pos + Vector3(s * 9.8, 0.2, -13.5)
-		add_cylinder(parent, wing_pos + Vector3(0.0, 1.8, 0.0), 0.35, 0.5, 4.4, steel_mat)
-		add_box(parent, wing_pos + Vector3(s * 2.2, 4.2, 0.0), Vector3(5.6, 0.2, 2.8), solar_blue_mat, Vector3(18.0, 0.0, s * 14.0))
+		var wing_pos := _summit_pos + Vector3(s * 8.2, 0.0, -14.0)
+		add_cylinder(parent, wing_pos + Vector3(0.0, 1.8, 0.0), 0.35, 0.52, 4.4, steel_mat)
+		add_box(parent, wing_pos + Vector3(s * 2.0, 4.2, 0.0), Vector3(5.6, 0.2, 2.8), solar_blue_mat, Vector3(18.0, 0.0, s * 14.0))
 
 
-func _approx_flank_y(base_y: float, abs_ox: float) -> float:
-	var hw := path_half_width
-	if abs_ox <= hw + 1.4:
-		return base_y + 0.10
-	if abs_ox <= hw + 7.5:
-		var f := (abs_ox - (hw + 1.4)) / 6.1
-		return base_y + lerpf(0.10, -2.7, f)
-	if abs_ox <= hw + 20.0:
-		var f := (abs_ox - (hw + 7.5)) / 12.5
-		return base_y + lerpf(-2.7, -9.8, f)
-	var f_far := clampf((abs_ox - (hw + 20.0)) / 22.0, 0.0, 1.0)
-	return base_y + lerpf(-9.8, -26.0, f_far)
+func _resolve_spaced_z(target_z: float, placed_zs: Array[float], min_gap: float) -> float:
+	var z_min := Z_START - 0.945 * total_length
+	var z_max := Z_START - 0.045 * total_length
+	var cand := clampf(target_z, z_min, z_max)
+	for step in range(28):
+		var ok := true
+		for ez in placed_zs:
+			if absf(cand - ez) < min_gap:
+				ok = false
+				break
+		if ok:
+			return cand
+		var dir := 1.0 if (step % 2 == 0) else -1.0
+		var mag := float((step >> 1) + 1) * 2.2
+		cand = clampf(target_z + dir * mag, z_min, z_max)
+	return cand
+
+
+func _populate_level_hazards(_parent: Node3D) -> void:
+	var x_max := maxf(1.5, path_half_width - 1.3)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 9009
+
+	# 1. 18 Martian Dust-Spiders (skitter, latch & spray red liquid, progressively denser!)
+	var spider_ts := progressive_ts(18, 0.05, 0.94, 1.65, 9011)
+	for i in range(spider_ts.size()):
+		var z := Z_START - spider_ts[i] * total_length
+		var side := -1.0 if (i % 2 == 0) else 1.0
+		var x_off := side * rng.randf_range(x_max * 0.35, x_max)
+		spawn_themed_biter(z, x_off, _create_martian_spider_visual(), {
+			"name": "Martian Dust-Spider",
+			"patrol_radius": 3.8,
+			"move_speed": 4.1 + float(i % 3) * 0.16,
+			"detect_radius": 8.0,
+			"latch_duration": 1.85,
+			"tug_force": 38.0,
+			"hit_radius": 0.95,
+		})
+
+	# 2. 9 Rogue NASA Mars Rovers patrolling across the canyon with blinking red laser cameras!
+	var rover_ts := progressive_ts(9, 0.16, 0.94, 1.85, 9022)
+	for j in range(rover_ts.size()):
+		var z := Z_START - rover_ts[j] * total_length
+		var side := 1.0 if (j % 2 == 0) else -1.0
+		var x_off := side * rng.randf_range(x_max * 0.25, x_max * 0.85)
+		spawn_themed_patrol(z, x_off, _create_rogue_rover_visual(), {
+			"name": "Rogue NASA Rover",
+			"patrol_radius": 4.6,
+			"move_speed": 3.0 + float(j % 3) * 0.16,
+			"knockback_impulse": 21.0,
+			"hit_radius": 1.55,
+			"cooldown": 2.4,
+		})
+
+	var placed_obstacle_zs: Array[float] = []
+	var upper_obstacle_anchors: Array[Dictionary] = []
+
+	# 3. 12 Swirling Martian Dust Devils (WIND_CONVEYOR, kind = 3) shoving climbers sideways!
+	var devil_ts := progressive_ts(12, 0.07, 0.93, 1.7, 9033)
+	for k in range(devil_ts.size()):
+		var z := _resolve_spaced_z(Z_START - devil_ts[k] * total_length, placed_obstacle_zs, 6.5)
+		placed_obstacle_zs.append(z)
+		var push_sign := 1.0 if (k % 2 == 0) else -1.0
+		var x_off := -push_sign * rng.randf_range(x_max * 0.20, x_max * 0.80)
+		spawn_themed_obstacle(z, x_off, _create_dust_devil_visual(), {
+			"kind": 3,
+			"speed": 4.4,
+			"zone_radius": 2.8,
+			"push_direction": Vector3(push_sign, 0.08, 0.36),
+			"push_force": 68.0,
+		})
+		if difficulty_at_z(z) > 0.6:
+			upper_obstacle_anchors.append({"z": z, "x": x_off})
+
+	# 4. 11 Pressurized Martian Steam/CO2 Vents (GEYSER_BOUNCE, kind = 2) erupting periodically!
+	var vent_ts := progressive_ts(11, 0.07, 0.93, 1.7, 9044)
+	for v in range(vent_ts.size()):
+		var z := _resolve_spaced_z(Z_START - vent_ts[v] * total_length, placed_obstacle_zs, 6.5)
+		placed_obstacle_zs.append(z)
+		var side := -1.0 if (v % 2 == 0) else 1.0
+		var x_off := side * rng.randf_range(x_max * 0.20, x_max * 0.85)
+		spawn_themed_obstacle(z, x_off, _create_co2_vent_visual(), {
+			"kind": 2,
+			"burst_interval": 2.9,
+			"zone_radius": 2.3,
+			"knock_impulse": 17.5,
+		})
+		if difficulty_at_z(z) > 0.6:
+			upper_obstacle_anchors.append({"z": z, "x": x_off})
+
+	# 5. Pair 4 extra Martian Dust-Spiders guarding upper obstacles (t > 0.6)
+	var guard_count := 0
+	for idx in range(upper_obstacle_anchors.size()):
+		if idx % 3 != 0 or guard_count >= 4:
+			continue
+		var anchor: Dictionary = upper_obstacle_anchors[idx]
+		var gz := float(anchor["z"]) + (2.6 if (guard_count % 2 == 0) else -2.6)
+		var gx := -signf(float(anchor["x"]) if absf(float(anchor["x"])) > 0.1 else 1.0) * rng.randf_range(x_max * 0.55, x_max)
+		spawn_themed_biter(gz, gx, _create_martian_spider_visual(), {
+			"name": "Martian Dust-Spider",
+			"patrol_radius": 3.8,
+			"move_speed": 4.3,
+			"detect_radius": 8.4,
+			"latch_duration": 1.9,
+			"tug_force": 39.0,
+			"hit_radius": 0.95,
+		})
+		guard_count += 1
+
+
+func _create_martian_spider_visual() -> Node3D:
+	# 6-legged crimson/chitin Martian Dust-Spider with glowing neon-green eyes & mandibles
+	var root := Node3D.new()
+	root.name = "MartianDustSpider"
+	var chitin_mat := make_mat(Color(0.56, 0.11, 0.09), 0.32, 0.25)
+	var dark_leg_mat := make_mat(Color(0.28, 0.07, 0.06), 0.45, 0.18)
+	var stripe_mat := make_mat(Color(0.84, 0.26, 0.12), 0.36, 0.15)
+	var eye_neon_mat := make_mat(Color(0.32, 1.0, 0.22), 0.12, 0.05, Color(0.26, 1.0, 0.18), 2.3)
+
+	# Segmented carapace + bulbous abdomen
+	add_sphere(root, Vector3(0.0, 0.38, 0.08), 0.30, chitin_mat, Vector3(1.15, 0.72, 1.25))
+	add_sphere(root, Vector3(0.0, 0.44, -0.34), 0.34, dark_leg_mat, Vector3(1.10, 0.82, 1.25))
+	add_box(root, Vector3(0.0, 0.64, -0.34), Vector3(0.24, 0.10, 0.42), stripe_mat)
+
+	# 4 glowing neon-green eyes facing +Z + curved mandibles
+	add_sphere(root, Vector3(-0.13, 0.44, 0.38), 0.085, eye_neon_mat)
+	add_sphere(root, Vector3(0.13, 0.44, 0.38), 0.085, eye_neon_mat)
+	add_sphere(root, Vector3(-0.24, 0.40, 0.31), 0.055, eye_neon_mat)
+	add_sphere(root, Vector3(0.24, 0.40, 0.31), 0.055, eye_neon_mat)
+	add_prism(root, Vector3(-0.14, 0.28, 0.48), Vector3(0.09, 0.22, 0.16), dark_leg_mat, Vector3(72.0, 14.0, 0.0))
+	add_prism(root, Vector3(0.14, 0.28, 0.48), Vector3(0.09, 0.22, 0.16), dark_leg_mat, Vector3(72.0, -14.0, 0.0))
+
+	# 6 articulated chitin spider legs reaching cleanly to y = 0
+	var leg_zs: Array[float] = [0.22, -0.02, -0.26]
+	for s: float in [-1.0, 1.0]:
+		for li in range(leg_zs.size()):
+			var lz := leg_zs[li]
+			var yaw := (18.0 - float(li) * 18.0) * s
+			add_cylinder(root, Vector3(s * 0.44, 0.42, lz), 0.045, 0.055, 0.48, chitin_mat, Vector3(0.0, yaw, s * 58.0))
+			add_cylinder(root, Vector3(s * 0.72, 0.20, lz), 0.032, 0.048, 0.46, dark_leg_mat, Vector3(0.0, yaw, -s * 22.0))
+	return root
+
+
+func _create_rogue_rover_visual() -> Node3D:
+	# 6-wheeled Rogue NASA Mars Rover with solar panels & blinking red laser camera!
+	var root := Node3D.new()
+	root.name = "RogueMarsRover"
+	var gold_mat := make_mat(Color(0.92, 0.70, 0.22), 0.30, 0.76)
+	var white_mat := make_mat(Color(0.92, 0.93, 0.96), 0.38, 0.16)
+	var wheel_mat := make_mat(Color(0.13, 0.14, 0.17), 0.85, 0.22)
+	var strut_mat := make_mat(Color(0.34, 0.37, 0.42), 0.42, 0.68)
+	var solar_mat := make_mat(Color(0.08, 0.24, 0.62), 0.22, 0.58, Color(0.06, 0.20, 0.55), 0.18)
+	var laser_red_mat := make_mat(Color(1.0, 0.14, 0.10), 0.12, 0.08, Color(1.0, 0.12, 0.08), 2.8)
+
+	# 6 chunky wheels resting on y = 0
+	for s: float in [-1.0, 1.0]:
+		for wz: float in [-0.62, 0.0, 0.62]:
+			add_cylinder(root, Vector3(s * 0.76, 0.26, wz), 0.26, 0.26, 0.22, wheel_mat, Vector3(0.0, 0.0, 90.0))
+		add_box(root, Vector3(s * 0.60, 0.42, 0.0), Vector3(0.12, 0.12, 1.38), strut_mat)
+
+	# Main rover hull + white thermal top + angled solar panel wings
+	add_box(root, Vector3(0.0, 0.78, 0.0), Vector3(1.16, 0.54, 1.48), gold_mat)
+	add_box(root, Vector3(0.0, 1.08, -0.04), Vector3(1.02, 0.10, 1.30), white_mat)
+	add_box(root, Vector3(-0.98, 1.02, -0.05), Vector3(0.84, 0.06, 0.96), solar_mat, Vector3(0.0, 0.0, -14.0))
+	add_box(root, Vector3(0.98, 1.02, -0.05), Vector3(0.84, 0.06, 0.96), solar_mat, Vector3(0.0, 0.0, 14.0))
+
+	# Mast & menacing red laser camera head facing +Z
+	add_cylinder(root, Vector3(0.0, 1.54, 0.34), 0.08, 0.11, 0.92, strut_mat)
+	add_box(root, Vector3(0.0, 2.02, 0.40), Vector3(0.74, 0.34, 0.38), white_mat)
+	var laser_eye := add_sphere(root, Vector3(0.0, 2.02, 0.62), 0.14, laser_red_mat)
+	_beacon_orbs.append(laser_eye)
+	# Red warning laser beam emitter cone
+	add_cylinder(root, Vector3(0.0, 1.98, 1.25), 0.02, 0.10, 1.1, laser_red_mat, Vector3(90.0, 0.0, 0.0))
+	return root
+
+
+func _create_dust_devil_visual() -> Node3D:
+	# Swirling Martian Dust Devil vortex funnel with orbiting rusty debris chunks
+	var root := Node3D.new()
+	root.name = "MartianDustDevil"
+	var outer_dust := make_mat(Color(0.86, 0.44, 0.24), 0.85, 0.0, Color(0.75, 0.32, 0.14), 0.32, 0.48)
+	var inner_dust := make_mat(Color(0.96, 0.62, 0.38), 0.78, 0.0, Color(0.85, 0.45, 0.22), 0.45, 0.62)
+	var grit_mat := make_mat(Color(0.50, 0.20, 0.12), 0.92, 0.02)
+
+	# Stacked tapered swirling vortex funnel (narrow at ground, wide up top)
+	add_cylinder(root, Vector3(0.0, 0.8, 0.0), 1.05, 0.42, 1.8, inner_dust, Vector3(4.0, 0.0, 3.0))
+	add_cylinder(root, Vector3(0.06, 2.3, -0.04), 1.65, 0.95, 2.0, outer_dust, Vector3(-5.0, 0.0, 4.0))
+	add_cylinder(root, Vector3(-0.08, 3.9, 0.06), 2.35, 1.55, 2.1, outer_dust, Vector3(4.0, 0.0, -5.0))
+
+	# Swirling Martian pebbles caught in the funnel
+	for i in range(6):
+		var ang := float(i) * TAU / 6.0
+		var r := 0.75 + float(i) * 0.24
+		var py := 0.6 + float(i) * 0.62
+		add_box(root, Vector3(cos(ang) * r, py, sin(ang) * r), Vector3(0.28, 0.22, 0.26), grit_mat, Vector3(25.0 * i, 40.0 * i, 15.0))
+	return root
+
+
+func _create_co2_vent_visual() -> Node3D:
+	# Pressurized Martian Steam/CO2 Vent crater + erupting icy-white plume
+	var root := Node3D.new()
+	root.name = "MartianCO2Vent"
+	var crater_mat := make_mat(Color(0.38, 0.16, 0.11), 0.94, 0.04)
+	var valve_mat := make_mat(Color(0.45, 0.48, 0.54), 0.38, 0.72)
+	var plume_mat := make_mat(Color(0.88, 0.96, 1.0), 0.25, 0.0, Color(0.65, 0.92, 1.0), 1.15, 0.68)
+
+	add_cylinder(root, Vector3(0.0, 0.14, 0.0), 1.05, 1.45, 0.42, crater_mat)
+	add_cylinder(root, Vector3(0.0, 0.34, 0.0), 0.62, 0.76, 0.26, valve_mat)
+	add_cylinder(root, Vector3(0.0, 1.35, 0.0), 0.56, 0.28, 2.1, plume_mat)
+	add_sphere(root, Vector3(0.0, 2.45, 0.0), 0.62, plume_mat, Vector3(1.15, 0.85, 1.15))
+	return root
+
+
+func _local_ground_y(origin: Vector3, lx: float, lz: float) -> float:
+	return sample_surface_y(origin.x + lx, origin.z + lz) - origin.y

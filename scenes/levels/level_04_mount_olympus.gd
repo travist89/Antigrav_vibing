@@ -24,6 +24,12 @@ func _build_level() -> void:
 		"friction": 0.89,
 		"roughness": 0.74,
 		"metallic": 0.08,
+		"terrain_pattern": 3,
+		"terrain_detail_scale": 0.58,
+		"terrain_bump": 0.85,
+		"terrain_accent": Color(0.95, 0.86, 0.62),
+		"crack_emission_color": Color(1.0, 0.84, 0.35),
+		"crack_emission_strength": 0.35,
 		"guard_curb_height": 0.38,
 		# White-and-gold veined Greek marble road, gilded bronze centerline, fluted curbs,
 		# terraced olive-stone slopes & dramatic Aegean cliff edges.
@@ -263,11 +269,15 @@ func _build_milestone_landmark(milestone_idx: int, _title: String, pos: Vector3,
 			# 15% — GATES OF TARTARUS: Obsidian & bronze Underworld Gate with flaming golden braziers
 			for side_i in [-1, 1]:
 				var sx := float(side_i) * col_x
-				add_box(landmark, Vector3(sx, 0.6, 0.0), Vector3(2.4, 1.2, 2.4), mat_obsidian)
+				var base_dy := sample_surface_y(pos.x + sx, pos.z) - pos.y - 1.4
+				var plinth_h := maxf(1.2, 1.2 - base_dy)
+				add_box(landmark, Vector3(sx, base_dy + plinth_h * 0.5, 0.0), Vector3(2.4, plinth_h, 2.4), mat_obsidian)
 				add_cylinder(landmark, Vector3(sx, 4.7, 0.0), 0.62, 0.78, 7.2, mat_obsidian)
 				add_box(landmark, Vector3(sx, 8.4, 0.0), Vector3(1.9, 0.5, 1.9), mat_bronze)
-				# Flaming Olympic brazier flanking forward edge
-				_add_olympic_brazier(landmark, Vector3(sx + float(side_i) * 1.4, 0.0, 2.4), mat_bronze, mat_gold, mat_flame, 1.15)
+				# Flaming Olympic brazier flanking forward edge (grounded on exact terrain height)
+				var bx := sx + float(side_i) * 1.4
+				var by := sample_surface_y(pos.x + bx, pos.z + 2.4) - pos.y - 0.12
+				_add_olympic_brazier(landmark, Vector3(bx, by, 2.4), mat_bronze, mat_gold, mat_flame, 1.15)
 			# High overhead Tartarus entablature & triangular Greek pediment (bottom clearance y = 8.4m)
 			add_box(landmark, Vector3(0.0, 8.9, 0.0), Vector3(col_x * 2.0 + 3.2, 0.95, 1.8), mat_obsidian)
 			add_box(landmark, Vector3(0.0, 9.45, 0.0), Vector3(col_x * 2.0 + 2.4, 0.25, 1.95), mat_gold)
@@ -277,8 +287,13 @@ func _build_milestone_landmark(milestone_idx: int, _title: String, pos: Vector3,
 			# 32% — TEMPLE OF GRIT: Flanking Marble Doric Temple Porticoes
 			for side_i in [-1, 1]:
 				var sx := float(side_i) * (col_x + 0.5)
-				# Stepped stylobate terrace
-				add_box(landmark, Vector3(sx, 0.35, 0.0), Vector3(3.2, 0.7, 10.2), mat_marble_trim)
+				var outer_dy := minf(
+					sample_surface_y(pos.x + sx + float(side_i) * 1.6, pos.z - 4.8) - pos.y,
+					sample_surface_y(pos.x + sx + float(side_i) * 1.6, pos.z + 4.8) - pos.y
+				) - 1.6
+				var stylo_h := maxf(1.4, 0.7 - outer_dy)
+				# Deeply anchored stepped stylobate terrace
+				add_box(landmark, Vector3(sx, outer_dy + stylo_h * 0.5, 0.0), Vector3(3.2, stylo_h, 10.2), mat_marble_trim)
 				add_box(landmark, Vector3(sx, 0.8, 0.0), Vector3(2.6, 0.35, 9.4), mat_marble)
 				# Row of 3 fluted-look Doric columns per portico
 				for dz in [-3.4, 0.0, 3.4]:
@@ -288,17 +303,25 @@ func _build_milestone_landmark(milestone_idx: int, _title: String, pos: Vector3,
 				add_box(landmark, Vector3(sx, 7.55, 0.0), Vector3(2.6, 0.7, 9.6), mat_marble)
 				add_box(landmark, Vector3(sx, 7.95, 0.0), Vector3(2.7, 0.22, 9.7), mat_gold)
 				add_prism(landmark, Vector3(sx, 8.85, 0.0), Vector3(2.9, 1.6, 9.6), mat_marble_trim)
-				_add_olympic_brazier(landmark, Vector3(sx - float(side_i) * 0.4, 0.0, 5.6), mat_bronze, mat_gold, mat_flame, 1.0)
+				var bx2 := sx - float(side_i) * 0.4
+				var by2 := sample_surface_y(pos.x + bx2, pos.z + 5.6) - pos.y - 0.12
+				_add_olympic_brazier(landmark, Vector3(bx2, by2, 5.6), mat_bronze, mat_gold, mat_flame, 1.0)
 
 		3:
 			# 50% — CLOUD AQUEDUCT: Monumental Sky-High Greek Aqueduct Archway
 			for side_i in [-1, 1]:
 				var sx := float(side_i) * (col_x + 0.3)
-				add_box(landmark, Vector3(sx, 4.4, 0.0), Vector3(2.2, 8.8, 2.6), mat_marble)
+				var pier_base := sample_surface_y(pos.x + sx, pos.z) - pos.y - 1.6
+				var pier_h := 8.8 - pier_base
+				add_box(landmark, Vector3(sx, pier_base + pier_h * 0.5, 0.0), Vector3(2.2, pier_h, 2.6), mat_marble)
 				add_box(landmark, Vector3(sx, 8.6, 0.0), Vector3(2.6, 0.5, 3.0), mat_gold)
-				# Outer aqueduct buttress pillars marching out over the cliffs
-				add_box(landmark, Vector3(sx + float(side_i) * 5.6, 3.0, 0.0), Vector3(1.9, 11.5, 2.2), mat_marble_trim)
-				_add_olympic_brazier(landmark, Vector3(sx, 0.0, 2.6), mat_bronze, mat_gold, mat_flame, 1.1)
+				# Outer aqueduct buttress pillars anchored deep into the cliffside
+				var out_x := sx + float(side_i) * 5.6
+				var out_base := sample_surface_y(pos.x + out_x, pos.z) - pos.y - 2.4
+				var out_h := 8.8 - out_base
+				add_box(landmark, Vector3(out_x, out_base + out_h * 0.5, 0.0), Vector3(1.9, out_h, 2.2), mat_marble_trim)
+				var by3 := sample_surface_y(pos.x + sx, pos.z + 2.6) - pos.y - 0.12
+				_add_olympic_brazier(landmark, Vector3(sx, by3, 2.6), mat_bronze, mat_gold, mat_flame, 1.1)
 			# High aqueduct deck & glowing celestial water channel overhead (clearance y = 8.4m)
 			add_box(landmark, Vector3(0.0, 9.1, 0.0), Vector3(col_x * 2.0 + 16.0, 1.2, 2.4), mat_marble)
 			add_box(landmark, Vector3(0.0, 9.85, -0.95), Vector3(col_x * 2.0 + 16.0, 0.55, 0.35), mat_marble_trim)
@@ -309,30 +332,48 @@ func _build_milestone_landmark(milestone_idx: int, _title: String, pos: Vector3,
 			# 68% — HALL OF HEROES: Marble Amphitheater Terrace & Heroic Colonnade
 			for side_i in [-1, 1]:
 				var base_x := float(side_i) * (col_x + 0.6)
-				# 4 rising amphitheater marble seating tiers outside the road
+				# 4 rising amphitheater marble seating tiers deeply anchored into the cliff
 				for tier in range(4):
 					var tx := base_x + float(side_i) * (float(tier) * 1.45)
-					var ty := 0.4 + float(tier) * 0.72
-					add_box(landmark, Vector3(tx, ty, 0.0), Vector3(1.4, 0.8 + float(tier) * 0.6, 12.6 - float(tier) * 0.6), mat_marble)
-				# Upper hero colonnade backing the amphitheater
+					var top_y := 0.8 + float(tier) * 1.02
+					var t_base := minf(
+						sample_surface_y(pos.x + tx, pos.z - 5.5) - pos.y,
+						sample_surface_y(pos.x + tx, pos.z + 5.5) - pos.y
+					) - 1.8
+					var th := maxf(1.2, top_y - t_base)
+					add_box(landmark, Vector3(tx, t_base + th * 0.5, 0.0), Vector3(1.5, th, 12.6 - float(tier) * 0.6), mat_marble)
+				# Upper hero colonnade backing the amphitheater (anchored into outer slope)
 				var back_x := base_x + float(side_i) * 5.6
+				var back_base := minf(
+					sample_surface_y(pos.x + back_x, pos.z - 4.5) - pos.y,
+					sample_surface_y(pos.x + back_x, pos.z + 4.5) - pos.y
+				) - 2.0
+				var wall_h := maxf(2.0, 2.8 - back_base)
+				add_box(landmark, Vector3(back_x, back_base + wall_h * 0.5, 0.0), Vector3(1.6, wall_h, 10.2), mat_marble_trim)
 				for dz in [-4.0, 0.0, 4.0]:
 					add_cylinder(landmark, Vector3(back_x, 5.4, dz), 0.38, 0.46, 5.4, mat_marble_trim)
 					add_sphere(landmark, Vector3(back_x, 8.35, dz), 0.42, mat_gold)
 				add_box(landmark, Vector3(back_x, 8.1, 0.0), Vector3(1.2, 0.55, 9.6), mat_marble)
-				# Ceremonial flaming braziers at front corners
-				_add_olympic_brazier(landmark, Vector3(base_x - float(side_i) * 0.4, 0.0, 4.8), mat_bronze, mat_gold, mat_flame, 1.15)
-				_add_olympic_brazier(landmark, Vector3(base_x - float(side_i) * 0.4, 0.0, -4.8), mat_bronze, mat_gold, mat_flame, 1.15)
+				# Ceremonial flaming braziers at front corners (grounded at their exact Z)
+				var bx4 := base_x - float(side_i) * 0.4
+				var by4_f := sample_surface_y(pos.x + bx4, pos.z + 4.8) - pos.y - 0.12
+				var by4_b := sample_surface_y(pos.x + bx4, pos.z - 4.8) - pos.y - 0.12
+				_add_olympic_brazier(landmark, Vector3(bx4, by4_f, 4.8), mat_bronze, mat_gold, mat_flame, 1.15)
+				_add_olympic_brazier(landmark, Vector3(bx4, by4_b, -4.8), mat_bronze, mat_gold, mat_flame, 1.15)
 
 		_:
 			# 85% — ZEUS'S STEPS: Golden Olympian Propylaea & Thunderbolt Arch
 			for side_i in [-1, 1]:
 				var sx := float(side_i) * (col_x + 0.2)
-				add_box(landmark, Vector3(sx, 0.6, 0.0), Vector3(2.4, 1.2, 3.0), mat_marble)
+				var base_dy5 := sample_surface_y(pos.x + sx, pos.z) - pos.y - 1.5
+				var plinth_h5 := maxf(1.2, 1.2 - base_dy5)
+				add_box(landmark, Vector3(sx, base_dy5 + plinth_h5 * 0.5, 0.0), Vector3(2.4, plinth_h5, 3.0), mat_marble)
 				add_cylinder(landmark, Vector3(sx, 4.8, -0.7), 0.48, 0.58, 7.6, mat_marble)
 				add_cylinder(landmark, Vector3(sx, 4.8, 0.7), 0.48, 0.58, 7.6, mat_marble)
 				add_box(landmark, Vector3(sx, 8.75, 0.0), Vector3(2.2, 0.55, 2.8), mat_gold)
-				_add_olympic_brazier(landmark, Vector3(sx + float(side_i) * 1.5, 0.0, 2.2), mat_bronze, mat_gold, mat_flame, 1.3)
+				var bx5 := sx + float(side_i) * 1.5
+				var by5 := sample_surface_y(pos.x + bx5, pos.z + 2.2) - pos.y - 0.12
+				_add_olympic_brazier(landmark, Vector3(bx5, by5, 2.2), mat_bronze, mat_gold, mat_flame, 1.3)
 			# Golden overhead triumphal arch & glowing sunburst pediment (clearance y = 8.6m)
 			add_box(landmark, Vector3(0.0, 9.3, 0.0), Vector3(col_x * 2.0 + 3.4, 1.0, 2.4), mat_marble)
 			add_box(landmark, Vector3(0.0, 9.85, 0.0), Vector3(col_x * 2.0 + 3.6, 0.32, 2.6), mat_gold)
@@ -368,38 +409,46 @@ func _populate_level_scenery(parent: Node3D) -> void:
 		var cy := float(sp["y"])
 		var prog := float(sp["progress"])
 
-		# 1. Fluted marble Doric columns lining the Sacred Way (alternating or paired)
+		# 1. Fluted marble Doric columns lining the Sacred Way (grounded via sample_surface_y)
 		var col_mat := mat_obsidian if prog < 0.16 else mat_marble
 		var cap_mat := mat_bronze if prog < 0.16 else mat_marble_warm
 		var col_h := lerpf(5.4, 7.2, prog)
 		for side_i in [-1, 1]:
 			var offset_x := float(side_i) * (safe_margin + 0.6 + float(absi(cluster_idx + side_i) % 2) * 0.5)
-			var col_base := Vector3(cx + offset_x, cy - 0.5, z)
-			add_box(parent, col_base + Vector3(0.0, 0.35, 0.0), Vector3(1.35, 0.7, 1.35), cap_mat)
+			var col_wx := cx + offset_x
+			var col_wy := sample_surface_y(col_wx, z) - 0.35
+			var col_base := Vector3(col_wx, col_wy, z)
+			add_box(parent, col_base + Vector3(0.0, 0.05, 0.0), Vector3(1.45, 1.4, 1.45), cap_mat)
 			add_cylinder(parent, col_base + Vector3(0.0, 0.7 + col_h * 0.5, 0.0), 0.38, 0.48, col_h, col_mat)
 			add_box(parent, col_base + Vector3(0.0, 0.85 + col_h, 0.0), Vector3(1.25, 0.34, 1.25), mat_gold if prog > 0.65 else cap_mat)
 
-		# 2. Glowing bronze fire braziers with fiery orange crystals every 2 clusters
+		# 2. Glowing bronze fire braziers with fiery orange crystals every 2 clusters (grounded at exact Z)
 		if cluster_idx % 2 == 0:
 			var b_side := 1.0 if (cluster_idx % 4 == 0) else -1.0
-			var b_pos := Vector3(cx + b_side * (safe_margin + 0.1), cy - 0.15, z + 5.5)
-			_add_olympic_brazier(parent, b_pos, mat_bronze, mat_gold, mat_fire_outer, 0.92, mat_fire_core)
+			var bx := cx + b_side * (safe_margin + 0.1)
+			var bz := z + 5.5
+			var by := sample_surface_y(bx, bz) - 0.14
+			_add_olympic_brazier(parent, Vector3(bx, by, bz), mat_bronze, mat_gold, mat_fire_outer, 0.92, mat_fire_core)
 
-		# 3. Terracotta amphora clusters tucked outside the curbs on lower & mid slopes
+		# 3. Terracotta amphora clusters tucked outside the curbs (each grounded individually)
 		if prog < 0.78 and cluster_idx % 2 == 1:
 			var a_side := -1.0 if (cluster_idx % 4 == 1) else 1.0
-			var ax := cx + a_side * (safe_margin + 0.4)
-			_add_amphora(parent, Vector3(ax, cy - 0.25, z - 2.6), mat_terracotta, mat_bronze, 1.0)
-			_add_amphora(parent, Vector3(ax + a_side * 0.95, cy - 0.45, z - 3.6), mat_terracotta, mat_bronze, 0.78)
+			var ax1 := cx + a_side * (safe_margin + 0.4)
+			var az1 := z - 2.6
+			var ax2 := ax1 + a_side * 0.95
+			var az2 := z - 3.6
+			_add_amphora(parent, Vector3(ax1, sample_surface_y(ax1, az1) - 0.08, az1), mat_terracotta, mat_bronze, 1.0)
+			_add_amphora(parent, Vector3(ax2, sample_surface_y(ax2, az2) - 0.08, az2), mat_terracotta, mat_bronze, 0.78)
 
 		# 4. Mediterranean cypress trees flanking the olive-stone slopes (0.14..0.76)
 		if prog >= 0.14 and prog <= 0.76:
 			for side_i in [-1, 1]:
 				if absi(cluster_idx + side_i) % 2 == 0:
 					var tree_x := cx + float(side_i) * (safe_margin + 4.8 + float(cluster_idx % 3) * 2.2)
-					var tree_y := cy - 2.4 - float(cluster_idx % 3) * 0.7
+					var tree_z := z + float(side_i) * 3.5
+					var tree_y := sample_surface_y(tree_x, tree_z) - 0.45
 					var tree_h := 7.2 + float(absi(cluster_idx * 3 + side_i) % 4) * 1.4
-					_add_cypress_tree(parent, Vector3(tree_x, tree_y, z + float(side_i) * 3.5), tree_h, mat_trunk, mat_cypress_dark, mat_cypress_mid)
+					_add_cypress_tree(parent, Vector3(tree_x, tree_y, tree_z), tree_h, mat_trunk, mat_cypress_dark, mat_cypress_mid)
 
 		# 5. Floating white & golden-hour cumulus cloud banks flanking the upper half of the climb
 		if prog >= 0.46:
@@ -409,17 +458,249 @@ func _populate_level_scenery(parent: Node3D) -> void:
 				var c_mat := mat_cloud_gold if (cluster_idx % 2 == 0) else mat_cloud
 				_add_cloud_bank(parent, Vector3(cx + float(side_i) * cloud_dist, cloud_y, z), c_mat, 1.0 + prog * 0.45)
 
-		# 6. Distant mythic marble temple silhouettes perched on dramatic Aegean cliffs
+		# 6. Distant mythic marble temple silhouettes anchored on dramatic Aegean cliffs
 		if cluster_idx > 1 and cluster_idx % 6 == 0:
 			var t_side := 1.0 if (cluster_idx % 12 == 0) else -1.0
-			var temple_pos := Vector3(cx + t_side * (safe_margin + 21.0), cy + 1.5, z - 4.0)
-			_add_distant_temple(parent, temple_pos, mat_marble_warm, mat_marble, mat_gold)
+			var tx := cx + t_side * (safe_margin + 21.0)
+			var tz := z - 4.0
+			var ty := sample_surface_y(tx, tz) + 2.5
+			_add_distant_temple(parent, Vector3(tx, ty, tz), mat_marble_warm, mat_marble, mat_gold)
 
 		z -= 19.0
 		cluster_idx += 1
 
+	# Dense grounded white-marble rubble & shimmering golden laurel tufts across the 580m ascent
+	scatter_grounded_details(parent, {
+		"seed": 404,
+		"rock_count": 150,
+		"tuft_count": 160,
+		"rock_color": Color(0.88, 0.86, 0.82),
+		"tuft_color": Color(0.88, 0.72, 0.24),
+		"tuft_emission": Color(0.95, 0.78, 0.25),
+		"tuft_emission_energy": 0.25,
+	})
+
 	# 7. Grand Summit Landmark: Zeus's Thunderbolt Triumphal Arch framing the Throne of Olympus!
 	_build_summit_zeus_arch(parent, _summit_pos, mat_marble, mat_marble_warm, mat_gold, mat_bronze, mat_fire_outer, mat_fire_core, mat_lightning, mat_cloud_gold)
+
+
+func _populate_level_hazards(_parent: Node3D) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4501
+	var max_x := maxf(1.5, path_half_width - 1.3)
+	var z_min := Z_START - 0.94 * total_length
+	var z_max := Z_START - 0.045 * total_length
+	var used_obs_zs: Array[float] = []
+	var upper_obs_anchors: Array[Vector2] = []
+
+	var place_spaced_obs_z := func(raw_z: float) -> float:
+		var candidate := clampf(raw_z, z_min, z_max)
+		for shift in [0.0, -6.8, 6.8, -13.6, 13.6, -20.4, 20.4, -27.2, 27.2]:
+			var test_z := clampf(candidate + shift, z_min, z_max)
+			var clear := true
+			for prev_z in used_obs_zs:
+				if absf(test_z - prev_z) < 6.4:
+					clear = false
+					break
+			if clear:
+				used_obs_zs.append(test_z)
+				return test_z
+		used_obs_zs.append(candidate)
+		return candidate
+
+	# 1. 18 Bronze Harpies (custom winged biters that swoop, latch & spray red liquid)
+	var harpy_ts: Array[float] = progressive_ts(18, 0.05, 0.94, 1.65, 4101)
+	for i in range(harpy_ts.size()):
+		var hz := clampf(Z_START - harpy_ts[i] * total_length, z_min, z_max)
+		var side: float = -1.0 if (i % 2 == 0) else 1.0
+		var x_off: float = side * rng.randf_range(0.28, 1.0) * max_x
+		spawn_themed_biter(hz, x_off, _create_bronze_harpy_visual(i), {
+			"name": "Bronze Harpy",
+			"patrol_radius": 4.2,
+			"move_speed": 4.2,
+			"detect_radius": 8.0,
+			"latch_duration": 1.85,
+			"tug_force": 38.0,
+			"cooldown": 2.5,
+		})
+
+	# 2. 9 Marble Minotaur Guardians (towering white-marble & bronze-horned patrollers)
+	var mino_ts: Array[float] = progressive_ts(9, 0.16, 0.94, 1.85, 4201)
+	for i in range(mino_ts.size()):
+		var mz := clampf(Z_START - mino_ts[i] * total_length, z_min, z_max)
+		var side: float = 1.0 if (i % 2 == 0) else -1.0
+		var x_off: float = side * rng.randf_range(0.18, 0.68) * max_x
+		spawn_themed_patrol(mz, x_off, _create_minotaur_visual(i), {
+			"name": "Marble Minotaur Guardian",
+			"patrol_radius": 4.2,
+			"move_speed": 2.9,
+			"knockback_impulse": 24.0,
+			"hit_radius": 1.65,
+			"cooldown": 2.4,
+		})
+
+	# 3. 11 Swinging Golden Temple Pendulums (SWEEPER_BAR, kind = 0)
+	var pend_ts: Array[float] = progressive_ts(11, 0.07, 0.93, 1.7, 4301)
+	for i in range(pend_ts.size()):
+		var pz := float(place_spaced_obs_z.call(Z_START - pend_ts[i] * total_length))
+		var x_off: float = rng.randf_range(-0.30, 0.30) * max_x
+		spawn_themed_obstacle(pz, x_off, _create_golden_pendulum_visual(i), {
+			"kind": 0,
+			"speed": 1.85 + float(i % 3) * 0.14,
+			"knock_impulse": 20.0,
+			"zone_radius": 3.1,
+		})
+		if difficulty_at_z(pz) > 0.6:
+			upper_obs_anchors.append(Vector2(pz, x_off))
+
+	# 4. 12 Zeus Lightning Pillars (GEYSER_BOUNCE, kind = 2)
+	var bolt_ts: Array[float] = progressive_ts(12, 0.07, 0.93, 1.7, 4401)
+	for i in range(bolt_ts.size()):
+		var lz := float(place_spaced_obs_z.call(Z_START - bolt_ts[i] * total_length))
+		var side: float = 1.0 if (i % 2 == 0) else -1.0
+		var x_off: float = side * rng.randf_range(0.22, 0.95) * max_x
+		spawn_themed_obstacle(lz, x_off, _create_lightning_pillar_visual(i), {
+			"kind": 2,
+			"burst_interval": 2.9 + float(i % 3) * 0.25,
+			"knock_impulse": 23.0,
+			"zone_radius": 2.6,
+		})
+		if difficulty_at_z(lz) > 0.6:
+			upper_obs_anchors.append(Vector2(lz, x_off))
+
+	# 5. Pair 4 extra Bronze Harpies near upper obstacles (t > 0.6)
+	var pair_count := mini(4, upper_obs_anchors.size())
+	for p_idx in range(pair_count):
+		var anchor_idx := int((float(p_idx) + 0.5) * float(upper_obs_anchors.size()) / float(pair_count))
+		var anchor: Vector2 = upper_obs_anchors[clampi(anchor_idx, 0, upper_obs_anchors.size() - 1)]
+		var flank_side: float = (-signf(anchor.y) if absf(anchor.y) > 0.8 else (1.0 if p_idx % 2 == 0 else -1.0))
+		var bz := clampf(anchor.x + 3.4, z_min, z_max)
+		var bx := flank_side * rng.randf_range(0.45, 0.95) * max_x
+		spawn_themed_biter(bz, bx, _create_bronze_harpy_visual(100 + p_idx), {
+			"name": "Bronze Harpy",
+			"patrol_radius": 3.8,
+			"move_speed": 4.3,
+			"detect_radius": 8.0,
+			"latch_duration": 1.85,
+			"tug_force": 38.0,
+			"cooldown": 2.5,
+		})
+
+
+func _create_bronze_harpy_visual(idx: int) -> Node3D:
+	var root := Node3D.new()
+	root.name = "BronzeHarpy_%d" % idx
+	var mat_bronze := make_mat(Color(0.72, 0.48, 0.19), 0.30, 0.80)
+	var mat_dark_bronze := make_mat(Color(0.42, 0.28, 0.12), 0.38, 0.74)
+	var mat_gold := make_mat(Color(0.98, 0.82, 0.24), 0.22, 0.88, Color(0.98, 0.78, 0.20), 0.35)
+	var mat_eye := make_mat(Color(1.0, 0.92, 0.28), 0.14, 0.10, Color(1.0, 0.86, 0.20), 2.2)
+
+	# Curved bronze talons grounded at y = 0
+	for sx in [-0.18, 0.18]:
+		add_cylinder(root, Vector3(sx, 0.18, 0.0), 0.045, 0.055, 0.36, mat_dark_bronze)
+		add_prism(root, Vector3(sx, 0.05, 0.12), Vector3(0.12, 0.08, 0.18), mat_gold, Vector3(90.0, 0.0, 0.0))
+
+	# Sculpted bronze-feathered body & tail fan
+	add_sphere(root, Vector3(0.0, 0.62, 0.0), 0.32, mat_bronze, Vector3(0.95, 1.15, 1.10))
+	add_prism(root, Vector3(0.0, 0.42, -0.36), Vector3(0.42, 0.34, 0.12), mat_dark_bronze, Vector3(-42.0, 0.0, 0.0))
+
+	# Swept gleaming bronze & gold wings
+	for side_i in [-1, 1]:
+		var s := float(side_i)
+		add_capsule(root, Vector3(s * 0.56, 0.76, -0.04), 0.12, 0.78, mat_bronze, Vector3(12.0, 0.0, -s * 62.0))
+		add_prism(root, Vector3(s * 0.88, 0.94, -0.08), Vector3(0.32, 0.52, 0.08), mat_gold, Vector3(8.0, 0.0, -s * 54.0))
+
+	# Fierce harpy head facing +Z with glowing gold eyes, hooked beak & feathered crest
+	add_sphere(root, Vector3(0.0, 1.06, 0.12), 0.22, mat_bronze)
+	add_sphere(root, Vector3(-0.10, 1.10, 0.30), 0.055, mat_eye)
+	add_sphere(root, Vector3(0.10, 1.10, 0.30), 0.055, mat_eye)
+	add_prism(root, Vector3(0.0, 1.00, 0.38), Vector3(0.14, 0.24, 0.16), mat_gold, Vector3(105.0, 0.0, 0.0))
+	add_prism(root, Vector3(0.0, 1.28, 0.02), Vector3(0.16, 0.28, 0.22), mat_gold, Vector3(-24.0, 0.0, 0.0))
+	return root
+
+
+func _create_minotaur_visual(idx: int) -> Node3D:
+	var root := Node3D.new()
+	root.name = "MarbleMinotaur_%d" % idx
+	var mat_marble := make_mat(Color(0.95, 0.93, 0.88), 0.45, 0.08)
+	var mat_marble_shade := make_mat(Color(0.82, 0.79, 0.74), 0.55, 0.08)
+	var mat_bronze := make_mat(Color(0.70, 0.46, 0.18), 0.28, 0.82)
+	var mat_gold := make_mat(Color(0.98, 0.82, 0.26), 0.22, 0.88, Color(0.96, 0.76, 0.20), 0.35)
+	var mat_crimson := make_mat(Color(0.74, 0.16, 0.14), 0.65, 0.12)
+	var mat_eye := make_mat(Color(1.0, 0.52, 0.14), 0.15, 0.10, Color(1.0, 0.46, 0.08), 2.4)
+
+	# Towering marble legs & bronze greaves grounded at y = 0
+	for sx in [-0.36, 0.36]:
+		add_cylinder(root, Vector3(sx, 0.44, 0.0), 0.16, 0.18, 0.88, mat_bronze)
+		add_cylinder(root, Vector3(sx, 1.04, 0.0), 0.19, 0.17, 0.42, mat_marble)
+
+	# Muscular white-marble torso, crimson sash & gilded bronze breastplate
+	add_box(root, Vector3(0.0, 1.26, 0.0), Vector3(0.92, 0.26, 0.54), mat_crimson)
+	add_box(root, Vector3(0.0, 1.78, 0.0), Vector3(1.16, 0.92, 0.64), mat_marble)
+	add_box(root, Vector3(0.0, 1.82, 0.33), Vector3(0.94, 0.68, 0.10), mat_gold)
+
+	# Massive marble arms & double-headed bronze labrys battle axe
+	for side_i in [-1, 1]:
+		var s := float(side_i)
+		add_sphere(root, Vector3(s * 0.74, 2.12, 0.0), 0.28, mat_bronze)
+		add_capsule(root, Vector3(s * 0.84, 1.66, 0.18), 0.16, 0.74, mat_marble, Vector3(-22.0, 0.0, -s * 14.0))
+	add_cylinder(root, Vector3(0.96, 1.64, 0.56), 0.055, 0.055, 1.95, mat_bronze, Vector3(18.0, 0.0, 0.0))
+	add_prism(root, Vector3(0.96, 2.38, 0.78), Vector3(0.72, 0.46, 0.10), mat_gold, Vector3(18.0, 90.0, 0.0))
+
+	# Bull-headed marble skull facing +Z with glowing eyes, nose ring & sweeping bronze horns
+	add_sphere(root, Vector3(0.0, 2.48, 0.12), 0.36, mat_marble, Vector3(0.96, 0.95, 1.24))
+	add_box(root, Vector3(0.0, 2.38, 0.46), Vector3(0.36, 0.28, 0.30), mat_marble_shade)
+	add_cylinder(root, Vector3(0.0, 2.26, 0.64), 0.10, 0.10, 0.05, mat_gold, Vector3(90.0, 0.0, 0.0))
+	add_sphere(root, Vector3(-0.16, 2.54, 0.42), 0.065, mat_eye)
+	add_sphere(root, Vector3(0.16, 2.54, 0.42), 0.065, mat_eye)
+	for side_i in [-1, 1]:
+		var s := float(side_i)
+		add_capsule(root, Vector3(s * 0.44, 2.66, 0.12), 0.095, 0.52, mat_bronze, Vector3(0.0, 0.0, -s * 68.0))
+		add_prism(root, Vector3(s * 0.74, 2.86, 0.26), Vector3(0.18, 0.42, 0.18), mat_gold, Vector3(24.0, 0.0, -s * 24.0))
+	return root
+
+
+func _create_golden_pendulum_visual(idx: int) -> Node3D:
+	var root := Node3D.new()
+	root.name = "GoldenTemplePendulum_%d" % idx
+	var mat_marble := make_mat(Color(0.94, 0.91, 0.85), 0.52, 0.06)
+	var mat_bronze := make_mat(Color(0.70, 0.46, 0.18), 0.28, 0.82)
+	var mat_gold := make_mat(Color(0.98, 0.82, 0.26), 0.20, 0.90, Color(1.0, 0.82, 0.22), 0.55)
+
+	# Grounded marble & gold central altar pedestal
+	add_cylinder(root, Vector3(0.0, 0.36, 0.0), 0.48, 0.64, 1.35, mat_marble)
+	add_cylinder(root, Vector3(0.0, 1.25, 0.0), 0.32, 0.38, 0.95, mat_bronze)
+	add_sphere(root, Vector3(0.0, 1.85, 0.0), 0.38, mat_gold)
+
+	# Sweeping gilded temple pendulum arms & crescent blades spanning across the causeway
+	add_box(root, Vector3(0.0, 1.08, 0.0), Vector3(6.8, 0.24, 0.24), mat_bronze)
+	add_box(root, Vector3(0.0, 1.08, 0.0), Vector3(6.4, 0.12, 0.30), mat_gold)
+	for side_i in [-1, 1]:
+		var sx := float(side_i)
+		add_prism(root, Vector3(sx * 3.25, 1.08, 0.0), Vector3(0.55, 1.15, 0.20), mat_gold, Vector3(0.0, 0.0, -sx * 90.0))
+		add_sphere(root, Vector3(sx * 1.85, 1.08, 0.0), 0.24, mat_gold)
+	return root
+
+
+func _create_lightning_pillar_visual(idx: int) -> Node3D:
+	var root := Node3D.new()
+	root.name = "ZeusLightningPillar_%d" % idx
+	var mat_marble := make_mat(Color(0.94, 0.91, 0.85), 0.50, 0.08)
+	var mat_gold := make_mat(Color(0.98, 0.82, 0.26), 0.22, 0.88, Color(0.98, 0.78, 0.20), 0.45)
+	var mat_cyan := make_mat(Color(0.32, 0.94, 1.0), 0.12, 0.15, Color(0.24, 0.90, 1.0), 2.8)
+	var mat_bolt := make_mat(Color(1.0, 0.96, 0.58), 0.10, 0.25, Color(1.0, 0.90, 0.36), 3.0)
+
+	# Grounded marble & gilded conductor plinth
+	add_cylinder(root, Vector3(0.0, 0.22, 0.0), 0.92, 1.08, 0.95, mat_marble)
+	add_cylinder(root, Vector3(0.0, 0.72, 0.0), 0.84, 0.84, 0.14, mat_gold)
+	# Electric cyan-gold energy core & shockwave ring
+	add_cylinder(root, Vector3(0.0, 1.48, 0.0), 0.34, 0.48, 1.45, mat_cyan)
+	add_cylinder(root, Vector3(0.0, 0.92, 0.0), 1.35, 1.35, 0.10, mat_cyan)
+	# Crackling zigzag Zeus lightning bolt rising vertically
+	add_box(root, Vector3(-0.18, 1.45, 0.0), Vector3(0.20, 0.95, 0.18), mat_bolt, Vector3(0.0, 0.0, -24.0))
+	add_box(root, Vector3(0.14, 2.05, 0.0), Vector3(0.18, 0.85, 0.18), mat_bolt, Vector3(0.0, 0.0, 26.0))
+	add_prism(root, Vector3(-0.04, 2.65, 0.0), Vector3(0.42, 0.72, 0.22), mat_bolt, Vector3(0.0, 0.0, -14.0))
+	return root
 
 
 func _add_olympic_brazier(
@@ -456,7 +737,7 @@ func _add_cypress_tree(
 	mat_dark: Material,
 	mat_mid: Material
 ) -> void:
-	add_cylinder(parent, pos + Vector3(0.0, 1.2, 0.0), 0.22, 0.34, 2.4, mat_trunk)
+	add_cylinder(parent, pos + Vector3(0.0, 0.95, 0.0), 0.22, 0.38, 3.1, mat_trunk)
 	add_cylinder(parent, pos + Vector3(0.0, 2.0 + height * 0.38, 0.0), 0.25, 1.35, height * 0.78, mat_dark)
 	add_cylinder(parent, pos + Vector3(0.0, 2.4 + height * 0.56, 0.0), 0.08, 0.95, height * 0.52, mat_mid)
 
@@ -478,8 +759,8 @@ func _add_distant_temple(
 	temple.position = pos
 	parent.add_child(temple)
 
-	# Cliff pedestal + temple stylobate
-	add_box(temple, Vector3(0.0, -5.0, 0.0), Vector3(13.0, 10.0, 15.0), mat_base)
+	# Deep cliff pedestal anchored into terrain + temple stylobate
+	add_box(temple, Vector3(0.0, -8.0, 0.0), Vector3(13.2, 16.0, 15.2), mat_base)
 	add_box(temple, Vector3(0.0, 0.5, 0.0), Vector3(10.8, 1.0, 12.8), mat_col)
 	# 6 perimeter Doric columns
 	for sx in [-4.2, 4.2]:
@@ -516,8 +797,11 @@ func _build_summit_zeus_arch(
 		add_cylinder(arch, Vector3(sx - 0.65, 5.4, 0.0), 0.50, 0.62, 8.0, mat_marble)
 		add_cylinder(arch, Vector3(sx + 0.65, 5.4, 0.0), 0.50, 0.62, 8.0, mat_marble)
 		add_box(arch, Vector3(sx, 9.55, 0.0), Vector3(3.1, 0.65, 3.0), mat_gold)
-		# Giant Olympic cauldrons flanking Zeus's Arch
-		_add_olympic_brazier(arch, Vector3(sx + float(side_i) * 2.2, 0.0, 2.2), mat_bronze, mat_gold, mat_fire_outer, 1.45, mat_fire_core)
+		# Giant Olympic cauldrons flanking Zeus's Arch (grounded to exact terrain outside SummitPad)
+		var cb_x := sx + float(side_i) * 2.2
+		var cb_z := 2.2
+		var cb_y := sample_surface_y(arch.position.x + cb_x, arch.position.z + cb_z) - arch.position.y - 0.15
+		_add_olympic_brazier(arch, Vector3(cb_x, cb_y, cb_z), mat_bronze, mat_gold, mat_fire_outer, 1.45, mat_fire_core)
 		# Radiant golden summit clouds framing the Throne of Olympus
 		_add_cloud_bank(arch, Vector3(sx + float(side_i) * 8.5, -1.5, -7.0), mat_cloud_gold, 1.65)
 
