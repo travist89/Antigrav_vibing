@@ -45,7 +45,8 @@ enum PlayerState {
 
 @export_group("Sky-Launch Death")
 @export var sky_launch_duration: float = 2.1
-@export var sky_launch_up_velocity: float = 36.0
+@export var death_explosion_speed: float = 3.8
+@export var death_explosion_up_pop: float = 3.2
 
 signal stats_updated(
 	altitude: float,
@@ -86,8 +87,11 @@ var _sky_launch_timer: float = 0.0
 var _sky_launch_completed_emitted: bool = false
 var _joint_cache: Array[Dictionary] = []
 var _is_dismembered: bool = false
+var _pending_joint_reattach: bool = false
+var _last_teleport_xform: Transform3D = Transform3D.IDENTITY
 var _red_fx_root: Node3D = null
 var _red_particles: Array[Dictionary] = []
+var _physics_gibs: Array[RigidBody3D] = []
 var _red_mat: StandardMaterial3D = null
 var _red_cloud_mat: StandardMaterial3D = null
 var _red_drip_timer: float = 0.0
@@ -168,6 +172,9 @@ func _physics_process(delta: float) -> void:
 
 	if _active_wheelbarrow != null and not is_instance_valid(_active_wheelbarrow):
 		_active_wheelbarrow = null
+
+	if _pending_joint_reattach:
+		_finish_joint_reattach()
 
 	_update_red_fx(delta)
 
@@ -432,32 +439,153 @@ func trigger_sky_launch_death(reason: String) -> void:
 
 	death_sky_launch_started.emit(reason)
 
-	_apply_ragdoll_damping(0.08, 0.15, 0.3)
+	_apply_ragdoll_damping(0.25, 0.35, 0.3)
 
-	var base_vy: float = clampf(sky_launch_up_velocity, 22.0, 48.0)
-	var scatter_dir := Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0))
-	if scatter_dir.length_squared() < 0.01:
-		scatter_dir = Vector2(0.8, 0.6)
-	scatter_dir = scatter_dir.normalized() * randf_range(2.2, 4.5)
+	# Detach all 3 joints & hide attached limbs so the player pops apart into real physics pieces.
+	var explode_origin := torso.global_position if torso.global_position.is_finite() else global_position
+	_detach_rig_for_explosion()
 
-	for body in _all_bodies():
+	# Red spray burst + real RigidBody3D physics pieces for head, arms, and stubby legs.
+	spawn_red_burst(explode_origin, 26, 4.2)
+	_spawn_physics_explosion_pieces(explode_origin)
+
+	var sfx := get_node_or_null("/root/SfxManager")
+	if sfx != null and sfx.has_method("play_tumble"):
+		sfx.play_tumble(1.0)
+
+	# Very light pop on Torso, GiantThigh, BrokenShin, and GiantFoot so pieces scatter nearby & bounce.
+	var pop_out: float = clampf(death_explosion_speed, 1.0, 12.0)
+	var pop_up: float = clampf(death_explosion_up_pop, 0.5, 10.0)
+	var bodies := _all_bodies()
+	for i in range(bodies.size()):
+		var body := bodies[i]
+		if not is_instance_valid(body):
+			continue
 		body.sleeping = false
-		var body_jitter := Vector3(
-			randf_range(-1.2, 1.2),
-			randf_range(-1.5, 1.5),
-			randf_range(-1.2, 1.2)
-		)
-		var vel := Vector3(scatter_dir.x, base_vy, scatter_dir.y) + body_jitter
-		vel.y = clampf(vel.y, 22.0, 48.0)
+		var ang := (TAU * float(i) / float(maxi(1, bodies.size()))) + randf_range(-0.4, 0.4)
+		var out_spd := randf_range(pop_out * 0.45, pop_out)
+		var up_spd := randf_range(pop_up * 0.55, pop_up)
+		var vel := Vector3(cos(ang) * out_spd, up_spd, sin(ang) * out_spd)
 		if vel.is_finite():
 			body.linear_velocity = vel
-		var ang := Vector3(
-			randf_range(-7.0, 7.0),
-			randf_range(-5.0, 5.0),
-			randf_range(-8.0, 8.0)
+		var ang_vel := Vector3(
+			randf_range(-4.5, 4.5),
+			randf_range(-4.0, 4.0),
+			randf_range(-4.5, 4.5)
 		)
-		if ang.is_finite():
-			body.angular_velocity = ang
+		if ang_vel.is_finite():
+			body.angular_velocity = ang_vel
+
+
+func _detach_rig_for_explosion() -> void:
+	_pending_joint_reattach = false
+	if _is_dismembered:
+		return
+	_is_dismembered = true
+	for entry in _joint_cache:
+		var joint: Joint3D = entry.get("joint") as Joint3D
+		if is_instance_valid(joint):
+			joint.node_a = NodePath("")
+			joint.node_b = NodePath("")
+	for part_name in ["Head", "LeftArm", "RightArm", "NormalStubbyLeftLeg", "NormalStubbyRightLeg"]:
+		var part_node := torso.get_node_or_null(part_name) as Node3D
+		if is_instance_valid(part_node):
+			part_node.visible = false
+
+
+func _spawn_physics_explosion_pieces(origin: Vector3) -> void:
+	if not origin.is_finite():
+		return
+	_ensure_red_fx_nodes()
+	if not is_instance_valid(_red_fx_root):
+		return
+
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+
+	var skin_mat := StandardMaterial3D.new()
+	skin_mat.albedo_color = Color(0.88, 0.68, 0.54, 1.0)
+	skin_mat.roughness = 0.72
+
+	var linen_mat := StandardMaterial3D.new()
+	linen_mat.albedo_color = Color(0.92, 0.88, 0.78, 1.0)
+	linen_mat.roughness = 0.85
+
+	var eye_mat := StandardMaterial3D.new()
+	eye_mat.albedo_color = Color(0.98, 0.98, 0.98, 1.0)
+	eye_mat.roughness = 0.25
+
+	var gib_phys := PhysicsMaterial.new()
+	gib_phys.friction = 0.75
+	gib_phys.bounce = 0.28
+
+	var pop_out: float = clampf(death_explosion_speed, 1.0, 12.0)
+	var pop_up: float = clampf(death_explosion_up_pop, 0.5, 10.0)
+
+	# Spawn real colliding RigidBody3D pieces for Head, LeftArm, RightArm, and 2 stubby legs.
+	var piece_specs := [
+		{"name": "GibHead", "type": "head", "offset": Vector3(0.0, 0.52, 0.0), "mass": 0.9},
+		{"name": "GibLeftArm", "type": "arm", "offset": Vector3(-0.36, 0.2, 0.0), "mass": 0.6},
+		{"name": "GibRightArm", "type": "arm", "offset": Vector3(0.36, 0.2, 0.0), "mass": 0.6},
+		{"name": "GibLeftLeg", "type": "leg", "offset": Vector3(-0.2, -0.25, 0.0), "mass": 0.8},
+		{"name": "GibRightLeg", "type": "leg", "offset": Vector3(0.2, -0.25, 0.0), "mass": 0.8},
+	]
+
+	for i in range(piece_specs.size()):
+		var spec: Dictionary = piece_specs[i]
+		var rb := RigidBody3D.new()
+		rb.name = str(spec["name"])
+		rb.mass = float(spec["mass"])
+		rb.collision_layer = 0
+		rb.collision_mask = 1
+		rb.physics_material_override = gib_phys
+		rb.linear_damp = 0.25
+		rb.angular_damp = 0.35
+
+		var col := CollisionShape3D.new()
+		var mi := MeshInstance3D.new()
+		var ptype := str(spec["type"])
+		if ptype == "head":
+			var sp := SphereShape3D.new()
+			sp.radius = 0.26
+			col.shape = sp
+			var hm := SphereMesh.new()
+			hm.radius = 0.26
+			hm.height = 0.52
+			mi.mesh = hm
+			mi.material_override = skin_mat
+			# Little startled eyes on the tumbling head!
+			var em := SphereMesh.new()
+			em.radius = 0.055
+			em.height = 0.11
+			for sx in [-0.09, 0.09]:
+				var eye := MeshInstance3D.new()
+				eye.mesh = em
+				eye.material_override = eye_mat
+				eye.position = Vector3(sx, 0.05, 0.21)
+				mi.add_child(eye)
+		else:
+			var cs := CapsuleShape3D.new()
+			cs.radius = 0.11 if ptype == "arm" else 0.13
+			cs.height = 0.44
+			col.shape = cs
+			var cm := CapsuleMesh.new()
+			cm.radius = cs.radius
+			cm.height = cs.height
+			mi.mesh = cm
+			mi.material_override = skin_mat if ptype == "arm" else linen_mat
+
+		rb.add_child(col)
+		rb.add_child(mi)
+		_red_fx_root.add_child(rb)
+
+		var off: Vector3 = spec["offset"]
+		rb.global_position = origin + off
+		var ang := (TAU * float(i) / float(piece_specs.size())) + rng.randf_range(-0.4, 0.4)
+		var spd := rng.randf_range(pop_out * 0.5, pop_out * 1.15)
+		rb.linear_velocity = Vector3(cos(ang) * spd, rng.randf_range(pop_up * 0.6, pop_up * 1.2), sin(ang) * spd)
+		rb.angular_velocity = Vector3(rng.randf_range(-6.0, 6.0), rng.randf_range(-6.0, 6.0), rng.randf_range(-6.0, 6.0))
+		_physics_gibs.append(rb)
 
 
 func enter_afterlife_ferry(spawn_xform: Transform3D) -> void:
@@ -537,8 +665,10 @@ func dismember_in_water(water_center: Vector3 = Vector3.ZERO) -> void:
 			spawn_red_burst(body.global_position, 14, 4.4)
 
 
-func spawn_red_burst(origin: Vector3, count: int = 20, spread: float = 4.5) -> void:
-	## Reusable red spray/cloud burst whenever the player is ripped apart or loses a part.
+func spawn_red_burst(origin: Vector3, count: int = 24, spread: float = 4.5) -> void:
+	## Reusable red FX whenever the player is ripped apart or loses a part.
+	## On land: glossy liquid droplets that arc under gravity and stick flat to surfaces as puddles.
+	## Underwater (WATER_GRABBED): billowing crimson bubbles/clouds that disperse through the water.
 	if not origin.is_finite():
 		return
 	_ensure_red_fx_nodes()
@@ -548,52 +678,82 @@ func spawn_red_burst(origin: Vector3, count: int = 20, spread: float = 4.5) -> v
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
 
-	var drop_mesh := SphereMesh.new()
-	drop_mesh.radius = 0.11
-	drop_mesh.height = 0.22
+	var in_water := _player_state == PlayerState.WATER_GRABBED
 
-	var cloud_mesh := SphereMesh.new()
-	cloud_mesh.radius = 0.28
-	cloud_mesh.height = 0.56
+	var drop_mesh := SphereMesh.new()
+	drop_mesh.radius = 0.055
+	drop_mesh.height = 0.11
+	drop_mesh.radial_segments = 8
+	drop_mesh.rings = 4
+
+	var bubble_mesh := SphereMesh.new()
+	bubble_mesh.radius = 0.22
+	bubble_mesh.height = 0.44
+	bubble_mesh.radial_segments = 10
+	bubble_mesh.rings = 6
+
+	var puddle_mesh := CylinderMesh.new()
+	puddle_mesh.top_radius = 0.16
+	puddle_mesh.bottom_radius = 0.18
+	puddle_mesh.height = 0.016
+	puddle_mesh.radial_segments = 10
+
+	# Cap total active particles for smooth frame rates during repeated splatters.
+	while _red_particles.size() > 260:
+		var oldest := _red_particles[0]
+		var old_node: Node = oldest.get("node") as Node
+		if is_instance_valid(old_node):
+			old_node.queue_free()
+		_red_particles.remove_at(0)
 
 	for i in range(maxi(1, count)):
-		var is_cloud := (i % 4 == 0)
+		var is_water_bubble := in_water
 		var mi := MeshInstance3D.new()
-		mi.mesh = cloud_mesh if is_cloud else drop_mesh
-		mi.material_override = _red_cloud_mat if is_cloud else _red_mat
+		mi.mesh = bubble_mesh if is_water_bubble else drop_mesh
+		mi.material_override = _red_cloud_mat if is_water_bubble else _red_mat
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_red_fx_root.add_child(mi)
-		var jitter := Vector3(rng.randf_range(-0.22, 0.22), rng.randf_range(-0.12, 0.22), rng.randf_range(-0.22, 0.22))
+		var jitter := Vector3(rng.randf_range(-0.18, 0.18), rng.randf_range(-0.10, 0.18), rng.randf_range(-0.18, 0.18))
 		mi.global_position = origin + jitter
 		var ang := rng.randf_range(0.0, TAU)
-		var spd := rng.randf_range(0.6, spread * (0.45 if is_cloud else 1.0))
-		var vel := Vector3(cos(ang) * spd, rng.randf_range(0.8, spread * (0.35 if is_cloud else 0.95)), sin(ang) * spd)
+		var spd := rng.randf_range(0.5, spread * (0.55 if is_water_bubble else 1.0))
+		var vel := Vector3(
+			cos(ang) * spd,
+			rng.randf_range(-0.4, spread * 0.45) if is_water_bubble else rng.randf_range(1.2, spread * 1.15),
+			sin(ang) * spd
+		)
+		var base_sc := rng.randf_range(0.65, 1.35)
+		mi.scale = Vector3.ONE * base_sc
 		_red_particles.append({
 			"node": mi,
+			"puddle_mesh": puddle_mesh,
 			"vel": vel,
-			"is_cloud": is_cloud,
+			"is_water_bubble": is_water_bubble,
+			"stuck": false,
+			"stick_age": 0.0,
 			"age": 0.0,
-			"max_age": rng.randf_range(2.4, 4.2) if is_cloud else rng.randf_range(1.6, 3.0),
-			"base_scale": rng.randf_range(0.75, 1.45),
+			"max_age": rng.randf_range(2.6, 4.4) if is_water_bubble else rng.randf_range(5.5, 9.0),
+			"base_scale": base_sc,
+			"splat_radius": rng.randf_range(0.75, 1.85),
 		})
 
 
 func _ensure_red_fx_nodes() -> void:
 	if _red_mat == null:
 		_red_mat = StandardMaterial3D.new()
-		_red_mat.albedo_color = Color(0.92, 0.03, 0.05, 1.0)
-		_red_mat.emission_enabled = true
-		_red_mat.emission = Color(0.78, 0.02, 0.04, 1.0)
-		_red_mat.emission_energy_multiplier = 1.65
-		_red_mat.roughness = 0.2
+		_red_mat.albedo_color = Color(0.58, 0.015, 0.025, 0.94)
+		_red_mat.roughness = 0.08
+		_red_mat.metallic = 0.05
+		_red_mat.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
+		_red_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	if _red_cloud_mat == null:
 		_red_cloud_mat = StandardMaterial3D.new()
-		_red_cloud_mat.albedo_color = Color(0.76, 0.02, 0.04, 0.62)
+		_red_cloud_mat.albedo_color = Color(0.72, 0.02, 0.035, 0.62)
 		_red_cloud_mat.emission_enabled = true
-		_red_cloud_mat.emission = Color(0.62, 0.01, 0.03, 1.0)
-		_red_cloud_mat.emission_energy_multiplier = 1.15
+		_red_cloud_mat.emission = Color(0.55, 0.01, 0.025, 1.0)
+		_red_cloud_mat.emission_energy_multiplier = 1.05
 		_red_cloud_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_red_cloud_mat.roughness = 0.85
+		_red_cloud_mat.roughness = 0.65
 	if not is_instance_valid(_red_fx_root):
 		_red_fx_root = Node3D.new()
 		_red_fx_root.name = "RedFxRoot"
@@ -603,14 +763,17 @@ func _ensure_red_fx_nodes() -> void:
 func _update_red_fx(delta: float) -> void:
 	if _is_dismembered:
 		_red_drip_timer += delta
-		if _red_drip_timer >= 0.22:
+		if _red_drip_timer >= 0.14:
 			_red_drip_timer = 0.0
 			for body in _all_bodies():
 				if is_instance_valid(body) and body.global_position.is_finite():
-					spawn_red_burst(body.global_position, 4, 2.2)
+					spawn_red_burst(body.global_position, 3, 2.4)
 
 	if _red_particles.is_empty():
 		return
+
+	var space_state: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state if get_world_3d() != null else null
+	var in_water := _player_state == PlayerState.WATER_GRABBED
 
 	var i := _red_particles.size() - 1
 	while i >= 0:
@@ -626,26 +789,84 @@ func _update_red_fx(delta: float) -> void:
 			continue
 
 		rec["age"] = age
-		var vel: Vector3 = rec["vel"]
-		var is_cloud: bool = bool(rec["is_cloud"])
-		if is_cloud:
-			vel *= maxf(0.0, 1.0 - delta * 2.2)
-			vel.y += 0.18 * delta
-			var t := age / max_age
-			var sc := float(rec["base_scale"]) * (0.7 + t * 2.4)
-			node.scale = Vector3.ONE * sc
-		else:
-			vel.y -= 7.2 * delta
-			vel.x *= maxf(0.0, 1.0 - delta * 0.9)
-			vel.z *= maxf(0.0, 1.0 - delta * 0.9)
-			var t2 := age / max_age
-			var sc2 := float(rec["base_scale"]) * maxf(0.15, 1.0 - t2 * 0.65)
-			node.scale = Vector3.ONE * sc2
 
-		rec["vel"] = vel
-		var next_pos := node.global_position + vel * delta
-		if next_pos.is_finite():
-			node.global_position = next_pos
+		if bool(rec.get("is_water_bubble", false)):
+			# Billowing crimson bubbles/clouds dispersing in the underwater current.
+			var bvel: Vector3 = rec["vel"]
+			bvel *= maxf(0.0, 1.0 - delta * 2.1)
+			bvel.y += 0.22 * delta
+			rec["vel"] = bvel
+			var bpos := node.global_position + bvel * delta
+			if bpos.is_finite():
+				node.global_position = bpos
+			var bt := age / max_age
+			var bsc := float(rec["base_scale"]) * (0.65 + bt * 2.2)
+			node.scale = Vector3.ONE * bsc
+			i -= 1
+			continue
+
+		if bool(rec["stuck"]):
+			# Gently spread the liquid puddle on the surface over the first 0.35s, then stay stuck.
+			var stick_age: float = float(rec["stick_age"]) + delta
+			rec["stick_age"] = stick_age
+			var spread_t := clampf(stick_age / 0.35, 0.0, 1.0)
+			var r := float(rec["splat_radius"]) * lerpf(0.45, 1.0, 1.0 - pow(1.0 - spread_t, 2.0))
+			node.scale = Vector3(r, 1.0, r)
+			i -= 1
+			continue
+
+		var vel: Vector3 = rec["vel"]
+		if in_water:
+			vel.y -= 5.2 * delta
+			vel *= maxf(0.0, 1.0 - delta * 2.2)
+		else:
+			vel.y -= 18.0 * delta
+			vel.x *= maxf(0.0, 1.0 - delta * 0.25)
+			vel.z *= maxf(0.0, 1.0 - delta * 0.25)
+
+		var prev_pos := node.global_position
+		var next_pos := prev_pos + vel * delta
+
+		# Raycast to stick liquid droplets onto ground, rocks, boat deck, or riverbed!
+		var hit_surface := false
+		if space_state != null and prev_pos.is_finite() and next_pos.is_finite() and prev_pos.distance_squared_to(next_pos) > 0.0001:
+			var query := PhysicsRayQueryParameters3D.create(prev_pos, next_pos, 1)
+			var hit := space_state.intersect_ray(query)
+			if not hit.is_empty():
+				hit_surface = true
+				var hit_pos: Vector3 = hit["position"]
+				var hit_norm: Vector3 = (hit["normal"] as Vector3).normalized()
+				if hit_pos.is_finite() and hit_norm.is_finite() and hit_norm.length_squared() > 0.5:
+					node.mesh = rec["puddle_mesh"]
+					node.global_position = hit_pos + hit_norm * 0.012
+					# Align puddle cylinder's Y-axis with the surface normal.
+					var up := Vector3.UP
+					if absf(hit_norm.dot(up)) > 0.99:
+						node.global_transform.basis = Basis.IDENTITY if hit_norm.y > 0.0 else Basis(Vector3.RIGHT, PI)
+					else:
+						var right := hit_norm.cross(up).normalized()
+						var fwd := right.cross(hit_norm).normalized()
+						node.global_transform.basis = Basis(right, hit_norm, fwd)
+					var r0 := float(rec["splat_radius"]) * 0.45
+					node.scale = Vector3(r0, 1.0, r0)
+					rec["stuck"] = true
+					rec["vel"] = Vector3.ZERO
+
+		if not hit_surface:
+			rec["vel"] = vel
+			if next_pos.is_finite():
+				node.global_position = next_pos
+			# Stretch flying liquid droplet slightly along its velocity vector for realistic splash look.
+			var spd := vel.length()
+			var bs := float(rec["base_scale"])
+			if spd > 0.6:
+				var stretch := clampf(1.0 + spd * 0.18, 1.0, 2.8)
+				var vdir := vel / spd
+				var ref_up := Vector3.RIGHT if absf(vdir.y) > 0.92 else Vector3.UP
+				var x_ax := ref_up.cross(vdir).normalized()
+				var z_ax := vdir.cross(x_ax).normalized()
+				node.global_transform.basis = Basis(x_ax * bs * 0.75, vdir * bs * stretch, z_ax * bs * 0.75)
+
 		i -= 1
 
 
@@ -656,6 +877,10 @@ func _clear_red_fx() -> void:
 		if is_instance_valid(node):
 			node.queue_free()
 	_red_particles.clear()
+	for gib in _physics_gibs:
+		if is_instance_valid(gib):
+			gib.queue_free()
+	_physics_gibs.clear()
 	if is_instance_valid(_red_fx_root):
 		for child in _red_fx_root.get_children():
 			child.queue_free()
@@ -670,6 +895,7 @@ func _cache_rig_joints() -> void:
 				"joint": joint,
 				"node_a": joint.node_a,
 				"node_b": joint.node_b,
+				"spawn_xform": joint.global_transform,
 			})
 
 
@@ -682,6 +908,16 @@ func _restore_dismembered_parts() -> void:
 		var part_node := torso.get_node_or_null(part_name) as Node3D
 		if is_instance_valid(part_node):
 			part_node.visible = true
+	# Defer joint re-attachment by 1 physics frame so Jolt commits teleported transforms first.
+	_pending_joint_reattach = true
+
+
+func _finish_joint_reattach() -> void:
+	_pending_joint_reattach = false
+	if _is_dismembered:
+		return
+	# Re-snap all bodies & joints to their exact aligned spawn transforms before connecting joints (zero 450m pivot!).
+	_teleport_rig_to(_last_teleport_xform, Vector3.ZERO)
 	for entry in _joint_cache:
 		var joint: Joint3D = entry.get("joint") as Joint3D
 		if is_instance_valid(joint):
@@ -721,11 +957,20 @@ func respawn_to_hill_start() -> void:
 func _teleport_rig_to(target_torso_xform: Transform3D, initial_vel: Vector3) -> void:
 	var base_torso_xform: Transform3D = _spawn_transforms.get(torso, torso.global_transform)
 	var safe_target: Transform3D = target_torso_xform if target_torso_xform.is_finite() else base_torso_xform
+	_last_teleport_xform = safe_target
 	var delta_xform: Transform3D = safe_target * base_torso_xform.inverse()
 	var safe_vel: Vector3 = initial_vel if initial_vel.is_finite() else Vector3.ZERO
 
 	if _torso_mat != null:
 		_torso_mat.friction = 0.75
+
+	# Keep all 3 Joint3D nodes co-located with the teleported rig so re-attaching them never creates a 450m pivot!
+	for entry in _joint_cache:
+		var joint: Joint3D = entry.get("joint") as Joint3D
+		if is_instance_valid(joint):
+			var j_xform: Transform3D = delta_xform * (entry["spawn_xform"] as Transform3D)
+			if j_xform.is_finite():
+				joint.global_transform = j_xform
 
 	for body in _all_bodies():
 		var rel_xform: Transform3D = _spawn_transforms.get(body, body.global_transform)
