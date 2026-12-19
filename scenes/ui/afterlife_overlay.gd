@@ -19,11 +19,15 @@ const FADE_COLOR_CLEAR := Color(0.05, 0.035, 0.015, 0.0)
 @onready var osiris_dialogue_label: Label = %OsirisDialogueLabel
 @onready var ferry_hint_label: Label = %FerryHintLabel
 
+var whiteout_rect: ColorRect = null
+
 var _fade_tween: Tween = null
+var _whiteout_tween: Tween = null
 
 
 func _ready() -> void:
 	visible = false
+	_ensure_whiteout_rect()
 	_enforce_mouse_ignore(self)
 	if death_title_label != null:
 		death_title_label.text = DEFAULT_DEATH_TITLE
@@ -32,6 +36,28 @@ func _ready() -> void:
 	if fade_rect != null:
 		fade_rect.color = FADE_COLOR_CLEAR
 		fade_rect.visible = false
+	if whiteout_rect != null:
+		whiteout_rect.color = Color(1.0, 1.0, 1.0, 0.0)
+		whiteout_rect.visible = false
+
+
+func _ensure_whiteout_rect() -> void:
+	if is_instance_valid(whiteout_rect):
+		return
+	var parent_node: Node = overlay_root if is_instance_valid(overlay_root) else self
+	var existing := parent_node.get_node_or_null("WhiteoutRect") as ColorRect
+	if is_instance_valid(existing):
+		whiteout_rect = existing
+		return
+	whiteout_rect = ColorRect.new()
+	whiteout_rect.name = "WhiteoutRect"
+	whiteout_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	whiteout_rect.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	whiteout_rect.grow_vertical = Control.GROW_DIRECTION_BOTH
+	whiteout_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	whiteout_rect.color = Color(1.0, 1.0, 1.0, 0.0)
+	whiteout_rect.visible = false
+	parent_node.add_child(whiteout_rect)
 
 
 func _enforce_mouse_ignore(node: Node) -> void:
@@ -42,6 +68,7 @@ func _enforce_mouse_ignore(node: Node) -> void:
 
 
 func show_death_banner(reason: String) -> void:
+	set_whiteout_alpha(0.0)
 	visible = true
 	if death_title_label != null:
 		death_title_label.text = DEFAULT_DEATH_TITLE
@@ -65,6 +92,7 @@ func set_osiris_dialogue(line: String) -> void:
 
 
 func play_fade_in(duration: float = 0.6) -> void:
+	set_whiteout_alpha(0.0)
 	visible = true
 	if _fade_tween != null and _fade_tween.is_valid():
 		_fade_tween.kill()
@@ -93,13 +121,77 @@ func _on_fade_finished() -> void:
 		fade_rect.color = FADE_COLOR_CLEAR
 
 
+func set_whiteout_alpha(alpha: float) -> void:
+	_ensure_whiteout_rect()
+	if _whiteout_tween != null and _whiteout_tween.is_valid():
+		_whiteout_tween.kill()
+		_whiteout_tween = null
+	if not is_instance_valid(whiteout_rect):
+		return
+	var clamped := clampf(alpha, 0.0, 1.0)
+	whiteout_rect.color = Color(1.0, 1.0, 1.0, clamped)
+	whiteout_rect.visible = clamped > 0.001
+	if clamped > 0.001:
+		visible = true
+
+
+func play_whiteout_fade_out(duration: float = 1.1) -> void:
+	_ensure_whiteout_rect()
+	if _fade_tween != null and _fade_tween.is_valid():
+		_fade_tween.kill()
+		_fade_tween = null
+	if _whiteout_tween != null and _whiteout_tween.is_valid():
+		_whiteout_tween.kill()
+		_whiteout_tween = null
+
+	if fade_rect != null:
+		fade_rect.color = FADE_COLOR_CLEAR
+		fade_rect.visible = false
+	if banner_panel != null:
+		banner_panel.visible = false
+	if dialogue_panel != null:
+		dialogue_panel.visible = false
+
+	if not is_instance_valid(whiteout_rect):
+		visible = false
+		return
+
+	if duration <= 0.0 or not is_inside_tree():
+		whiteout_rect.color = Color(1.0, 1.0, 1.0, 0.0)
+		whiteout_rect.visible = false
+		visible = false
+		return
+
+	visible = true
+	whiteout_rect.visible = true
+	whiteout_rect.color = Color(1.0, 1.0, 1.0, 1.0)
+	_whiteout_tween = create_tween()
+	_whiteout_tween.set_trans(Tween.TRANS_CUBIC)
+	_whiteout_tween.set_ease(Tween.EASE_OUT)
+	_whiteout_tween.tween_property(whiteout_rect, "color", Color(1.0, 1.0, 1.0, 0.0), duration)
+	_whiteout_tween.finished.connect(_on_whiteout_fade_out_finished)
+
+
+func _on_whiteout_fade_out_finished() -> void:
+	if is_instance_valid(whiteout_rect):
+		whiteout_rect.color = Color(1.0, 1.0, 1.0, 0.0)
+		whiteout_rect.visible = false
+	visible = false
+
+
 func hide_overlay() -> void:
 	if _fade_tween != null and _fade_tween.is_valid():
 		_fade_tween.kill()
 		_fade_tween = null
+	if _whiteout_tween != null and _whiteout_tween.is_valid():
+		_whiteout_tween.kill()
+		_whiteout_tween = null
 	if fade_rect != null:
 		fade_rect.color = FADE_COLOR_CLEAR
 		fade_rect.visible = false
+	if is_instance_valid(whiteout_rect):
+		whiteout_rect.color = Color(1.0, 1.0, 1.0, 0.0)
+		whiteout_rect.visible = false
 	visible = false
 
 

@@ -38,6 +38,13 @@ uniform float horizon_haze_falloff : hint_range(1.0, 30.0) = 11.0;
 uniform float heat_shimmer_strength : hint_range(0.0, 0.005) = 0.00045;
 uniform float heat_shimmer_speed : hint_range(0.0, 10.0) = 2.2;
 
+// --- Layer 4: Opt-in Horizon Blur & Drifting Ground-Level Mist (leaves Egypt untouched by default) ---
+uniform bool blur_below_horizon = false;
+uniform float ground_blur_lod : hint_range(0.0, 9.0) = 6.2;
+uniform float ground_mist_strength : hint_range(0.0, 1.0) = 0.88;
+uniform vec3 ground_mist_color : source_color = vec3(0.55, 0.62, 0.70);
+uniform float ground_mist_speed : hint_range(-0.1, 0.1) = 0.012;
+
 vec3 get_sun_direction() {
 	if (use_scene_sun_direction) {
 		return normalize(LIGHT0_DIRECTION);
@@ -63,7 +70,10 @@ void sky() {
 	}
 
 	// --- Layer 1: 6-Face 4K Cubemap (zero flips, canonical EYEDIR) ---
-	vec3 sky_col = texture(base_cubemap, sample_dir).rgb * sky_energy;
+	float below_mask = blur_below_horizon ? (1.0 - smoothstep(-0.10, 0.10, dir.y)) : 0.0;
+	vec3 sky_col = (blur_below_horizon && below_mask > 0.001)
+		? textureLod(base_cubemap, sample_dir, below_mask * ground_blur_lod).rgb * sky_energy
+		: texture(base_cubemap, sample_dir).rgb * sky_energy;
 
 	float cos_theta = dot(dir, sun_dir);
 	float sun_cos = max(cos_theta, 0.0);
@@ -125,6 +135,25 @@ void sky() {
 		float haze_warmth = 1.0 + pow(sun_cos, 3.0) * 0.28;
 		float haze_mix = clamp(haze_band * horizon_haze_strength, 0.0, 0.82);
 		sky_col = mix(sky_col, horizon_haze_color * haze_warmth * sky_energy, haze_mix);
+	}
+
+	// --- Layer 4: Soft Moving Below-Horizon Mist Sea (strictly below horizon, feathered transition) ---
+	if (blur_below_horizon && ground_mist_strength > 0.001 && dir.y < 0.03) {
+		float az_u = atan(dir.x, -dir.z) / (2.0 * 3.14159265) + 0.5;
+		float elev_v = clamp((dir.y + 0.35) * 2.0, 0.0, 1.0);
+		vec2 m_uv1 = vec2(az_u * 3.0 + TIME * ground_mist_speed, elev_v * 0.85 + TIME * ground_mist_speed * 0.20);
+		vec2 m_uv2 = vec2(az_u * 5.5 - TIME * ground_mist_speed * 0.78 + 0.31, elev_v * 1.25 - TIME * ground_mist_speed * 0.16 + 0.17);
+		float m1 = texture(cloud_layer, m_uv1).a;
+		float m2 = texture(cloud_layer, m_uv2).a;
+		float mist_wisp = clamp(m1 * 0.68 + m2 * 0.52, 0.0, 1.0);
+
+		float wisp_band = (1.0 - smoothstep(-0.12, 0.02, dir.y)) * mist_wisp * 0.85;
+		float deep_mist = (1.0 - smoothstep(-0.18, -0.01, dir.y));
+		float mist_mix = clamp(max(deep_mist, wisp_band) * ground_mist_strength, 0.0, 0.98);
+
+		vec3 mist_tint = mix(horizon_haze_color, ground_mist_color, clamp(-dir.y * 4.0 + 0.35, 0.0, 1.0));
+		mist_tint *= (0.82 + mist_wisp * 0.36) * sky_energy;
+		sky_col = mix(sky_col, mist_tint, mist_mix);
 	}
 
 	COLOR = max(sky_col, vec3(0.0));
