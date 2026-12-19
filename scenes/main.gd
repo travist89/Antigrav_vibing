@@ -19,6 +19,8 @@ const ArtManagerScript = preload("res://scenes/art/art_manager.gd")
 
 var _art_manager: Variant = null
 var _active_art_index: int = 7
+var _active_prototype_index: int = 1
+var _active_age_stage: int = PrototypeManager.AgeStage.MIDDLE_AGE
 var _art_defaults_captured: bool = false
 var _in_respawn: bool = false
 var _duat_env: Environment = null
@@ -109,8 +111,30 @@ func _set_floating_switchers_visible(show_panels: bool) -> void:
 		art_switcher.visible = show_panels
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey:
+		var ke := event as InputEventKey
+		if ke.pressed and not ke.echo and ke.keycode == KEY_Y:
+			var next_stage := PrototypeManager.AgeStage.YOUNG if _active_age_stage != PrototypeManager.AgeStage.YOUNG else PrototypeManager.AgeStage.MIDDLE_AGE
+			_set_age_stage(next_stage)
+			get_viewport().set_input_as_handled()
+
+
+func _set_age_stage(stage: int) -> void:
+	_active_age_stage = stage
+	if player != null and player.has_method("set_age_stage"):
+		var ctrl_info: Dictionary = player.set_age_stage(_active_age_stage)
+		if hud != null:
+			hud.set_controls_help(str(ctrl_info.get("name", "")), str(ctrl_info.get("help", "")))
+	_on_prototype_selected(_active_prototype_index)
+	if hud != null and hud.has_method("show_transient_alert"):
+		var label := "YOUNG STAGE (NO 3RD LEG — WALK & CRAWL)" if _active_age_stage == PrototypeManager.AgeStage.YOUNG else "MIDDLE AGE STAGE (GIANT 3RD LEG)"
+		hud.show_transient_alert(label)
+
+
 func _on_prototype_selected(index: int) -> void:
-	var info: Dictionary = PrototypeManager.apply_prototype(player, index)
+	_active_prototype_index = index
+	var info: Dictionary = PrototypeManager.apply_prototype(player, index, _active_age_stage)
 	if switcher != null:
 		switcher.set_active_prototype(index, str(info.get("name", "")), str(info.get("tagline", "")))
 	if debug_menu != null:
