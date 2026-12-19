@@ -5,6 +5,8 @@ signal prototype_requested(index: int)
 signal age_model_requested(age_stage: int, model_index: int)
 signal art_style_requested(index: int)
 signal floating_switchers_toggled(show_panels: bool)
+signal level_requested(index: int)
+signal milestone_warp_requested(pos: Vector3, title: String)
 
 const WEATHER_NAMES: Array[String] = [
 	"Clear",
@@ -75,6 +77,7 @@ var _active_control: int = 0
 var _active_model: int = 1
 var _active_age_stage: int = 1
 var _active_art: int = 7
+var _active_level: int = 0
 var _show_floating_switchers: bool = false
 
 var _base_thigh_mass: float = 5.0
@@ -106,6 +109,10 @@ var _young_model_buttons: Array[Button] = []
 var _model_buttons: Array[Button] = []
 var _art_buttons: Array[Button] = []
 var _art_grid: GridContainer = null
+var _level_buttons: Array[Button] = []
+var _level_grid: GridContainer = null
+var _milestone_hbox: HBoxContainer = null
+var _milestone_hint_label: Label = null
 
 var _floating_check: CheckButton = null
 var _mute_check: CheckButton = null
@@ -254,7 +261,7 @@ func _build_ui() -> void:
 	pill_hbox.add_child(_fps_label)
 
 	_toggle_btn = Button.new()
-	_toggle_btn.text = "Debug & Tuning Console [~ / F12]"
+	_toggle_btn.text = "Levels & Debug Console [~ / F12]"
 	_toggle_btn.focus_mode = Control.FOCUS_NONE
 	_toggle_btn.pressed.connect(_toggle_drawer)
 	pill_hbox.add_child(_toggle_btn)
@@ -284,6 +291,7 @@ func _build_ui() -> void:
 	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	main_vbox.add_child(tabs)
 
+	tabs.add_child(_build_levels_tab())
 	tabs.add_child(_build_physics_tab())
 	tabs.add_child(_build_world_tab())
 	tabs.add_child(_build_controls_tab())
@@ -311,6 +319,97 @@ func _build_ui() -> void:
 	close_btn.focus_mode = Control.FOCUS_NONE
 	close_btn.pressed.connect(_toggle_drawer)
 	footer.add_child(close_btn)
+
+
+func _build_levels_tab() -> ScrollContainer:
+	var scroll := ScrollContainer.new()
+	scroll.name = "Levels (0-10)"
+
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_theme_constant_override("separation", 6)
+	scroll.add_child(box)
+
+	var hdr := Label.new()
+	hdr.text = "11 Sisyphus Hills [PgUp / PgDn to cycle live] — Pick any climb:"
+	hdr.add_theme_font_size_override("font_size", 12)
+	box.add_child(hdr)
+
+	_level_grid = GridContainer.new()
+	_level_grid.columns = 2
+	_level_grid.add_theme_constant_override("h_separation", 6)
+	_level_grid.add_theme_constant_override("v_separation", 5)
+	box.add_child(_level_grid)
+
+	var sep := HSeparator.new()
+	box.add_child(sep)
+
+	_milestone_hint_label = Label.new()
+	_milestone_hint_label.text = "Quick Milestone Sightseeing Warp (select Levels 1-10 to jump to any Mascot):"
+	_milestone_hint_label.add_theme_font_size_override("font_size", 12)
+	box.add_child(_milestone_hint_label)
+
+	_milestone_hbox = HBoxContainer.new()
+	_milestone_hbox.add_theme_constant_override("separation", 6)
+	box.add_child(_milestone_hbox)
+
+	return scroll
+
+
+func set_level_catalog(level_labels: Array[String]) -> void:
+	if _level_grid == null:
+		return
+	for child: Node in _level_grid.get_children():
+		child.queue_free()
+	_level_buttons.clear()
+
+	for i: int in range(level_labels.size()):
+		var btn := Button.new()
+		btn.text = level_labels[i]
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var idx: int = i
+		btn.pressed.connect(func() -> void:
+			_active_level = idx
+			level_requested.emit(idx)
+			_refresh_highlights()
+		)
+		_level_grid.add_child(btn)
+		_level_buttons.append(btn)
+	_refresh_highlights()
+
+
+func sync_level_selection(level_idx: int, milestones: Array[Dictionary]) -> void:
+	_active_level = level_idx
+	_refresh_highlights()
+	if _milestone_hbox == null:
+		return
+	for child: Node in _milestone_hbox.get_children():
+		child.queue_free()
+
+	if milestones.is_empty():
+		if _milestone_hint_label != null:
+			_milestone_hint_label.text = "Egypt Pyramid active — select Levels 1-10 above for Milestone Mascot warps!"
+		return
+
+	if _milestone_hint_label != null:
+		_milestone_hint_label.text = "Jump straight to any Milestone Landmark & Mascot:"
+
+	for m: Dictionary in milestones:
+		var m_idx: int = int(m.get("index", 1))
+		var m_title: String = str(m.get("title", "M%d" % m_idx))
+		var m_pos: Vector3 = m.get("pos", Vector3.ZERO)
+		var is_summit: bool = float(m.get("progress", 0.0)) >= 0.99
+		var btn := Button.new()
+		btn.text = "SUMMIT" if is_summit else "M%d" % m_idx
+		btn.tooltip_text = m_title
+		btn.focus_mode = Control.FOCUS_NONE
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.pressed.connect(func() -> void:
+			milestone_warp_requested.emit(m_pos, m_title)
+			_set_status("Warped to %s!" % m_title)
+		)
+		_milestone_hbox.add_child(btn)
 
 
 func _build_physics_tab() -> VBoxContainer:
@@ -880,6 +979,7 @@ func _on_copy_config() -> void:
 
 
 func _refresh_highlights() -> void:
+	_apply_btn_list_highlight(_level_buttons, _active_level)
 	_apply_btn_list_highlight(_weather_buttons, _weather_index)
 	_apply_btn_list_highlight(_control_buttons, _active_control)
 	_apply_btn_list_highlight(_young_model_buttons, _active_model if _active_age_stage == 0 else -1)

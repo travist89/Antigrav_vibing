@@ -1,0 +1,559 @@
+extends "res://scenes/levels/sisyphus_level_base.gd"
+
+## Level 9 — Mars: Olympus Mons
+## Tallest Mountain in the Solar System — 640m of rusty terracotta Martian megaslope,
+## geodesic hydroponic biodomes, spinning deep-space radar relays, solar-farm gates,
+## floating Phobos & Deimos moons, and ROVR-9 the Googly-Eyed Mars Rover!
+
+var _spinning_dishes: Array[Node3D] = []
+var _beacon_orbs: Array[Node3D] = []
+var _anim_time: float = 0.0
+
+
+static func get_level_info() -> Dictionary:
+	return {
+		"id": "mars_olympus_mons",
+		"name": "9. Mars: Olympus Mons",
+		"subtitle": "Tallest Mountain in the Solar System — 640m of rusty Martian megaslope!",
+		"mascot_name": "ROVR-9",
+		"length_m": 640,
+		"height_m": 225,
+	}
+
+
+func _build_level() -> void:
+	_spinning_dishes.clear()
+	_beacon_orbs.clear()
+
+	build_long_hill({
+		"length": 640.0,
+		"height": 225.0,
+		"half_width": 6.4,
+		"friction": 0.85,
+		"roughness": 0.89,
+		"metallic": 0.04,
+		"path_color": Color(0.68, 0.34, 0.22),
+		"path_stripe_color": Color(0.89, 0.69, 0.56),
+		"shoulder_color": Color(0.55, 0.23, 0.14),
+		"slope_color": Color(0.50, 0.20, 0.12),
+		"cliff_color": Color(0.31, 0.12, 0.08),
+		"pad_color": Color(0.58, 0.30, 0.21),
+		"summit_accent": Color(0.95, 0.74, 0.24),
+		"mascot_accent": Color(0.22, 0.92, 1.0),
+		"guard_curb_height": 0.38,
+		"opening_sign": "WELCOME TO OLYMPUS MONS!\n640m OF RED DUST & PURE WILLPOWER!",
+		"mascot_name": "ROVR-9",
+		"mascot_bubble_height": 3.0,
+		"milestones": [
+			{
+				"t": 0.15,
+				"title": "15% — ARES LANDING ZONE",
+				"sign_text": "ONE SMALL DRAG FOR MAN,\nONE GIANT LEG FOR MANKIND!",
+				"mascot_quote": "BEEP BOOP! TELEMETRY CONFIRMS: 100% PURE MARTIAN DETERMINATION!",
+				"cheer_quotes": [
+					"BEEP BOOP! TELEMETRY CONFIRMS: 100% PURE MARTIAN DETERMINATION!",
+					"KEEP MOVING UP 9. MARS: OLYMPUS MONS!",
+					"SISYPHUS NEVER QUIT — AND NEITHER WILL YOU!",
+					"MY SIX WHEELS ARE ENVIOUS OF THAT ONE MEGA-LEG!"
+				],
+			},
+			{
+				"t": 0.32,
+				"title": "32% — BIODOME ALPHA",
+				"sign_text": "OLYMPUS MONS IS 3X EVEREST.\nGOOD THING YOU'RE BUILT DIFFERENT!",
+				"mascot_quote": "WHIRR-CHIRP! MY SOLAR PANELS ARE CHARGED JUST WATCHING YOU CLIMB!",
+				"cheer_quotes": [
+					"WHIRR-CHIRP! MY SOLAR PANELS ARE CHARGED JUST WATCHING YOU CLIMB!",
+					"KEEP MOVING UP 9. MARS: OLYMPUS MONS!",
+					"SISYPHUS NEVER QUIT — AND NEITHER WILL YOU!",
+					"THE HYDROPONIC POTATOES INSIDE BIODOME ALPHA ARE ROOTING FOR YOU!"
+				],
+			},
+			{
+				"t": 0.5,
+				"title": "50% — RED DUST HALFWAY",
+				"sign_text": "HALFWAY UP THE SOLAR SYSTEM'S\nTALLEST MOUNTAIN!",
+				"mascot_quote": "BEEP-YAY! 320 METERS LOGGED! EARTH MISSION CONTROL IS CHEERING!",
+				"cheer_quotes": [
+					"BEEP-YAY! 320 METERS LOGGED! EARTH MISSION CONTROL IS CHEERING!",
+					"KEEP MOVING UP 9. MARS: OLYMPUS MONS!",
+					"SISYPHUS NEVER QUIT — AND NEITHER WILL YOU!",
+					"HOUSTON, WE HAVE A PROBLEM — THIS CLIMBER IS TOO UNSTOPPABLE!"
+				],
+			},
+			{
+				"t": 0.68,
+				"title": "68% — RADAR RELAY RIDGE",
+				"sign_text": "MARS GRAVITY WON'T SAVE YOU.\nPURE WILLPOWER WILL!",
+				"mascot_quote": "SIGNAL STRENGTH 10/10! YOU'RE OUT-CLIMBING EVERY ROVER EVER BUILT!",
+				"cheer_quotes": [
+					"SIGNAL STRENGTH 10/10! YOU'RE OUT-CLIMBING EVERY ROVER EVER BUILT!",
+					"KEEP MOVING UP 9. MARS: OLYMPUS MONS!",
+					"SISYPHUS NEVER QUIT — AND NEITHER WILL YOU!",
+					"PINGING EARTH: STILL CLIMBING, STILL DRAGGING, ZERO REGRETS!"
+				],
+			},
+			{
+				"t": 0.85,
+				"title": "85% — STRATOSPHERE RIM",
+				"sign_text": "THE SKY IS TURNING TO STARS!\nFINAL MARTIAN PUSH!",
+				"mascot_quote": "BEEP BOOP GO! ONLY ONE MORE RIDGE TO THE HIGHEST PEAK ON MARS!",
+				"cheer_quotes": [
+					"BEEP BOOP GO! ONLY ONE MORE RIDGE TO THE HIGHEST PEAK ON MARS!",
+					"KEEP MOVING UP 9. MARS: OLYMPUS MONS!",
+					"SISYPHUS NEVER QUIT — AND NEITHER WILL YOU!",
+					"PHOBOS AND DEIMOS HAVE FRONT-ROW SEATS FOR THIS SUMMIT!"
+				],
+			},
+		],
+		"summit_title": "OLYMPUS MONS APEX",
+		"summit_sign_text": "HIGHEST PEAK IN SPACE!\n640m MARTIAN LEGEND!",
+		"summit_mascot_quote": "BEEP-BOOP-HOORAY! MISSION ACCOMPLISHED — FIRST THIRD LEG ON MARS!",
+		"boulder_ts": [0.24, 0.41, 0.59, 0.76, 0.91],
+		"slip_ts": [0.21, 0.39, 0.57, 0.74, 0.89],
+	})
+
+
+func _process(delta: float) -> void:
+	_anim_time += delta
+	for i in range(_spinning_dishes.size()):
+		var dish := _spinning_dishes[i]
+		if is_instance_valid(dish):
+			var speed := 0.55 if (i % 2 == 0) else -0.42
+			dish.rotate_y(delta * speed)
+
+	for j in range(_beacon_orbs.size()):
+		var orb := _beacon_orbs[j]
+		if is_instance_valid(orb):
+			var pulse := 1.0 + 0.14 * sin(_anim_time * 3.4 + float(j) * 1.1)
+			orb.scale = Vector3(pulse, pulse, pulse)
+
+
+func apply_level_environment(world_env: WorldEnvironment, sun: DirectionalLight3D) -> void:
+	apply_sky_environment(world_env, sun, {
+		"sky_top": Color(0.05, 0.06, 0.19),
+		"sky_horizon": Color(0.92, 0.54, 0.44),
+		"ground_bottom": Color(0.24, 0.09, 0.06),
+		"ground_horizon": Color(0.68, 0.34, 0.24),
+		"ambient_color": Color(0.76, 0.48, 0.41),
+		"ambient_energy": 0.68,
+		"fog_enabled": true,
+		"fog_color": Color(0.84, 0.48, 0.38),
+		"fog_density": 0.0017,
+		"fog_aerial": 0.48,
+		"sun_color": Color(1.0, 0.86, 0.74),
+		"sun_energy": 1.38,
+		"sun_rot_deg": Vector3(-34.0, 32.0, 0.0),
+		"glow_intensity": 0.62,
+		"glow_bloom": 0.20,
+		"sky_energy": 1.08,
+	})
+
+
+func _eval_center_x(t: float) -> float:
+	return sin(t * TAU * 1.9) * 26.0 - sin(t * TAU * 0.65) * 12.0
+
+
+func _eval_height_curve(t: float) -> float:
+	return lerpf(t, pow(t, 1.16), 0.62)
+
+
+func _create_mascot_visual(milestone_idx: int) -> Node3D:
+	# ROVR-9 the Googly-Eyed Mars Rover:
+	# Gold-foil rectangular chassis on 6 chunky dark wheels, sleek mast neck,
+	# camera head with TWO huge goofy white-and-black googly eyes, waving blue
+	# solar-panel arms, and a glowing cyan heart antenna. Feet/wheels at y = 0, facing +Z.
+	var root := Node3D.new()
+	root.name = "ROVR9Visual"
+
+	var gold_foil_mat := make_mat(Color(0.95, 0.76, 0.24), 0.30, 0.78)
+	var dark_wheel_mat := make_mat(Color(0.14, 0.15, 0.18), 0.86, 0.22)
+	var strut_mat := make_mat(Color(0.32, 0.35, 0.40), 0.42, 0.68)
+	var white_shell_mat := make_mat(Color(0.94, 0.95, 0.97), 0.38, 0.14)
+	var solar_blue_mat := make_mat(Color(0.09, 0.26, 0.66), 0.22, 0.58, Color(0.08, 0.24, 0.65), 0.18)
+	var eye_white_mat := make_mat(Color(0.99, 0.99, 1.0), 0.18, 0.0)
+	var pupil_black_mat := make_mat(Color(0.04, 0.04, 0.06), 0.12, 0.1)
+	var heart_glow := 1.65 + float(milestone_idx) * 0.32
+	var cyan_heart_mat := make_mat(Color(0.28, 0.96, 1.0), 0.15, 0.1, Color(0.20, 0.94, 1.0), heart_glow)
+
+	# 1-6. Six chunky dark rover wheels resting cleanly on y = 0 (radius 0.22 -> center y = 0.22)
+	var wheel_zs: Array[float] = [-0.44, 0.0, 0.44]
+	for side_sign in [-1.0, 1.0]:
+		for wz in wheel_zs:
+			add_cylinder(
+				root,
+				Vector3(side_sign * 0.58, 0.22, wz),
+				0.22,
+				0.22,
+				0.18,
+				dark_wheel_mat,
+				Vector3(0.0, 0.0, 90.0)
+			)
+
+	# 7-8. Rocker-bogie suspension rails
+	add_box(root, Vector3(-0.46, 0.36, 0.0), Vector3(0.10, 0.11, 1.02), strut_mat)
+	add_box(root, Vector3(0.46, 0.36, 0.0), Vector3(0.10, 0.11, 1.02), strut_mat)
+
+	# 9. Gold-foil rectangular rover chassis body
+	add_box(root, Vector3(0.0, 0.67, 0.0), Vector3(0.92, 0.48, 1.08), gold_foil_mat)
+
+	# 10. White thermal upper deck
+	add_box(root, Vector3(0.0, 0.95, -0.02), Vector3(0.80, 0.09, 0.94), white_shell_mat)
+
+	# 11-12. Waving blue solar-panel arms (raised even higher at later milestones!)
+	var wave_angle := 26.0 + float(milestone_idx % 3) * 8.0
+	add_box(root, Vector3(-0.78, 0.89, 0.04), Vector3(0.66, 0.05, 0.44), solar_blue_mat, Vector3(10.0, 0.0, -wave_angle))
+	add_box(root, Vector3(0.78, 0.89, 0.04), Vector3(0.66, 0.05, 0.44), solar_blue_mat, Vector3(10.0, 0.0, wave_angle))
+
+	# 13. Sleek mast neck
+	add_cylinder(root, Vector3(0.0, 1.35, 0.22), 0.07, 0.095, 0.78, strut_mat)
+
+	# 14. White camera head housing (centered at y = 1.82)
+	add_box(root, Vector3(0.0, 1.82, 0.26), Vector3(0.76, 0.38, 0.34), white_shell_mat)
+
+	# 15-16. TWO huge goofy white googly eyeballs facing +Z
+	add_sphere(root, Vector3(-0.19, 1.84, 0.46), 0.175, eye_white_mat, Vector3(1.0, 1.06, 0.60))
+	add_sphere(root, Vector3(0.19, 1.84, 0.46), 0.175, eye_white_mat, Vector3(1.0, 1.06, 0.60))
+
+	# 17-18. TWO delightfully mismatched goofy black pupils (slight quirky drift per milestone)
+	var flip_gaze := 1.0 if (milestone_idx % 2 == 0) else -1.0
+	add_sphere(root, Vector3(-0.16 + 0.03 * flip_gaze, 1.88, 0.56), 0.075, pupil_black_mat)
+	add_sphere(root, Vector3(0.22 - 0.02 * flip_gaze, 1.79, 0.56), 0.088, pupil_black_mat)
+
+	# 19. Cyan heart antenna stem
+	add_cylinder(root, Vector3(0.0, 2.16, 0.16), 0.024, 0.032, 0.36, strut_mat)
+
+	# 20-22. Glowing cyan heart topper (two lobes + inverted prism point)
+	add_sphere(root, Vector3(-0.082, 2.42, 0.16), 0.105, cyan_heart_mat)
+	add_sphere(root, Vector3(0.082, 2.42, 0.16), 0.105, cyan_heart_mat)
+	add_prism(root, Vector3(0.0, 2.31, 0.16), Vector3(0.25, 0.18, 0.13), cyan_heart_mat, Vector3(0.0, 0.0, 180.0))
+
+	return root
+
+
+func _build_milestone_landmark(milestone_idx: int, _title: String, pos: Vector3, parent: Node3D) -> void:
+	var landmark := Node3D.new()
+	landmark.name = "MarsLandmark_%d" % milestone_idx
+	landmark.position = pos
+	parent.add_child(landmark)
+
+	var white_mat := make_mat(Color(0.93, 0.94, 0.96), 0.38, 0.16)
+	var steel_mat := make_mat(Color(0.36, 0.39, 0.44), 0.42, 0.68)
+	var orange_mat := make_mat(Color(0.94, 0.40, 0.14), 0.45, 0.12)
+	var gold_mat := make_mat(Color(0.96, 0.76, 0.24), 0.26, 0.80)
+	var solar_mat := make_mat(Color(0.08, 0.24, 0.62), 0.22, 0.58, Color(0.07, 0.22, 0.60), 0.16)
+	var glass_mat := make_mat(Color(0.84, 0.94, 1.0), 0.14, 0.12, Color(0.45, 0.72, 0.92), 0.14, 0.40)
+	var hydro_green_mat := make_mat(Color(0.24, 0.84, 0.38), 0.55, 0.0, Color(0.18, 0.90, 0.34), 1.05)
+	var cyan_glow_mat := make_mat(Color(0.26, 0.94, 1.0), 0.18, 0.1, Color(0.20, 0.92, 1.0), 1.85)
+	var red_beacon_mat := make_mat(Color(1.0, 0.24, 0.18), 0.2, 0.1, Color(1.0, 0.22, 0.14), 1.9)
+	var regolith_base_mat := make_mat(Color(0.46, 0.19, 0.12), 0.92, 0.02)
+
+	var pillar_x := path_half_width + 2.0 # 8.4m from center (> path_half_width + 1.0)
+
+	match milestone_idx:
+		1:
+			# 15% — ARES LANDING ZONE: Twin Rocket-Thruster Gantry Arch + NASA/Mars Flag Monument
+			for s in [-1.0, 1.0]:
+				var px: float = s * pillar_x
+				add_cylinder(landmark, Vector3(px, 0.2, 0.0), 1.25, 1.65, 3.4, regolith_base_mat)
+				add_cylinder(landmark, Vector3(px, 4.4, 0.0), 0.72, 0.86, 8.6, white_mat)
+				add_cylinder(landmark, Vector3(px, 6.2, 0.0), 0.78, 0.78, 1.3, orange_mat)
+				add_cylinder(landmark, Vector3(px, 9.4, 0.0), 0.16, 0.68, 1.8, gold_mat)
+				var orb := add_sphere(landmark, Vector3(px, 10.5, 0.0), 0.34, cyan_glow_mat)
+				_beacon_orbs.append(orb)
+			# High gantry bridge (bottom at y = 7.7m, completely clear!)
+			add_box(landmark, Vector3(0.0, 8.3, 0.0), Vector3(pillar_x * 2.0 + 1.4, 1.1, 1.2), white_mat)
+			add_box(landmark, Vector3(0.0, 8.3, 0.64), Vector3(pillar_x * 1.6, 0.38, 0.12), orange_mat)
+
+			# Mission Flag Monument on right flank
+			var fx := pillar_x + 3.0
+			add_cylinder(landmark, Vector3(fx, -0.8, -1.8), 1.1, 1.4, 2.2, steel_mat)
+			add_cylinder(landmark, Vector3(fx, 4.4, -1.8), 0.11, 0.14, 9.2, white_mat)
+			add_box(landmark, Vector3(fx + 1.7, 7.6, -1.8), Vector3(3.2, 1.8, 0.12), solar_mat)
+			add_box(landmark, Vector3(fx + 1.7, 7.6, -1.72), Vector3(1.1, 1.1, 0.10), orange_mat)
+
+		2:
+			# 32% — BIODOME ALPHA: White Geodesic Martian Biodomes + Hydroponics + Ribbed Arch
+			var dome_l_x := -(path_half_width + 7.2)
+			var dome_l_y := -1.8
+			add_cylinder(landmark, Vector3(dome_l_x, dome_l_y - 1.6, -1.0), 5.6, 6.2, 4.0, white_mat)
+			add_sphere(landmark, Vector3(dome_l_x, dome_l_y + 0.4, -1.0), 5.2, glass_mat, Vector3(1.0, 0.85, 1.0))
+			# Geodesic frame ribs
+			add_box(landmark, Vector3(dome_l_x, dome_l_y + 2.4, -1.0), Vector3(10.5, 0.22, 0.26), white_mat)
+			add_box(landmark, Vector3(dome_l_x, dome_l_y + 2.4, -1.0), Vector3(0.26, 0.22, 10.5), white_mat)
+			# Glowing hydroponic plant beds inside dome
+			add_box(landmark, Vector3(dome_l_x - 1.5, dome_l_y + 0.9, -1.0), Vector3(1.6, 0.85, 4.8), hydro_green_mat)
+			add_box(landmark, Vector3(dome_l_x + 1.5, dome_l_y + 0.9, -1.0), Vector3(1.6, 0.85, 4.8), hydro_green_mat)
+			# Pressurized airlock tube stopping well outside the road (ends at x = -8.4)
+			add_cylinder(landmark, Vector3(-9.6, 0.9, -1.0), 1.05, 1.05, 3.0, white_mat, Vector3(0.0, 0.0, 90.0))
+
+			# Sister mini-dome on right flank
+			var dome_r_x := path_half_width + 6.4
+			add_cylinder(landmark, Vector3(dome_r_x, -2.6, 0.8), 3.6, 4.2, 4.2, white_mat)
+			add_sphere(landmark, Vector3(dome_r_x, -0.5, 0.8), 3.4, glass_mat, Vector3(1.0, 0.88, 1.0))
+			add_sphere(landmark, Vector3(dome_r_x, 0.1, 0.8), 1.8, hydro_green_mat, Vector3(1.0, 0.55, 1.0))
+
+			# Clean white overhead habitat arch (y = 8.4m)
+			for s in [-1.0, 1.0]:
+				add_cylinder(landmark, Vector3(s * pillar_x, 4.0, 0.0), 0.55, 0.68, 8.6, white_mat)
+			add_box(landmark, Vector3(0.0, 8.4, 0.0), Vector3(pillar_x * 2.0 + 1.0, 0.85, 1.0), white_mat)
+			add_box(landmark, Vector3(0.0, 8.95, 0.0), Vector3(pillar_x * 1.4, 0.25, 0.35), cyan_glow_mat)
+
+		3:
+			# 50% — RED DUST HALFWAY: Solar-Farm Energy Gate
+			for s in [-1.0, 1.0]:
+				var px: float = s * (pillar_x + 0.4)
+				add_box(landmark, Vector3(px, 3.8, 0.0), Vector3(1.4, 9.0, 1.4), steel_mat)
+				add_box(landmark, Vector3(px, 4.4, 0.0), Vector3(1.65, 2.6, 1.65), gold_mat)
+				# Sweeping twin solar wing panels extending outward
+				add_box(
+					landmark,
+					Vector3(px + s * 4.2, 5.2, 0.0),
+					Vector3(7.4, 0.18, 3.8),
+					solar_mat,
+					Vector3(24.0, 0.0, s * 10.0)
+				)
+				add_box(
+					landmark,
+					Vector3(px + s * 4.2, 2.4, -2.6),
+					Vector3(6.4, 0.18, 3.2),
+					solar_mat,
+					Vector3(28.0, 0.0, s * 6.0)
+				)
+				var orb := add_sphere(landmark, Vector3(px, 9.1, 0.0), 0.45, cyan_glow_mat)
+				_beacon_orbs.append(orb)
+			# High golden capacitor bridge overhead (bottom >= 7.9m)
+			add_box(landmark, Vector3(0.0, 8.5, 0.0), Vector3((pillar_x + 0.4) * 2.0 + 1.2, 1.0, 1.1), gold_mat)
+			add_box(landmark, Vector3(0.0, 8.5, 0.6), Vector3(pillar_x * 1.6, 0.28, 0.14), cyan_glow_mat)
+
+		4:
+			# 68% — RADAR RELAY RIDGE: Spinning Deep-Space Radar Dish Relay Station
+			for s in [-1.0, 1.0]:
+				add_box(landmark, Vector3(s * pillar_x, 4.2, 0.0), Vector3(0.95, 9.2, 0.95), steel_mat)
+			add_box(landmark, Vector3(0.0, 8.6, 0.0), Vector3(pillar_x * 2.0 + 1.2, 0.8, 0.9), white_mat)
+			add_box(landmark, Vector3(0.0, 9.1, 0.0), Vector3(pillar_x * 1.2, 0.24, 0.24), red_beacon_mat)
+
+			# Giant spinning radar dish tower on right ridge
+			var rx := path_half_width + 4.8
+			add_cylinder(landmark, Vector3(rx, 2.2, -1.2), 1.4, 2.1, 9.6, white_mat)
+			add_cylinder(landmark, Vector3(rx, 5.2, -1.2), 1.55, 1.55, 0.9, orange_mat)
+			var dish_pivot := Node3D.new()
+			dish_pivot.name = "SpinningRadarDish"
+			dish_pivot.position = Vector3(rx, 7.6, -1.2)
+			landmark.add_child(dish_pivot)
+			add_cylinder(dish_pivot, Vector3(0.0, 0.4, 0.0), 0.45, 0.65, 1.2, steel_mat)
+			add_cylinder(dish_pivot, Vector3(0.0, 1.8, 0.55), 3.9, 1.1, 1.15, white_mat, Vector3(52.0, 0.0, 0.0))
+			add_cylinder(dish_pivot, Vector3(0.0, 2.6, 1.75), 0.12, 0.16, 2.2, gold_mat, Vector3(52.0, 0.0, 0.0))
+			var feed := add_sphere(dish_pivot, Vector3(0.0, 3.25, 2.6), 0.34, cyan_glow_mat)
+			_beacon_orbs.append(feed)
+			_spinning_dishes.append(dish_pivot)
+
+			# Secondary relay mast on left flank
+			var lx := -(path_half_width + 3.8)
+			add_cylinder(landmark, Vector3(lx, 4.5, 0.8), 0.32, 0.52, 11.4, white_mat)
+			var top_red := add_sphere(landmark, Vector3(lx, 10.4, 0.8), 0.36, red_beacon_mat)
+			_beacon_orbs.append(top_red)
+
+		_:
+			# 85% — STRATOSPHERE RIM: Orbital Stratosphere Gateway & Observation Pod
+			for s in [-1.0, 1.0]:
+				var px: float = s * (pillar_x + 0.4)
+				add_box(landmark, Vector3(px, 5.0, 0.0), Vector3(1.5, 11.6, 1.5), white_mat)
+				add_box(landmark, Vector3(px, 7.2, 0.0), Vector3(1.75, 1.4, 1.75), gold_mat)
+				add_cylinder(landmark, Vector3(px, 12.2, 0.0), 0.14, 0.42, 3.2, steel_mat)
+				var spire_orb := add_sphere(landmark, Vector3(px, 14.0, 0.0), 0.42, cyan_glow_mat)
+				_beacon_orbs.append(spire_orb)
+			# Soaring orbital arch overhead (bottom at y = 8.4m)
+			add_box(landmark, Vector3(0.0, 9.0, 0.0), Vector3((pillar_x + 0.4) * 2.0 + 1.8, 1.15, 1.4), white_mat)
+			add_box(landmark, Vector3(0.0, 9.7, 0.0), Vector3(pillar_x * 1.5, 0.36, 0.5), gold_mat)
+			# Vertical orbital cyan beacon beam rising above the arch center
+			add_cylinder(landmark, Vector3(0.0, 16.5, 0.0), 0.28, 0.42, 13.0, cyan_glow_mat)
+
+			# Pressurized stratosphere observation pod on left flank
+			var pod_x := -(path_half_width + 6.0)
+			add_cylinder(landmark, Vector3(pod_x, -1.6, -1.2), 2.8, 3.4, 4.4, steel_mat)
+			add_sphere(landmark, Vector3(pod_x, 1.2, -1.2), 3.0, glass_mat, Vector3(1.0, 0.9, 1.0))
+			add_sphere(landmark, Vector3(pod_x, 1.1, -1.2), 1.4, hydro_green_mat, Vector3(1.0, 0.6, 1.0))
+
+
+func _populate_level_scenery(parent: Node3D) -> void:
+	# Shared StandardMaterial3D instances created ONCE for 240 FPS performance!
+	var rust_rock_mat := make_mat(Color(0.56, 0.24, 0.15), 0.93, 0.02)
+	var dark_mesa_mat := make_mat(Color(0.39, 0.15, 0.10), 0.95, 0.02)
+	var ochre_band_mat := make_mat(Color(0.74, 0.37, 0.23), 0.90, 0.02)
+	var white_hab_mat := make_mat(Color(0.93, 0.94, 0.96), 0.38, 0.16)
+	var steel_mat := make_mat(Color(0.35, 0.38, 0.43), 0.42, 0.68)
+	var gold_foil_mat := make_mat(Color(0.95, 0.74, 0.24), 0.28, 0.78)
+	var orange_safety_mat := make_mat(Color(0.95, 0.42, 0.14), 0.42, 0.10)
+	var solar_blue_mat := make_mat(Color(0.08, 0.25, 0.64), 0.22, 0.58, Color(0.07, 0.22, 0.60), 0.15)
+	var dome_glass_mat := make_mat(Color(0.84, 0.94, 1.0), 0.14, 0.12, Color(0.42, 0.70, 0.90), 0.14, 0.40)
+	var hydro_green_mat := make_mat(Color(0.24, 0.85, 0.38), 0.55, 0.0, Color(0.18, 0.90, 0.34), 1.05)
+	var cyan_beacon_mat := make_mat(Color(0.24, 0.94, 1.0), 0.16, 0.1, Color(0.20, 0.92, 1.0), 1.8)
+	var amber_beacon_mat := make_mat(Color(1.0, 0.64, 0.18), 0.20, 0.1, Color(1.0, 0.56, 0.12), 1.75)
+	var moon_phobos_mat := make_mat(Color(0.66, 0.58, 0.54), 0.92, 0.0, Color(0.42, 0.34, 0.32), 0.28)
+	var moon_deimos_mat := make_mat(Color(0.76, 0.70, 0.64), 0.88, 0.0, Color(0.46, 0.40, 0.36), 0.30)
+	var star_mat := make_mat(Color(0.95, 0.97, 1.0), 0.1, 0.0, Color(0.92, 0.96, 1.0), 2.4)
+
+	var safe_min_ox := path_half_width + 2.4 # 8.8m (safely >= path_half_width + 2.2)
+
+	# 1. Loop along the 640m Olympus Mons spine placing ~34 rich Martian scenery clusters
+	var cluster_idx := 0
+	var z := -12.0
+	while z >= -total_length + 10.0:
+		var sp := sample_spine(z)
+		var cx := float(sp["x"])
+		var cy := float(sp["y"])
+		var prog := float(sp["progress"])
+
+		var near_milestone := false
+		for mt in _milestone_ts:
+			if absf(prog - mt) < 0.024:
+				near_milestone = true
+				break
+
+		var side := 1.0 if (cluster_idx % 2 == 0) else -1.0
+
+		# A. Roadside rover warning beacons safely outside the crater-rim curb
+		var beacon_ox := safe_min_ox + 0.4
+		var beacon_y := _approx_flank_y(cy, beacon_ox)
+		var beacon_pos := Vector3(cx + side * beacon_ox, beacon_y, z)
+		add_cylinder(parent, beacon_pos + Vector3(0.0, 0.85, 0.0), 0.16, 0.22, 2.6, orange_safety_mat)
+		add_cylinder(parent, beacon_pos + Vector3(0.0, 1.45, 0.0), 0.18, 0.18, 0.42, white_hab_mat)
+		var strobe_mat := cyan_beacon_mat if (cluster_idx % 2 == 0) else amber_beacon_mat
+		var strobe := add_sphere(parent, beacon_pos + Vector3(0.0, 2.35, 0.0), 0.22, strobe_mat)
+		if cluster_idx % 3 == 0:
+			_beacon_orbs.append(strobe)
+
+		# B. Rusty red Martian boulder clusters on the opposite flank
+		var rock_side := -side
+		var rock_ox := safe_min_ox + 2.6 + float(cluster_idx % 4) * 1.4
+		var rock_y := _approx_flank_y(cy, rock_ox)
+		var rock_base := Vector3(cx + rock_side * rock_ox, rock_y, z + 2.0)
+		add_sphere(parent, rock_base + Vector3(0.0, 0.2, 0.0), 1.65, rust_rock_mat, Vector3(1.3, 0.72, 1.1))
+		add_sphere(parent, rock_base + Vector3(rock_side * 1.9, -0.3, -1.4), 1.15, dark_mesa_mat, Vector3(1.15, 0.82, 1.25))
+		add_box(
+			parent,
+			rock_base + Vector3(-rock_side * 1.1, -0.2, 1.5),
+			Vector3(1.4, 1.1, 1.2),
+			ochre_band_mat,
+			Vector3(8.0, float(cluster_idx * 37 % 180), -10.0)
+		)
+
+		# C. Layered Martian mesas rising out of the outer canyon flanks
+		if cluster_idx % 2 == 0:
+			var mesa_side := side if (cluster_idx % 4 == 0) else -side
+			var mesa_ox := path_half_width + 18.0 + float(cluster_idx % 3) * 5.5
+			var mesa_y := _approx_flank_y(cy, mesa_ox)
+			var mesa_h := 11.0 + float(cluster_idx % 4) * 4.5
+			var mesa_w := 10.5 + float(cluster_idx % 3) * 3.8
+			var mp := Vector3(cx + mesa_side * mesa_ox, mesa_y, z - 3.0)
+			add_cylinder(parent, mp + Vector3(0.0, mesa_h * 0.28 - 4.0, 0.0), mesa_w * 0.72, mesa_w, mesa_h * 0.65 + 8.0, dark_mesa_mat)
+			add_cylinder(parent, mp + Vector3(0.0, mesa_h * 0.68, 0.0), mesa_w * 0.62, mesa_w * 0.74, mesa_h * 0.34, ochre_band_mat)
+			add_cylinder(parent, mp + Vector3(0.0, mesa_h * 0.94, 0.0), mesa_w * 0.56, mesa_w * 0.60, mesa_h * 0.18, rust_rock_mat)
+
+		# D. Periodic Mars colony props (skipped right on milestone terraces to avoid crowding)
+		if not near_milestone:
+			var prop_kind := cluster_idx % 4
+			if prop_kind == 0:
+				# Angled blue solar-panel array
+				var sol_ox := safe_min_ox + 3.4
+				var sol_y := _approx_flank_y(cy, sol_ox)
+				var sp_pos := Vector3(cx + side * sol_ox, sol_y, z - 2.0)
+				add_cylinder(parent, sp_pos + Vector3(0.0, 0.6, 0.0), 0.22, 0.32, 3.8, steel_mat)
+				add_box(parent, sp_pos + Vector3(0.0, 2.55, 0.0), Vector3(4.6, 0.16, 2.8), solar_blue_mat, Vector3(26.0, -side * 18.0, 0.0))
+				add_box(parent, sp_pos + Vector3(0.0, 2.45, 0.0), Vector3(4.8, 0.10, 0.18), white_hab_mat, Vector3(26.0, -side * 18.0, 0.0))
+			elif prop_kind == 1:
+				# Translucent-glass biodome habitat with glowing green hydroponic interior
+				var dom_ox := safe_min_ox + 5.8
+				var dom_y := _approx_flank_y(cy, dom_ox)
+				var dp := Vector3(cx + side * dom_ox, dom_y, z - 1.5)
+				add_cylinder(parent, dp + Vector3(0.0, -1.6, 0.0), 3.6, 4.1, 4.4, white_hab_mat)
+				add_sphere(parent, dp + Vector3(0.0, 0.6, 0.0), 3.4, dome_glass_mat, Vector3(1.0, 0.85, 1.0))
+				add_box(parent, dp + Vector3(0.0, 0.95, 0.0), Vector3(2.8, 0.72, 1.9), hydro_green_mat)
+				add_box(parent, dp + Vector3(0.0, 1.9, 0.0), Vector3(6.8, 0.16, 0.20), white_hab_mat)
+			elif prop_kind == 2:
+				# White space-comm radar dish station
+				var com_ox := safe_min_ox + 4.4
+				var com_y := _approx_flank_y(cy, com_ox)
+				var cp := Vector3(cx + side * com_ox, com_y, z)
+				add_cylinder(parent, cp + Vector3(0.0, 1.5, 0.0), 0.42, 0.68, 6.2, white_hab_mat)
+				var mini_dish := Node3D.new()
+				mini_dish.position = cp + Vector3(0.0, 4.7, 0.0)
+				parent.add_child(mini_dish)
+				add_cylinder(mini_dish, Vector3(0.0, 0.7, 0.35), 2.1, 0.55, 0.68, white_hab_mat, Vector3(48.0, 0.0, 0.0))
+				add_cylinder(mini_dish, Vector3(0.0, 1.25, 1.05), 0.08, 0.10, 1.3, gold_foil_mat, Vector3(48.0, 0.0, 0.0))
+				_spinning_dishes.append(mini_dish)
+			else:
+				# Gold-foil rover supply crate / weather mast
+				var sup_ox := safe_min_ox + 3.0
+				var sup_y := _approx_flank_y(cy, sup_ox)
+				var wp := Vector3(cx + side * sup_ox, sup_y, z - 1.0)
+				add_box(parent, wp + Vector3(0.0, 0.4, 0.0), Vector3(1.8, 2.2, 1.8), gold_foil_mat)
+				add_cylinder(parent, wp + Vector3(0.0, 3.0, 0.0), 0.08, 0.12, 3.4, steel_mat)
+				add_sphere(parent, wp + Vector3(0.0, 4.8, 0.0), 0.24, cyan_beacon_mat)
+
+		cluster_idx += 1
+		z -= 18.5
+
+	# 2. Grand distant Martian shield-volcano vistas & caldera mesas flanking the upper sky
+	var vista_zs: Array[float] = [-110.0, -250.0, -395.0, -540.0]
+	for v_idx in range(vista_zs.size()):
+		var vz := vista_zs[v_idx]
+		var vsp := sample_spine(vz)
+		var vcx := float(vsp["x"])
+		var vcy := float(vsp["y"])
+		var v_side := 1.0 if (v_idx % 2 == 0) else -1.0
+		var vp := Vector3(vcx + v_side * 68.0, vcy - 28.0, vz)
+		add_cylinder(parent, vp + Vector3(0.0, 14.0, 0.0), 22.0, 34.0, 36.0, dark_mesa_mat)
+		add_cylinder(parent, vp + Vector3(0.0, 36.0, 0.0), 17.0, 22.0, 12.0, ochre_band_mat)
+		add_cylinder(parent, vp + Vector3(0.0, 44.0, 0.0), 14.5, 16.5, 6.0, rust_rock_mat)
+
+	# 3. Tiny floating Phobos & Deimos moons high in the Martian sky!
+	var phobos_pos := Vector3(_summit_pos.x - 95.0, _summit_pos.y + 135.0, _summit_pos.z - 120.0)
+	add_sphere(parent, phobos_pos, 18.0, moon_phobos_mat, Vector3(1.24, 0.92, 1.05))
+	add_sphere(parent, phobos_pos + Vector3(8.0, 3.5, 13.0), 5.2, dark_mesa_mat, Vector3(1.0, 0.85, 0.45))
+
+	var deimos_pos := Vector3(_summit_pos.x + 118.0, _summit_pos.y + 165.0, _summit_pos.z - 175.0)
+	add_sphere(parent, deimos_pos, 10.5, moon_deimos_mat, Vector3(1.15, 0.88, 0.96))
+
+	# High-altitude stratosphere stars twinkling above Olympus Mons Apex
+	var star_offsets: Array[Vector3] = [
+		Vector3(-110.0, 185.0, -90.0),
+		Vector3(-55.0, 210.0, -140.0),
+		Vector3(18.0, 225.0, -160.0),
+		Vector3(78.0, 198.0, -120.0),
+		Vector3(135.0, 182.0, -85.0),
+		Vector3(-150.0, 170.0, -155.0),
+		Vector3(-12.0, 240.0, -210.0),
+		Vector3(56.0, 232.0, -195.0),
+	]
+	for s_off in star_offsets:
+		add_sphere(parent, _summit_pos + s_off, 1.35, star_mat)
+
+	# 4. Summit Orbital Beacon & Grand Mars Flag Enhancements (safely behind/flanking the summit pad)
+	var beacon_base := _summit_pos + Vector3(0.0, 0.0, -16.8)
+	add_cylinder(parent, beacon_base + Vector3(0.0, 1.2, 0.0), 2.4, 3.2, 3.2, white_hab_mat)
+	add_cylinder(parent, beacon_base + Vector3(0.0, 6.2, 0.0), 0.75, 1.25, 8.2, gold_foil_mat)
+	add_cylinder(parent, beacon_base + Vector3(0.0, 24.0, 0.0), 0.36, 0.52, 28.0, cyan_beacon_mat)
+	var apex_orb := add_sphere(parent, beacon_base + Vector3(0.0, 10.8, 0.0), 1.05, cyan_beacon_mat)
+	_beacon_orbs.append(apex_orb)
+
+	# Flanking solar wings behind the summit monument
+	for s in [-1.0, 1.0]:
+		var wing_pos := _summit_pos + Vector3(s * 9.8, 0.2, -13.5)
+		add_cylinder(parent, wing_pos + Vector3(0.0, 1.8, 0.0), 0.35, 0.5, 4.4, steel_mat)
+		add_box(parent, wing_pos + Vector3(s * 2.2, 4.2, 0.0), Vector3(5.6, 0.2, 2.8), solar_blue_mat, Vector3(18.0, 0.0, s * 14.0))
+
+
+func _approx_flank_y(base_y: float, abs_ox: float) -> float:
+	var hw := path_half_width
+	if abs_ox <= hw + 1.4:
+		return base_y + 0.10
+	if abs_ox <= hw + 7.5:
+		var f := (abs_ox - (hw + 1.4)) / 6.1
+		return base_y + lerpf(0.10, -2.7, f)
+	if abs_ox <= hw + 20.0:
+		var f := (abs_ox - (hw + 7.5)) / 12.5
+		return base_y + lerpf(-2.7, -9.8, f)
+	var f_far := clampf((abs_ox - (hw + 20.0)) / 22.0, 0.0, 1.0)
+	return base_y + lerpf(-9.8, -26.0, f_far)
