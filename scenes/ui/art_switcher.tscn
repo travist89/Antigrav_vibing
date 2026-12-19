@@ -1,0 +1,231 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scenes/ui/art_switcher.gd" id="1_art_switcher"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_pill"]
+content_margin_left = 14.0
+content_margin_top = 5.0
+content_margin_right = 8.0
+content_margin_bottom = 5.0
+bg_color = Color(0.06, 0.07, 0.1, 0.88)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.92, 0.72, 0.28, 0.88)
+corner_radius_top_left = 16
+corner_radius_top_right = 16
+corner_radius_bottom_right = 16
+corner_radius_bottom_left = 16
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_drawer"]
+content_margin_left = 10.0
+content_margin_top = 8.0
+content_margin_right = 10.0
+content_margin_bottom = 10.0
+bg_color = Color(0.06, 0.07, 0.1, 0.92)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.92, 0.72, 0.28, 0.88)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+
+[node name="ArtSwitcher" type="CanvasLayer"]
+layer = 3
+script = ExtResource("1_art_switcher")
+
+[node name="TopCenterBar" type="VBoxContainer" parent="."]
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -255.0
+offset_top = 12.0
+offset_right = 255.0
+offset_bottom = 52.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="PillPanel" type="PanelContainer" parent="TopCenterBar"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_pill")
+
+[node name="PillRow" type="HBoxContainer" parent="TopCenterBar/PillPanel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="FpsLabel" type="Label" parent="TopCenterBar/PillPanel/PillRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(138, 0)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.32, 1, 0.48, 1)
+theme_override_font_sizes/font_size = 12
+text = "FPS: 240 (4.2 ms)"
+
+[node name="Sep1" type="VSeparator" parent="TopCenterBar/PillPanel/PillRow"]
+layout_mode = 2
+
+[node name="ActiveStyleLabel" type="Label" parent="TopCenterBar/PillPanel/PillRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.98, 0.93, 0.8, 1)
+theme_override_font_sizes/font_size = 12
+text = "0: Default Egypt Sky"
+text_overrun_behavior = 3
+
+[node name="ToggleButton" type="Button" parent="TopCenterBar/PillPanel/PillRow"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 12
+text = "Art Styles [M]"
+
+[node name="DrawerPanel" type="PanelContainer" parent="TopCenterBar"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_drawer")
+
+[node name="DrawerVBox" type="VBoxContainer" parent="TopCenterBar/DrawerPanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="HeaderLabel" type="Label" parent="TopCenterBar/DrawerPanel/DrawerVBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.84, 0.36, 1)
+theme_override_font_sizes/font_size = 11
+horizontal_alignment = 1
+text = "ART DIRECTIONS  —  Cycle: [  /  ]  |  Toggle: [M]"
+
+[node name="ButtonsGrid" type="GridContainer" parent="TopCenterBar/DrawerPanel/DrawerVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 4
+columns = 2
+
+[node name="Btn0" type="Button" parent="TopCenterBar/DrawerPanel/DrawerVBox/ButtonsGrid"]
+custom_minimum_size = Vector2(236, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+theme_override_font_sizes/font_size = 11
+text = "0: Default Egypt Sky"
+alignment = 0
+text_overrun_behavior = 3
+
+[node name="Btn1" type="Button" parent="TopCenterBar/DrawerPanel/DrawerVBox/ButtonsGrid"]
+custom_minimum_size = Vector2(236, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+theme_override_font_sizes/font_size = 11
+text = "1: Art Direction 1"
+alignment = 0
+text_overrun_behavior = 3
+
+[node name="Btn2" type="Button" parent="TopCenterBar/DrawerPanel/DrawerVBox/ButtonsGrid"]
+custom_minimum_size = Vector2(236, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+theme_override_font_sizes/font_size = 11
+text = "2: Art Direction 2"
+alignment = 0
+text_overrun_behavior = 3
+
+[node name="Btn3" type="Button" parent="TopCenterBar/DrawerPanel/DrawerVBox/ButtonsGrid"]
+custom_minimum_size = Vector2(236, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+theme_override_font_sizes/font_size = 11
+text = "3: Art Direction 3"
+alignment = 0
+text_overrun_behavior = 3
+
+[node name="Btn4" type="Button" parent="TopCenterBar/DrawerPanel/DrawerVBox/ButtonsGrid"]
+custom_minimum_size = Vector2(236, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+theme_override_font_sizes/font_size = 11
+text = "4: Art Direction 4"
+alignment = 0
+text_overrun_behavior = 3
+
+[node name="Btn5" type="Button" parent="TopCenterBar/DrawerPanel/DrawerVBox/ButtonsGrid"]
+custom_minimum_size = Vector2(236, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+theme_override_font_sizes/font_size = 11
+text = "5: Art Direction 5"
+alignment = 0
+text_overrun_behavior = 3
+
+[node name="Btn6" type="Button" parent="TopCenterBar/DrawerPanel/DrawerVBox/ButtonsGrid"]
+custom_minimum_size = Vector2(236, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+theme_override_font_sizes/font_size = 11
+text = "6: Art Direction 6"
+alignment = 0
+text_overrun_behavior = 3
+
+[node name="Btn7" type="Button" parent="TopCenterBar/DrawerPanel/DrawerVBox/ButtonsGrid"]
+custom_minimum_size = Vector2(236, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+theme_override_font_sizes/font_size = 11
+text = "7: Art Direction 7"
+alignment = 0
+text_overrun_behavior = 3
+
+[node name="Btn8" type="Button" parent="TopCenterBar/DrawerPanel/DrawerVBox/ButtonsGrid"]
+custom_minimum_size = Vector2(236, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+theme_override_font_sizes/font_size = 11
+text = "8: Art Direction 8"
+alignment = 0
+text_overrun_behavior = 3
+
+[node name="Btn9" type="Button" parent="TopCenterBar/DrawerPanel/DrawerVBox/ButtonsGrid"]
+custom_minimum_size = Vector2(236, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+theme_override_font_sizes/font_size = 11
+text = "9: Art Direction 9"
+alignment = 0
+text_overrun_behavior = 3
+
+[node name="Btn10" type="Button" parent="TopCenterBar/DrawerPanel/DrawerVBox/ButtonsGrid"]
+custom_minimum_size = Vector2(236, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+theme_override_font_sizes/font_size = 11
+text = "10: Golden Mirage Godrays (Cinematic)"
+alignment = 0
+text_overrun_behavior = 3
+
+[node name="Divider" type="HSeparator" parent="TopCenterBar/DrawerPanel/DrawerVBox"]
+layout_mode = 2
+
+[node name="VibeLabel" type="Label" parent="TopCenterBar/DrawerPanel/DrawerVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.86, 0.9, 0.96, 1)
+theme_override_font_sizes/font_size = 11
+text = "Classic golden-hour Giza sky & sunlit desert sandstone."
+text_overrun_behavior = 3
