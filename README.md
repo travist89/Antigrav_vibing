@@ -45,9 +45,10 @@ Everyone working on this repo needs the same core toolchain so scenes, physics, 
 | Input | Action |
 | :--- | :--- |
 | `Left-Click & Drag` | Grab & sling your giant third leg **or** grab a Wheelbarrow / tool |
-| `W / A / S / D` | Crawl your stubby body uphill / push tools |
+| `F` | Snap-load / unload your giant third leg into a nearby **Wheelbarrow Power-Up** (`+95%` speed, `-78%` leg weight, powered uphill drive!) |
+| `W / A / S / D` | Crawl your stubby body uphill / drive powered wheelbarrow |
 | `SHIFT` (hold) | Brace / anchor your torso for extra drag leverage |
-| `SPACE` | Quick heave / yank the third leg upward |
+| `SPACE` | **Wheelbarrow Turbo Surge** (when docked) or quick heave on foot |
 | `Q / E` | Whip the third leg left / right |
 | `Right-Click Drag` + `Scroll` | Orbit & zoom camera |
 | `R` | Respawn player & reset wheelbarrows |

@@ -44,6 +44,7 @@ signal stats_updated(
 	grab_label: String,
 	drag_tension: float
 )
+signal tool_hud_updated(prompt_text: String, powerup_active: bool, alert_text: String)
 signal summit_reached()
 
 @onready var torso: RigidBody3D = $Torso
@@ -71,6 +72,11 @@ var _grab_label: String = ""
 var _grab_local_offset: Vector3 = Vector3.ZERO
 var _grab_depth_from_torso: float = 0.0
 var _drag_tension: float = 0.0
+
+# Active Wheelbarrow Power-Up state
+var _active_wheelbarrow: Node3D = null
+var _alert_text: String = ""
+var _alert_timer: float = 0.0
 
 
 func _ready() -> void:
@@ -173,42 +179,64 @@ func _release_leg_grab() -> void:
 func _physics_process(delta: float) -> void:
 	if _heave_timer > 0.0:
 		_heave_timer = maxf(0.0, _heave_timer - delta)
+	if _alert_timer > 0.0:
+		_alert_timer = maxf(0.0, _alert_timer - delta)
+		if _alert_timer <= 0.0:
+			_alert_text = ""
 
 	if Input.is_action_just_pressed("reset_player"):
 		respawn()
 		return
 
+	if _active_wheelbarrow != null and not is_instance_valid(_active_wheelbarrow):
+		_active_wheelbarrow = null
+
+	var nearby_wb := _find_nearby_wheelbarrow()
+	if Input.is_action_just_pressed("interact_tool"):
+		if _active_wheelbarrow != null:
+			_active_wheelbarrow.undock_player("")
+		elif nearby_wb != null:
+			dock_into_wheelbarrow(nearby_wb)
+
 	var is_bracing := Input.is_action_pressed("brace")
 	var grounded := _is_torso_grounded()
+	var wb_active: bool = _active_wheelbarrow != null and bool(_active_wheelbarrow.get("is_docked"))
 
 	# Update torso grip when bracing so you can anchor yourself before yanking the giant third leg.
 	_torso_mat.friction = brace_torso_friction if is_bracing else normal_torso_friction
 	torso.linear_damp = brace_linear_damp if (is_bracing and grounded) else 0.9
 
-	# Movement relative to camera yaw.
+	# Movement relative to camera yaw (massively boosted while docked in Wheelbarrow!).
 	var input_vec := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var cam_basis: Basis = camera_rig.get_flat_basis() if camera_rig.has_method("get_flat_basis") else Basis.IDENTITY
 	var move_dir := (cam_basis * Vector3(input_vec.x, 0.0, input_vec.y)).normalized()
 
+	var speed_mult: float = _active_wheelbarrow.crawl_speed_multiplier if wb_active else 1.0
+	var force_mult: float = _active_wheelbarrow.crawl_force_multiplier if wb_active else 1.0
+
 	if move_dir.length_squared() > 0.01 and not is_bracing:
-		var control := 1.0 if grounded else air_control_factor
+		var control := 1.0 if grounded else (0.55 if wb_active else air_control_factor)
 		var horiz_vel := Vector3(torso.linear_velocity.x, 0.0, torso.linear_velocity.z)
-		if horiz_vel.length() < crawl_max_speed:
-			torso.apply_central_force(move_dir * crawl_force * control)
+		if horiz_vel.length() < crawl_max_speed * speed_mult:
+			torso.apply_central_force(move_dir * crawl_force * force_mult * control)
 		if grounded:
-			torso.apply_central_force(Vector3.UP * 8.0)
+			torso.apply_central_force(Vector3.UP * (12.0 if wb_active else 8.0))
 
 		var target_yaw := atan2(-move_dir.x, -move_dir.z)
 		var current_yaw := torso.global_rotation.y
 		var yaw_err := wrapf(target_yaw - current_yaw, -PI, PI)
 		torso.apply_torque(Vector3.UP * yaw_err * 6.0)
 
+	# Powered uphill drive when docked in the Wheelbarrow!
+	if wb_active:
+		_active_wheelbarrow.drive_with_player(move_dir, torso.global_position, is_bracing)
+
 	# Keep the stubby torso trying to stay upright.
 	var up_axis := torso.global_transform.basis.y
 	var tilt_axis := up_axis.cross(Vector3.UP)
 	torso.apply_torque(tilt_axis * upright_torque_strength)
 
-	# Visceral LMB click-and-drag physics spring on the giant third leg.
+	# Visceral LMB click-and-drag physics spring on the giant third leg or tools.
 	if _grabbed_body and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		_apply_mouse_drag(cam_basis, is_bracing)
 	elif _grabbed_body:
@@ -216,24 +244,28 @@ func _physics_process(delta: float) -> void:
 
 	# Q/E whips the giant third leg sideways to hook over ledges or un-snag it.
 	var swing_input := Input.get_axis("swing_left", "swing_right")
-	if absf(swing_input) > 0.01:
+	if absf(swing_input) > 0.01 and not wb_active:
 		var right_dir := cam_basis.x
 		var swing_vec := right_dir * swing_input * leg_swing_force
 		broken_shin.apply_central_force(swing_vec)
 		giant_foot.apply_central_force(swing_vec * 0.85)
 		torso.apply_central_force(-swing_vec * 0.25)
 
-	# SPACE quick-heaves the giant third leg upward & forward.
+	# SPACE: Wheelbarrow TURBO SURGE when docked, or Quick Leg Heave on foot!
 	if Input.is_action_just_pressed("heave_leg") and _heave_timer <= 0.0:
-		_perform_leg_heave(cam_basis, is_bracing)
+		if wb_active:
+			_heave_timer = _active_wheelbarrow.turbo_cooldown
+			_active_wheelbarrow.trigger_turbo_surge(move_dir, cam_basis, torso)
+		else:
+			_perform_leg_heave(cam_basis, is_bracing)
 
-	# Gentle tension assist when crawling uphill so the leg stretches & drags smoothly.
-	if move_dir.length_squared() > 0.01 and grounded:
+	# Gentle tension assist when crawling uphill on foot.
+	if not wb_active and move_dir.length_squared() > 0.01 and grounded:
 		var to_torso := (torso.global_position - broken_shin.global_position)
 		if to_torso.length() > 1.8:
 			broken_shin.apply_central_force(to_torso.normalized() * drag_tether_assist)
 
-	_track_progress_and_tumbles(is_bracing)
+	_track_progress_and_tumbles(is_bracing, wb_active, nearby_wb != null)
 
 
 func _apply_mouse_drag(cam_basis: Basis, is_bracing: bool) -> void:
@@ -323,7 +355,35 @@ func _is_torso_grounded() -> bool:
 	return not hit.is_empty()
 
 
-func _track_progress_and_tumbles(is_bracing: bool) -> void:
+func _find_nearby_wheelbarrow() -> Node3D:
+	if _active_wheelbarrow != null:
+		return null
+	for wb in get_tree().get_nodes_in_group("wheelbarrow_tools"):
+		if wb.has_method("is_player_in_dock_range"):
+			if wb.is_player_in_dock_range(torso.global_position) or wb.is_player_in_dock_range(broken_shin.global_position):
+				return wb
+	return null
+
+
+func dock_into_wheelbarrow(wb: Node3D) -> void:
+	if _active_wheelbarrow != null or wb == null:
+		return
+	if wb.dock_player(self):
+		_release_leg_grab()
+		_active_wheelbarrow = wb
+		_alert_text = "WHEELBARROW LOADED! +95% SPEED & [SPACE] TURBO SURGE!"
+		_alert_timer = 2.6
+
+
+func on_wheelbarrow_undocked(wb: Node3D, reason: String) -> void:
+	if _active_wheelbarrow == wb:
+		_active_wheelbarrow = null
+	if not reason.is_empty():
+		_alert_text = reason
+		_alert_timer = 2.8
+
+
+func _track_progress_and_tumbles(is_bracing: bool, wb_active: bool, near_wb: bool) -> void:
 	var altitude := maxf(0.0, torso.global_position.y - _start_y)
 	if altitude > _best_altitude:
 		_best_altitude = altitude
@@ -339,7 +399,8 @@ func _track_progress_and_tumbles(is_bracing: bool) -> void:
 		respawn()
 		return
 
-	var ready_ratio := 1.0 - (_heave_timer / maxf(heave_cooldown, 0.01))
+	var cd: float = float(_active_wheelbarrow.get("turbo_cooldown")) if wb_active else heave_cooldown
+	var ready_ratio := 1.0 - (_heave_timer / maxf(cd, 0.01))
 	stats_updated.emit(
 		altitude,
 		_best_altitude,
@@ -350,9 +411,21 @@ func _track_progress_and_tumbles(is_bracing: bool) -> void:
 		_drag_tension
 	)
 
+	var prompt := ""
+	if wb_active:
+		prompt = "WHEELBARROW POWER-UP!  +95% SPEED  |  -78% LEG WEIGHT  |  [SPACE] TURBO  |  [F] EXIT"
+	elif near_wb:
+		prompt = "PRESS [F] TO LOAD THIRD LEG INTO WHEELBARROW! (+95% SPEED + TURBO)"
+	tool_hud_updated.emit(prompt, wb_active, _alert_text)
+
 
 func respawn() -> void:
 	_release_leg_grab()
+	if _active_wheelbarrow != null and is_instance_valid(_active_wheelbarrow):
+		_active_wheelbarrow.undock_player("")
+	_active_wheelbarrow = null
+	_alert_text = ""
+	_alert_timer = 0.0
 	for body in _all_bodies():
 		body.linear_velocity = Vector3.ZERO
 		body.angular_velocity = Vector3.ZERO
