@@ -130,7 +130,7 @@ script = ExtResource("1_player")
 [node name="Torso" type="RigidBody3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.12, 0)
 collision_layer = 2
-collision_mask = 1
+collision_mask = 5
 mass = 2.6
 linear_damp = 0.9
 angular_damp = 3.2
@@ -180,7 +180,7 @@ mesh = SubResource("Mesh_stub")
 [node name="GiantThigh" type="RigidBody3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0.82, 0.78)
 collision_layer = 2
-collision_mask = 1
+collision_mask = 5
 mass = 5.0
 physics_material_override = SubResource("PhysicsMaterial_leg")
 linear_damp = 0.35
@@ -195,7 +195,7 @@ mesh = SubResource("Mesh_thigh")
 [node name="BrokenShin" type="RigidBody3D" parent="."]
 transform = Transform3D(0.965926, 0, -0.258819, -0.258819, 0, -0.965926, 0, 1, 0, 0.04, 0.74, 2.08)
 collision_layer = 2
-collision_mask = 1
+collision_mask = 5
 mass = 6.4
 physics_material_override = SubResource("PhysicsMaterial_leg")
 linear_damp = 0.3
@@ -222,7 +222,7 @@ mesh = SubResource("Mesh_splint")
 [node name="GiantFoot" type="RigidBody3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.08, 0.68, 3.22)
 collision_layer = 2
-collision_mask = 1
+collision_mask = 5
 mass = 4.0
 physics_material_override = SubResource("PhysicsMaterial_leg")
 linear_damp = 0.3

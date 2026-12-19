@@ -25,9 +25,10 @@
 
 ## Project Structure (Modular for Squad Collab)
 - `scenes/main.tscn` — Main level wrapper (lighting, sky, hill, player, HUD)
-- `scenes/player/broken_leg_player.tscn` — Stubby torso + 3-segment giant broken leg rig (`Generic6DOFJoint3D`) + camera rig
-- `scenes/level/sisyphus_hill.tscn` — Multi-stage hill course, ledges, boulders, summit flag
-- `scenes/ui/hud.tscn` — Altitude, Best, Painful Tumbles, Heave bar, Controls
+- `scenes/player/broken_leg_player.tscn` — Stubby torso (2 normal stubby legs + 3-segment giant broken third leg via `Generic6DOFJoint3D`) + LMB drag physics + camera rig
+- `scenes/props/wheelbarrow.tscn` — Physics-simulated rolling wheelbarrow tool (drop your giant third leg in the tray and haul it uphill!)
+- `scenes/level/sisyphus_hill.tscn` — Multi-stage hill course, ledges, boulders, wheelbarrows, summit flag
+- `scenes/ui/hud.tscn` — Altitude, Best, Painful Tumbles, Drag/Heave bar, Wheelbarrow badge, Controls
 
 ## Collaborating With The Boys
 Read [CONTRIBUTING.md](./CONTRIBUTING.md) before pushing. Every squad member should branch from `main` and open a PR — never push directly to `main`.

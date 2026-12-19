@@ -1,6 +1,7 @@
 [gd_scene load_steps=22 format=3]
 
 [ext_resource type="Script" path="res://scenes/level/sisyphus_hill.gd" id="1_hill"]
+[ext_resource type="PackedScene" path="res://scenes/props/wheelbarrow.tscn" id="2_wb"]
 
 [sub_resource type="PhysicsMaterial" id="PhysicsMaterial_ground"]
 friction = 0.85
@@ -221,5 +222,11 @@ collision_mask = 2
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="SummitPad/SummitArea"]
 shape = SubResource("Shape_summit_trigger")
+
+[node name="StartWheelbarrow" parent="." instance=ExtResource("2_wb")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.8, 0.02, 1.6)
+
+[node name="HalfwayWheelbarrow" parent="." instance=ExtResource("2_wb")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.6, 12.62, -50.2)
 
 [connection signal="body_entered" from="SummitPad/SummitArea" to="." method="_on_summit_area_body_entered"]
