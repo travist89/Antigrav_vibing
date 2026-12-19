@@ -117,41 +117,55 @@ func _build_level() -> void:
 func apply_level_environment(world_env: WorldEnvironment, sun: DirectionalLight3D) -> void:
 	apply_sky_environment(world_env, sun, {
 		"skybox_dir": "res://assets/textures/skyboxes/level_08_giant_beanstalk",
-		"sky_top": Color(0.14, 0.48, 0.92),
-		"sky_horizon": Color(0.76, 0.90, 1.00),
-		"ground_bottom": Color(0.84, 0.91, 0.98),
-		"ground_horizon": Color(0.95, 0.97, 1.00),
-		"ground_mist_color": Color(0.95, 0.96, 1.0),
+		"sky_top": Color(0.06, 0.05, 0.19),
+		"sky_horizon": Color(0.30, 0.20, 0.46),
+		"ground_bottom": Color(0.04, 0.10, 0.14),
+		"ground_horizon": Color(0.22, 0.28, 0.38),
+		"ground_mist_color": Color(0.24, 0.34, 0.42),
 		"sun_angle_max": 26.0,
-		"sky_energy": 1.14,
+		"sky_energy": 0.44,
 		"enable_cloud_layer": true,
-		"cloud_opacity": 0.26,
+		"cloud_opacity": 0.28,
 		"cloud_drift_speed": 0.0040,
-		"cloud_lit_color": Color(1.00, 0.96, 0.86),
-		"cloud_shadow_color": Color(0.56, 0.66, 0.84),
-		"cloud_silver_lining": 0.95,
+		"cloud_lit_color": Color(0.84, 0.68, 0.94),
+		"cloud_shadow_color": Color(0.12, 0.14, 0.28),
+		"cloud_silver_lining": 0.75,
 		"sun_azimuth_deg": -22.0,
 		"sun_elevation_deg": 28.0,
-		"sun_disc_color": Color(1.00, 0.94, 0.76),
-		"sun_disc_intensity": 2.5,
-		"mie_intensity": 0.22,
-		"horizon_haze_color": Color(0.95, 0.92, 0.84),
-		"horizon_haze_strength": 0.22,
-		"ambient_sky_contrib": 0.86,
-		"ambient_color": Color(0.76, 0.88, 0.98),
-		"ambient_energy": 0.78,
+		"sun_disc_color": Color(0.96, 0.80, 0.94),
+		"sun_disc_intensity": 1.25,
+		"mie_intensity": 0.16,
+		"horizon_haze_color": Color(0.36, 0.24, 0.48),
+		"horizon_haze_strength": 0.26,
+		"ambient_sky_contrib": 0.58,
+		"ambient_color": Color(0.20, 0.24, 0.42),
+		"ambient_energy": 0.38,
+		"tonemap_exposure": 0.89,
+		"tonemap_white": 6.0,
+		"ssao_enabled": true,
+		"ssao_intensity": 2.05,
+		"ssao_radius": 1.40,
 		"fog_enabled": true,
-		"fog_color": Color(0.88, 0.94, 1.00),
-		"fog_density": 0.0016,
-		"fog_depth_begin": 75.0,
-		"fog_depth_end": 680.0,
-		"fog_aerial": 0.52,
-		"sun_color": Color(1.00, 0.94, 0.78),
-		"sun_energy": 1.55,
-		"sun_rot_deg": Vector3(-34.0, 32.0, 0.0),
+		"fog_color": Color(0.22, 0.26, 0.40),
+		"fog_light_energy": 0.72,
+		"fog_density": 0.0017,
+		"fog_depth_begin": 70.0,
+		"fog_depth_end": 660.0,
+		"fog_aerial": 0.42,
+		"sun_color": Color(0.92, 0.78, 0.96),
+		"sun_energy": 0.84,
+		"sun_shadow_blur": 1.30,
+		"sun_shadow_bias": 0.03,
+		"sun_rot_deg": Vector3(-32.0, 34.0, 0.0),
 		"glow_enabled": true,
-		"glow_intensity": 0.68,
-		"glow_bloom": 0.22,
+		"glow_intensity": 0.82,
+		"glow_strength": 0.96,
+		"glow_bloom": 0.32,
+		"glow_hdr_threshold": 0.96,
+		"adjustment_enabled": true,
+		"adjustment_brightness": 0.92,
+		"adjustment_contrast": 1.18,
+		"adjustment_saturation": 1.22,
 	})
 
 
@@ -585,6 +599,140 @@ func _build_summit_cloud_castle_gate(
 	add_cylinder(castle, Vector3(0.0, 19.2, back_z), 1.8, 2.2, 7.2, mat_stone)
 	add_cylinder(castle, Vector3(0.0, 25.4, back_z), 0.12, 2.5, 5.6, mat_blue)
 	add_sphere(castle, Vector3(0.0, 28.5, back_z), 0.85, mat_gold)
+
+
+func _populate_level_ambiance(ambiance: Node3D) -> void:
+	# 1. Floating bioluminescent fairy-spores with magical amethyst-violet & emerald-gold glow
+	ambiance.add_follow_particles({
+		"name": "BeanstalkFairySpores",
+		"shape": "sphere",
+		"radius": 0.09,
+		"amount": 220,
+		"lifetime": 5.5,
+		"box_extents": Vector3(24.0, 12.0, 28.0),
+		"offset": Vector3(0.0, 6.0, -8.0),
+		"direction": Vector3(0.0, 1.0, 0.0),
+		"spread": 55.0,
+		"velocity_min": 0.55,
+		"velocity_max": 1.45,
+		"gravity": Vector3(0.0, 0.28, 0.0),
+		"turbulence": 1.25,
+		"turbulence_scale": 3.0,
+		"scale_min": 0.55,
+		"scale_max": 1.45,
+		"color_start": Color(0.72, 0.32, 1.0, 0.0),
+		"color_mid": Color(0.92, 0.96, 0.46, 0.92),
+		"color_end": Color(0.22, 0.98, 0.74, 0.0),
+		"additive": true,
+		"emissive_boost": 1.75,
+	})
+
+	# 2. Tumbling twilight emerald/gold vine leaves in a turbulent canopy breeze
+	ambiance.add_follow_particles({
+		"name": "BeanstalkCanopyLeaves",
+		"shape": "petal",
+		"mesh_size": Vector3(0.28, 0.04, 0.18),
+		"amount": 150,
+		"lifetime": 6.0,
+		"box_extents": Vector3(26.0, 14.0, 30.0),
+		"offset": Vector3(0.0, 10.0, -8.0),
+		"direction": Vector3(0.35, -0.55, 0.22),
+		"spread": 42.0,
+		"velocity_min": 1.2,
+		"velocity_max": 2.8,
+		"gravity": Vector3(0.25, -0.65, 0.12),
+		"turbulence": 1.85,
+		"turbulence_scale": 2.6,
+		"scale_min": 0.75,
+		"scale_max": 1.55,
+		"color_start": Color(0.28, 0.84, 0.30, 0.0),
+		"color_mid": Color(0.58, 0.92, 0.28, 0.92),
+		"color_end": Color(1.00, 0.86, 0.32, 0.0),
+		"additive": false,
+		"emissive_boost": 1.0,
+	})
+
+	# 3. 16 enchanted amethyst-violet, golden-amber fairy-lantern & bioluminescent emerald spore lights
+	var fairy_gold := Color(1.0, 0.82, 0.30)
+	var bio_emerald := Color(0.20, 0.98, 0.72)
+	var bio_violet := Color(0.74, 0.34, 1.0)
+	var warm_amber := Color(1.0, 0.68, 0.24)
+	var twilight_palette: Array[Color] = [fairy_gold, bio_emerald, bio_violet]
+
+	# 5 milestone arch fairy-lanterns (vine sprout, canopy pergola, golden harp, teacup arch, drawbridge)
+	var milestone_ts: Array[float] = [0.15, 0.32, 0.50, 0.68, 0.85]
+	for m_idx in range(milestone_ts.size()):
+		var mz := Z_START - milestone_ts[m_idx] * total_length
+		var msp := sample_spine(mz)
+		var mcol: Color = twilight_palette[m_idx % twilight_palette.size()]
+		ambiance.add_accent_light(
+			Vector3(float(msp["x"]), float(msp["y"]) + 7.2, mz - 1.2),
+			mcol,
+			9.0 + float(m_idx % 2) * 1.5,
+			28.0,
+			0.22,
+			2.0 + float(m_idx) * 0.2,
+			float(m_idx) * 1.4,
+			0.44,
+			3.6
+		)
+
+	# 8 bioluminescent spore & fairy-lantern lights along vine flanks and arches
+	var vine_ts: Array[float] = [0.06, 0.23, 0.41, 0.58, 0.75, 0.80, 0.91, 0.96]
+	for i in range(vine_ts.size()):
+		var z := Z_START - vine_ts[i] * total_length
+		var sp := sample_spine(z)
+		var side := -1.0 if (i % 2 == 0) else 1.0
+		var lx := float(sp["x"]) + side * (path_half_width + 3.0)
+		var ly := sample_surface_y(lx, z) + 3.6
+		var col: Color = bio_violet if (i % 3 == 0) else (bio_emerald if (i % 3 == 1) else warm_amber)
+		ambiance.add_accent_light(
+			Vector3(lx, ly, z),
+			col,
+			7.0 + float(i % 3) * 0.8,
+			24.0,
+			0.28,
+			1.9 + float(i % 3) * 0.35,
+			float(i) * 1.1,
+			0.34,
+			3.4
+		)
+
+	# 3 Cloud Castle summit beacons (twin golden harps + central gatehouse crown)
+	var tower_x := path_half_width + 4.4
+	ambiance.add_accent_light(
+		_summit_pos + Vector3(-tower_x, 7.2, -10.5),
+		fairy_gold,
+		10.5,
+		28.0,
+		0.20,
+		2.1,
+		0.3,
+		0.48,
+		3.8
+	)
+	ambiance.add_accent_light(
+		_summit_pos + Vector3(tower_x, 7.2, -10.5),
+		fairy_gold,
+		10.5,
+		28.0,
+		0.20,
+		2.1,
+		3.4,
+		0.48,
+		3.8
+	)
+	ambiance.add_accent_light(
+		_summit_pos + Vector3(0.0, 12.2, -17.0),
+		warm_amber,
+		12.5,
+		34.0,
+		0.18,
+		1.8,
+		1.6,
+		0.56,
+		4.2
+	)
 
 
 func _resolve_spaced_z(target_z: float, placed_zs: Array[float], min_gap: float) -> float:

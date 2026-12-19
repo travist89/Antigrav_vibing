@@ -35,13 +35,13 @@ func _build_level() -> void:
 		"terrain_pattern": 0,
 		"terrain_detail_scale": 0.48,
 		"terrain_bump": 1.20,
-		"terrain_accent": Color(0.68, 0.30, 0.16),
-		"path_color": Color(0.68, 0.34, 0.22),
-		"path_stripe_color": Color(0.89, 0.69, 0.56),
-		"shoulder_color": Color(0.55, 0.23, 0.14),
-		"slope_color": Color(0.50, 0.20, 0.12),
-		"cliff_color": Color(0.31, 0.12, 0.08),
-		"pad_color": Color(0.58, 0.30, 0.21),
+		"terrain_accent": Color(0.46, 0.20, 0.11),
+		"path_color": Color(0.44, 0.21, 0.13),
+		"path_stripe_color": Color(0.70, 0.50, 0.38),
+		"shoulder_color": Color(0.36, 0.15, 0.09),
+		"slope_color": Color(0.32, 0.13, 0.08),
+		"cliff_color": Color(0.19, 0.08, 0.06),
+		"pad_color": Color(0.38, 0.19, 0.12),
 		"summit_accent": Color(0.95, 0.74, 0.24),
 		"mascot_accent": Color(0.22, 0.92, 1.0),
 		"guard_curb_height": 0.38,
@@ -140,39 +140,54 @@ func _process(delta: float) -> void:
 func apply_level_environment(world_env: WorldEnvironment, sun: DirectionalLight3D) -> void:
 	apply_sky_environment(world_env, sun, {
 		"skybox_dir": "res://assets/textures/skyboxes/level_09_mars_olympus_mons",
-		"ground_mist_color": Color(0.78, 0.44, 0.26),
-		"sky_top": Color(0.05, 0.06, 0.19),
-		"sky_horizon": Color(0.92, 0.54, 0.44),
-		"ground_bottom": Color(0.24, 0.09, 0.06),
-		"ground_horizon": Color(0.68, 0.34, 0.24),
-		"sky_energy": 1.08,
+		"ground_mist_color": Color(0.30, 0.16, 0.11),
+		"sky_top": Color(0.05, 0.04, 0.06),
+		"sky_horizon": Color(0.44, 0.22, 0.14),
+		"ground_bottom": Color(0.11, 0.05, 0.04),
+		"ground_horizon": Color(0.30, 0.14, 0.09),
+		"sky_energy": 0.44,
 		"enable_cloud_layer": true,
-		"cloud_opacity": 0.18,
-		"cloud_drift_speed": 0.0028,
-		"cloud_lit_color": Color(0.98, 0.78, 0.62),
-		"cloud_shadow_color": Color(0.52, 0.30, 0.24),
-		"sun_azimuth_deg": 28.0,
-		"sun_elevation_deg": 26.0,
-		"sun_disc_color": Color(1.0, 0.92, 0.82),
-		"sun_disc_size": 0.85,
-		"sun_disc_intensity": 2.2,
+		"cloud_opacity": 0.22,
+		"cloud_drift_speed": 0.0036,
+		"cloud_lit_color": Color(0.84, 0.50, 0.34),
+		"cloud_shadow_color": Color(0.22, 0.12, 0.10),
+		"sun_azimuth_deg": 32.0,
+		"sun_elevation_deg": 16.0,
+		"sun_disc_color": Color(0.98, 0.72, 0.48),
+		"sun_disc_size": 0.92,
+		"sun_disc_intensity": 1.8,
 		"mie_intensity": 0.24,
-		"horizon_haze_color": Color(0.86, 0.56, 0.42),
+		"horizon_haze_color": Color(0.40, 0.20, 0.13),
 		"horizon_haze_strength": 0.26,
-		"ambient_sky_contrib": 0.84,
-		"ambient_color": Color(0.76, 0.48, 0.41),
-		"ambient_energy": 0.72,
+		"ambient_sky_contrib": 0.50,
+		"ambient_color": Color(0.24, 0.16, 0.14),
+		"ambient_energy": 0.36,
+		"tonemap_exposure": 0.88,
+		"tonemap_white": 5.8,
+		"ssao_enabled": true,
+		"ssao_intensity": 2.15,
+		"ssao_radius": 1.45,
 		"fog_enabled": true,
-		"fog_color": Color(0.82, 0.50, 0.38),
-		"fog_density": 0.0016,
-		"fog_depth_begin": 65.0,
-		"fog_depth_end": 680.0,
-		"fog_aerial": 0.42,
-		"sun_color": Color(1.0, 0.88, 0.76),
-		"sun_energy": 1.42,
-		"sun_rot_deg": Vector3(-30.0, 28.0, 0.0),
-		"glow_intensity": 0.62,
-		"glow_bloom": 0.20,
+		"fog_color": Color(0.34, 0.18, 0.12),
+		"fog_light_energy": 0.78,
+		"fog_density": 0.0017,
+		"fog_depth_begin": 58.0,
+		"fog_depth_end": 640.0,
+		"fog_aerial": 0.38,
+		"sun_color": Color(0.95, 0.62, 0.42),
+		"sun_energy": 0.86,
+		"sun_shadow_blur": 0.95,
+		"sun_shadow_bias": 0.025,
+		"sun_rot_deg": Vector3(-16.0, 32.0, 0.0),
+		"glow_enabled": true,
+		"glow_intensity": 0.78,
+		"glow_strength": 0.94,
+		"glow_bloom": 0.32,
+		"glow_hdr_threshold": 0.98,
+		"adjustment_enabled": true,
+		"adjustment_brightness": 0.91,
+		"adjustment_contrast": 1.20,
+		"adjustment_saturation": 1.22,
 	})
 
 
@@ -835,6 +850,130 @@ func _create_co2_vent_visual() -> Node3D:
 	add_cylinder(root, Vector3(0.0, 1.35, 0.0), 0.56, 0.28, 2.1, plume_mat)
 	add_sphere(root, Vector3(0.0, 2.45, 0.0), 0.62, plume_mat, Vector3(1.15, 0.85, 1.15))
 	return root
+
+
+func _populate_level_ambiance(ambiance: Node3D) -> void:
+	# 1a. Fast horizontal blowing Martian red-ochre dust streaks with turbulent gusts
+	ambiance.add_follow_particles({
+		"name": "MartianDustStreaks",
+		"shape": "streak",
+		"mesh_size": Vector3(1.15, 0.035, 0.035),
+		"additive": false,
+		"amount": 240,
+		"lifetime": 2.2,
+		"box_extents": Vector3(28.0, 12.0, 34.0),
+		"offset": Vector3(-8.0, 5.5, -10.0),
+		"direction": Vector3(1.0, -0.06, 0.12),
+		"spread": 14.0,
+		"velocity_min": 11.0,
+		"velocity_max": 20.0,
+		"gravity": Vector3(2.2, -0.35, 0.0),
+		"scale_min": 0.70,
+		"scale_max": 1.60,
+		"turbulence": 2.4,
+		"turbulence_scale": 2.8,
+		"color_start": Color(0.64, 0.30, 0.16, 0.0),
+		"color_mid": Color(0.72, 0.36, 0.18, 0.38),
+		"color_end": Color(0.46, 0.20, 0.11, 0.0),
+	})
+
+	# 1b. Shimmering golden-amber solar-wind & static-charge sparks
+	ambiance.add_follow_particles({
+		"name": "MartianSolarSparks",
+		"shape": "sphere",
+		"radius": 0.075,
+		"additive": true,
+		"emissive_boost": 1.5,
+		"amount": 160,
+		"lifetime": 3.6,
+		"box_extents": Vector3(24.0, 13.0, 30.0),
+		"offset": Vector3(0.0, 6.5, -8.0),
+		"direction": Vector3(0.85, 0.35, 0.15),
+		"spread": 55.0,
+		"velocity_min": 1.6,
+		"velocity_max": 4.5,
+		"gravity": Vector3(0.6, 0.18, 0.0),
+		"scale_min": 0.55,
+		"scale_max": 1.35,
+		"turbulence": 1.8,
+		"turbulence_scale": 3.2,
+		"color_start": Color(1.0, 0.78, 0.32, 0.0),
+		"color_mid": Color(1.0, 0.68, 0.20, 0.90),
+		"color_end": Color(1.0, 0.46, 0.12, 0.0),
+	})
+
+	# 2. 16 contrasting cool cyan habitat-beacon & warm amber rover-floodlight / warning-beacon OmniLight3Ds
+	var cyan_beacon := Color(0.22, 0.94, 1.0)
+	var amber_flood := Color(1.0, 0.60, 0.16)
+	var ox := path_half_width + 2.4
+
+	# Milestone sci-fi beacons & habitat floods (9 lights across the 5 milestones)
+	var milestone_specs: Array[Dictionary] = [
+		{"t": 0.15, "side": -1.0, "y_off": 8.6, "color": cyan_beacon, "energy": 8.5, "range": 28.0, "amp": 0.45, "speed": 3.8, "orb": 0.38},
+		{"t": 0.15, "side": 1.0, "y_off": 5.2, "color": amber_flood, "energy": 7.5, "range": 26.0, "amp": 0.35, "speed": 2.9, "orb": 0.32},
+		{"t": 0.32, "side": -1.0, "y_off": 5.8, "color": cyan_beacon, "energy": 9.0, "range": 30.0, "amp": 0.25, "speed": 2.2, "orb": 0.40},
+		{"t": 0.32, "side": 1.0, "y_off": 5.4, "color": amber_flood, "energy": 7.2, "range": 24.0, "amp": 0.30, "speed": 3.1, "orb": 0.32},
+		{"t": 0.50, "side": 0.0, "y_off": 9.2, "color": cyan_beacon, "energy": 9.5, "range": 30.0, "amp": 0.42, "speed": 4.0, "orb": 0.44},
+		{"t": 0.50, "side": -1.0, "y_off": 4.8, "color": amber_flood, "energy": 7.8, "range": 26.0, "amp": 0.32, "speed": 2.8, "orb": 0.34},
+		{"t": 0.68, "side": 1.0, "y_off": 9.4, "color": cyan_beacon, "energy": 9.0, "range": 28.0, "amp": 0.48, "speed": 4.4, "orb": 0.40},
+		{"t": 0.68, "side": -1.0, "y_off": 8.8, "color": amber_flood, "energy": 8.2, "range": 26.0, "amp": 0.52, "speed": 4.8, "orb": 0.38},
+		{"t": 0.85, "side": 0.0, "y_off": 10.2, "color": cyan_beacon, "energy": 10.5, "range": 32.0, "amp": 0.38, "speed": 3.6, "orb": 0.48},
+	]
+	for idx in range(milestone_specs.size()):
+		var spec: Dictionary = milestone_specs[idx]
+		var z := Z_START - float(spec["t"]) * total_length
+		var sp := sample_spine(z)
+		var lx := float(sp["x"]) + float(spec["side"]) * ox
+		var ly := sample_surface_y(lx, z) + float(spec["y_off"])
+		ambiance.add_accent_light(
+			Vector3(lx, ly, z),
+			spec["color"] as Color,
+			float(spec["energy"]),
+			float(spec["range"]),
+			float(spec["amp"]),
+			float(spec["speed"]),
+			float(idx) * 1.15,
+			float(spec["orb"]),
+			3.8
+		)
+
+	# 6 roadside rover warning strobes & biodome accents between milestones
+	var mid_ts: Array[float] = [0.06, 0.23, 0.41, 0.59, 0.76, 0.92]
+	for i in range(mid_ts.size()):
+		var z := Z_START - mid_ts[i] * total_length
+		var sp := sample_spine(z)
+		var side := 1.0 if (i % 2 == 0) else -1.0
+		var lx := float(sp["x"]) + side * (ox + 0.6)
+		var ly := sample_surface_y(lx, z) + 3.6
+		var is_cyan := (i % 2 == 0)
+		var col := cyan_beacon if is_cyan else amber_flood
+		ambiance.add_accent_light(
+			Vector3(lx, ly, z),
+			col,
+			7.8 if is_cyan else 7.4,
+			25.0,
+			0.48 if is_cyan else 0.54,
+			4.2 if is_cyan else 4.9,
+			float(i) * 1.37 + 0.5,
+			0.30,
+			3.6
+		)
+
+	# 16th light: Grand Mars Summit Orbital Beacon
+	ambiance.add_accent_light(
+		_summit_pos + Vector3(0.0, 10.8, -15.8),
+		cyan_beacon,
+		11.5,
+		38.0,
+		0.32,
+		3.0,
+		0.0,
+		0.65,
+		3.8
+	)
+
+	# 3. Subtle Martian dusk rim light so the climber stays readable in twilight canyon shadows
+	ambiance.add_player_rim_light(Color(0.92, 0.64, 0.42), 1.8, 14.0, Vector3(2.0, 3.6, 2.8))
 
 
 func _local_ground_y(origin: Vector3, lx: float, lz: float) -> float:

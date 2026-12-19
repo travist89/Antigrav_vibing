@@ -401,18 +401,29 @@ func _apply_duat_environment() -> void:
 		env.background_mode = Environment.BG_SKY
 		env.sky = sky
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-		env.ambient_light_color = Color(0.06, 0.16, 0.18, 1.0)
-		env.ambient_light_energy = 0.38
+		env.ambient_light_color = Color(0.05, 0.14, 0.17, 1.0)
+		env.ambient_light_energy = 0.32
 		env.tonemap_mode = Environment.TONE_MAPPER_ACES
+		env.tonemap_exposure = 1.08
+		env.tonemap_white = 6.0
+		env.ssao_enabled = true
+		env.ssao_intensity = 2.2
+		env.ssao_radius = 1.4
 		env.fog_enabled = true
-		env.fog_light_color = Color(0.03, 0.09, 0.11, 1.0)
+		env.fog_light_color = Color(0.025, 0.085, 0.11, 1.0)
+		env.fog_light_energy = 1.15
 		env.fog_density = 0.011
 		env.fog_sky_affect = 0.0
-		env.fog_aerial_perspective = 0.25
+		env.fog_aerial_perspective = 0.28
 		env.glow_enabled = true
-		env.glow_intensity = 0.95
-		env.glow_bloom = 0.38
-		env.glow_hdr_threshold = 0.95
+		env.glow_intensity = 1.0
+		env.glow_strength = 1.05
+		env.glow_bloom = 0.44
+		env.glow_hdr_threshold = 0.82
+		env.adjustment_enabled = true
+		env.adjustment_brightness = 1.02
+		env.adjustment_contrast = 1.26
+		env.adjustment_saturation = 1.24
 		_duat_env = env
 
 	if world_environment != null:
@@ -426,10 +437,11 @@ func _apply_duat_environment() -> void:
 				"shadow_enabled": directional_light.shadow_enabled,
 				"rotation_degrees": directional_light.rotation_degrees,
 			}
-		directional_light.light_color = Color(0.36, 0.62, 0.60, 1.0)
-		directional_light.light_energy = 0.42
+		directional_light.light_color = Color(0.56, 0.82, 0.88, 1.0)
+		directional_light.light_energy = 0.68
 		directional_light.shadow_enabled = true
-		directional_light.rotation_degrees = Vector3(-48.0, 28.0, 0.0)
+		directional_light.shadow_blur = 1.4
+		directional_light.rotation_degrees = Vector3(-34.0, 148.0, 0.0)
 
 
 func _on_level_selected(index: int) -> void:

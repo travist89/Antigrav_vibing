@@ -120,41 +120,55 @@ func apply_level_environment(world_env: WorldEnvironment, sun: DirectionalLight3
 	apply_sky_environment(world_env, sun, {
 		"skybox_dir": "res://assets/textures/skyboxes/level_10_cosmic_valhalla",
 		"blur_below_horizon": true,
-		"ground_mist_color": Color(0.14, 0.08, 0.28),
-		"sky_top": Color(0.04, 0.03, 0.14),
-		"sky_horizon": Color(0.46, 0.16, 0.54),
-		"ground_bottom": Color(0.02, 0.01, 0.08),
-		"ground_horizon": Color(0.24, 0.10, 0.40),
-		"sky_energy": 1.18,
+		"ground_mist_color": Color(0.08, 0.03, 0.18),
+		"sky_top": Color(0.015, 0.01, 0.06),
+		"sky_horizon": Color(0.20, 0.07, 0.34),
+		"ground_bottom": Color(0.01, 0.006, 0.04),
+		"ground_horizon": Color(0.10, 0.04, 0.22),
+		"sky_energy": 0.34,
 		"enable_cloud_layer": false,
 		"cloud_opacity": 0.0,
 		"cloud_drift_speed": 0.0018,
 		"cloud_lit_color": Color(0.56, 0.92, 1.0),
-		"cloud_shadow_color": Color(0.28, 0.12, 0.46),
+		"cloud_shadow_color": Color(0.22, 0.09, 0.38),
 		"sun_azimuth_deg": 24.0,
-		"sun_elevation_deg": 28.0,
-		"sun_disc_color": Color(1.0, 0.92, 0.68),
+		"sun_elevation_deg": 26.0,
+		"sun_disc_color": Color(0.92, 0.78, 1.0),
 		"sun_disc_size": 1.0,
-		"sun_disc_intensity": 2.0,
-		"mie_intensity": 0.18,
-		"horizon_haze_color": Color(0.36, 0.18, 0.54),
-		"horizon_haze_strength": 0.14,
+		"sun_disc_intensity": 1.5,
+		"mie_intensity": 0.14,
+		"horizon_haze_color": Color(0.20, 0.08, 0.38),
+		"horizon_haze_strength": 0.12,
 		"sun_angle_max": 28.0,
-		"ambient_sky_contrib": 0.86,
-		"ambient_color": Color(0.50, 0.40, 0.76),
-		"ambient_energy": 0.88,
+		"ambient_sky_contrib": 0.42,
+		"ambient_color": Color(0.20, 0.12, 0.42),
+		"ambient_energy": 0.34,
+		"tonemap_exposure": 0.88,
+		"tonemap_white": 5.5,
+		"ssao_enabled": true,
+		"ssao_intensity": 2.2,
+		"ssao_radius": 1.4,
 		"fog_enabled": true,
-		"fog_color": Color(0.28, 0.14, 0.46),
+		"fog_color": Color(0.10, 0.04, 0.24),
+		"fog_light_energy": 0.65,
 		"fog_density": 0.0014,
 		"fog_depth_begin": 75.0,
 		"fog_depth_end": 720.0,
-		"fog_aerial": 0.34,
+		"fog_aerial": 0.24,
 		"glow_enabled": true,
-		"glow_intensity": 0.85,
-		"glow_bloom": 0.26,
-		"sun_color": Color(1.0, 0.90, 0.68),
-		"sun_energy": 1.48,
-		"sun_rot_deg": Vector3(-30.0, 24.0, 0.0),
+		"glow_intensity": 0.84,
+		"glow_strength": 0.96,
+		"glow_bloom": 0.36,
+		"glow_hdr_threshold": 0.90,
+		"adjustment_enabled": true,
+		"adjustment_brightness": 0.92,
+		"adjustment_contrast": 1.22,
+		"adjustment_saturation": 1.26,
+		"sun_color": Color(0.86, 0.78, 1.0),
+		"sun_energy": 0.62,
+		"sun_shadow_blur": 1.10,
+		"sun_shadow_bias": 0.025,
+		"sun_rot_deg": Vector3(-28.0, 24.0, 0.0),
 	})
 
 
@@ -710,6 +724,140 @@ func _create_gravity_pulse_pad_visual() -> Node3D:
 	add_cylinder(root, Vector3(0.0, 0.96, 0.0), 0.76, 0.76, 0.10, magenta_ring)
 	add_cylinder(root, Vector3(0.0, 1.05, 0.0), 0.42, 0.22, 1.9, cyan_ring)
 	return root
+
+
+func _populate_level_ambiance(ambiance: Node3D) -> void:
+	# 1a. Swirling celestial starlight & golden Valkyrie motes
+	ambiance.add_follow_particles({
+		"name": "ValhallaStarlightMotes",
+		"shape": "sphere",
+		"radius": 0.085,
+		"additive": true,
+		"emissive_boost": 1.8,
+		"amount": 220,
+		"lifetime": 4.8,
+		"box_extents": Vector3(26.0, 15.0, 32.0),
+		"offset": Vector3(0.0, 6.5, -10.0),
+		"direction": Vector3(0.0, 0.65, -0.20),
+		"spread": 75.0,
+		"velocity_min": 0.8,
+		"velocity_max": 2.6,
+		"gravity": Vector3(0.0, 0.22, 0.0),
+		"scale_min": 0.55,
+		"scale_max": 1.55,
+		"turbulence": 2.2,
+		"turbulence_scale": 3.0,
+		"color_start": Color(1.0, 0.92, 0.55, 0.0),
+		"color_mid": Color(1.0, 0.84, 0.36, 0.95),
+		"color_end": Color(0.55, 0.92, 1.0, 0.0),
+	})
+
+	# 1b. Rising aurora emerald-to-violet prism streaks
+	ambiance.add_follow_particles({
+		"name": "AuroraPrismStreaks",
+		"shape": "streak",
+		"mesh_size": Vector3(0.055, 1.45, 0.055),
+		"additive": true,
+		"emissive_boost": 1.65,
+		"amount": 180,
+		"lifetime": 3.4,
+		"box_extents": Vector3(28.0, 14.0, 34.0),
+		"offset": Vector3(0.0, 5.0, -10.0),
+		"direction": Vector3(0.0, 1.0, -0.10),
+		"spread": 18.0,
+		"velocity_min": 2.4,
+		"velocity_max": 5.8,
+		"gravity": Vector3(0.0, 0.65, 0.0),
+		"scale_min": 0.70,
+		"scale_max": 1.60,
+		"turbulence": 1.4,
+		"turbulence_scale": 3.8,
+		"color_start": Color(0.18, 1.0, 0.68, 0.0),
+		"color_mid": Color(0.24, 0.95, 0.88, 0.82),
+		"color_end": Color(0.76, 0.30, 1.0, 0.0),
+	})
+
+	# 2. 20 pulsing Bifrost rainbow/aurora OmniLight3Ds cycling gold, emerald, cyan, and violet
+	var palette: Array[Color] = [
+		Color(1.0, 0.82, 0.26),  # Celestial gold
+		Color(0.22, 1.0, 0.66),  # Aurora emerald
+		Color(0.26, 0.94, 1.0),  # Cosmic cyan
+		Color(0.78, 0.32, 1.0),  # Bifrost violet
+	]
+	var bridge_ts: Array[float] = [
+		0.03, 0.09, 0.15, 0.21, 0.27, 0.32, 0.38, 0.44, 0.50,
+		0.56, 0.62, 0.68, 0.74, 0.79, 0.85, 0.90, 0.95,
+	]
+	var milestone_set: Array[float] = [0.15, 0.32, 0.50, 0.68, 0.85]
+	var edge_ox := path_half_width + 2.6
+
+	for i in range(bridge_ts.size()):
+		var t_val := bridge_ts[i]
+		var z := Z_START - t_val * total_length
+		var sp := sample_spine(z)
+		var is_milestone := false
+		for mt in milestone_set:
+			if absf(t_val - mt) < 0.005:
+				is_milestone = true
+				break
+
+		var side := 0.0 if is_milestone else (1.0 if (i % 2 == 0) else -1.0)
+		var lx := float(sp["x"]) + side * edge_ox
+		var base_y := float(sp["y"]) if is_milestone else sample_surface_y(lx, z)
+		var ly := base_y + (9.4 if is_milestone else 5.8)
+		var col := palette[i % palette.size()]
+		var energy := 10.2 if is_milestone else (8.2 + float(i % 3) * 0.7)
+		var l_range := 32.0 if is_milestone else (26.0 + float(i % 3) * 2.0)
+		var orb_r := 0.56 if is_milestone else 0.42
+		ambiance.add_accent_light(
+			Vector3(lx, ly, z),
+			col,
+			energy,
+			l_range,
+			0.34 if is_milestone else 0.28,
+			2.4 + float(i % 4) * 0.28,
+			float(i) * 0.95,
+			orb_r,
+			3.4
+		)
+
+	# 3 grand Valhalla Summit lights (twin obelisk crowns + central Great Hall Bifrost beacon)
+	ambiance.add_accent_light(
+		_summit_pos + Vector3(-11.0, 8.5, -14.0),
+		palette[2],
+		11.0,
+		34.0,
+		0.30,
+		2.6,
+		0.8,
+		0.65,
+		3.6
+	)
+	ambiance.add_accent_light(
+		_summit_pos + Vector3(11.0, 8.5, -14.0),
+		palette[1],
+		11.0,
+		34.0,
+		0.30,
+		2.6,
+		2.4,
+		0.65,
+		3.6
+	)
+	ambiance.add_accent_light(
+		_summit_pos + Vector3(0.0, 12.0, -18.0),
+		Color(1.0, 0.88, 0.38),
+		12.5,
+		36.0,
+		0.32,
+		2.2,
+		0.0,
+		0.85,
+		3.8
+	)
+
+	# 3. Demigod hero rim light so the player gleams dramatically in deep cosmic space!
+	ambiance.add_player_rim_light(Color(0.62, 0.56, 1.0), 2.4, 16.0, Vector3(2.2, 4.0, 3.0))
 
 
 func _local_ground_y(origin: Vector3, lx: float, lz: float) -> float:

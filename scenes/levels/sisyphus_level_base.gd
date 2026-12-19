@@ -32,11 +32,13 @@ const LEVEL_TERRAIN_DETAIL_SHADER := preload("res://scenes/levels/level_terrain_
 const ThemedMonsterScript := preload("res://scenes/levels/themed_level_monster.gd")
 const ThemedObstacleScript := preload("res://scenes/levels/themed_level_obstacle.gd")
 const ExactColliderBuilder := preload("res://scenes/levels/exact_collider_builder.gd")
+const LevelAmbianceFxScript := preload("res://scenes/levels/level_ambiance_fx.gd")
 
 var _player_node: Node3D = null
 var _course_root: Node3D = null
 var _props_root: Node3D = null
 var _hazards_root: Node3D = null
+var _ambiance_root: Node3D = null
 var _mascots: Array[Node3D] = []
 var _themed_monsters: Array[Node3D] = []
 var _themed_obstacles: Array[Node3D] = []
@@ -87,6 +89,10 @@ func _ensure_containers() -> void:
 		_hazards_root = Node3D.new()
 		_hazards_root.name = "HazardsRoot"
 		add_child(_hazards_root)
+	if _ambiance_root == null:
+		_ambiance_root = LevelAmbianceFxScript.new()
+		_ambiance_root.name = "AmbianceRoot"
+		add_child(_ambiance_root)
 
 
 ## Override in subclasses to build the level using build_long_hill(...) + themed props!
@@ -145,6 +151,11 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 	pass
 
 
+## Override in subclasses to add themed lighting, glowing beacons, and atmospheric GPU particles.
+func _populate_level_ambiance(_ambiance: Node3D) -> void:
+	pass
+
+
 ## Override in subclasses if a level has any extra walkable bridge/platform outside the main ribbon.
 func _is_point_on_custom_safe_zone(_p: Vector3) -> bool:
 	return false
@@ -161,6 +172,8 @@ func configure_player(player_node: Node3D) -> void:
 	for ob in _themed_obstacles:
 		if is_instance_valid(ob) and ob.has_method("set_player"):
 			ob.set_player(player_node)
+	if is_instance_valid(_ambiance_root) and _ambiance_root.has_method("set_player"):
+		_ambiance_root.set_player(player_node)
 
 
 func get_milestone_positions() -> Array[Dictionary]:
@@ -385,10 +398,14 @@ func build_long_hill(cfg: Dictionary) -> void:
 			var sz := Z_START - st * total_length
 			spawn_slip_zone(sz, lerpf(22.0, 32.0, st))
 
-	# 7. Populate subclass scenic world & bespoke obstacles!
+	# 7. Populate subclass scenic world, bespoke obstacles & atmospheric lighting/particles!
 	_populate_level_scenery(_props_root)
 	_attach_solid_prop_colliders(_props_root)
 	_populate_level_hazards(_hazards_root)
+	if is_instance_valid(_ambiance_root):
+		if _player_node != null and _ambiance_root.has_method("set_player"):
+			_ambiance_root.set_player(_player_node)
+		_populate_level_ambiance(_ambiance_root)
 
 
 func _attach_solid_prop_colliders(props_root: Node3D) -> void:
@@ -1107,17 +1124,29 @@ func apply_sky_environment(world_env: WorldEnvironment, sun: DirectionalLight3D,
 		env.ambient_light_color = cfg.get("ambient_color", Color(0.55, 0.62, 0.72))
 		env.ambient_light_energy = float(cfg.get("ambient_energy", 0.65))
 		env.tonemap_mode = Environment.TONE_MAPPER_ACES
+		env.tonemap_exposure = float(cfg.get("tonemap_exposure", 1.06))
+		env.tonemap_white = float(cfg.get("tonemap_white", 6.0))
+		env.ssao_enabled = bool(cfg.get("ssao_enabled", true))
+		env.ssao_intensity = float(cfg.get("ssao_intensity", 1.95))
+		env.ssao_radius = float(cfg.get("ssao_radius", 1.35))
 		env.fog_enabled = bool(cfg.get("fog_enabled", true))
 		env.fog_mode = Environment.FOG_MODE_DEPTH if using_cubemap else Environment.FOG_MODE_EXPONENTIAL
 		env.fog_light_color = cfg.get("fog_color", Color(0.66, 0.76, 0.86))
+		env.fog_light_energy = float(cfg.get("fog_light_energy", 1.05))
 		env.fog_density = float(cfg.get("fog_density", 0.0022))
 		env.fog_depth_begin = float(cfg.get("fog_depth_begin", 55.0))
 		env.fog_depth_end = float(cfg.get("fog_depth_end", 620.0))
 		env.fog_sky_affect = 0.0 if using_cubemap else 1.0
 		env.fog_aerial_perspective = float(cfg.get("fog_aerial", 0.35))
 		env.glow_enabled = bool(cfg.get("glow_enabled", true))
-		env.glow_intensity = float(cfg.get("glow_intensity", 0.55))
-		env.glow_bloom = float(cfg.get("glow_bloom", 0.16))
+		env.glow_intensity = float(cfg.get("glow_intensity", 0.72))
+		env.glow_strength = float(cfg.get("glow_strength", 0.95))
+		env.glow_bloom = float(cfg.get("glow_bloom", 0.26))
+		env.glow_hdr_threshold = float(cfg.get("glow_hdr_threshold", 0.88))
+		env.adjustment_enabled = bool(cfg.get("adjustment_enabled", true))
+		env.adjustment_brightness = float(cfg.get("adjustment_brightness", 1.01))
+		env.adjustment_contrast = float(cfg.get("adjustment_contrast", 1.18))
+		env.adjustment_saturation = float(cfg.get("adjustment_saturation", 1.18))
 		_level_env = env
 
 	if world_env != null:
@@ -1127,6 +1156,8 @@ func apply_sky_environment(world_env: WorldEnvironment, sun: DirectionalLight3D,
 		sun.light_color = cfg.get("sun_color", Color(1.0, 0.95, 0.86))
 		sun.light_energy = float(cfg.get("sun_energy", 1.35))
 		sun.shadow_enabled = true
+		sun.shadow_blur = float(cfg.get("sun_shadow_blur", 1.35))
+		sun.shadow_bias = float(cfg.get("sun_shadow_bias", 0.03))
 		sun.rotation_degrees = cfg.get("sun_rot_deg", Vector3(-38.0, 28.0, 0.0))
 
 	if bool(cfg.get("blur_below_horizon", true)):

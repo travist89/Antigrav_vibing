@@ -48,6 +48,9 @@ var _underwater_built: bool = false
 var _underwater_root: Node3D = null
 var _underwater_kelp: Array[Node3D] = []
 var _is_submerged_fog: bool = false
+var _ambiance_built: bool = false
+var _ambiance_root: Node3D = null
+var _duat_accent_lights: Array[Dictionary] = []
 
 
 func _ready() -> void:
@@ -55,6 +58,7 @@ func _ready() -> void:
 	_build_scrolling_river_world()
 	_build_underwater_environment()
 	_sync_osiris_to_boat()
+	_build_duat_ambiance()
 
 	if is_instance_valid(water_hazard_area):
 		water_hazard_area.collision_layer = 0
@@ -159,6 +163,7 @@ func _physics_process(delta: float) -> void:
 	_sync_osiris_to_boat()
 	_step_scrolling_segments(delta)
 	_animate_bank_flames()
+	_animate_duat_ambiance_lights()
 	_animate_underwater_kelp()
 	_update_underwater_camera_fog()
 
@@ -415,14 +420,16 @@ func _set_underwater_fog(submerged: bool) -> void:
 	if not is_instance_valid(we) or we.environment == null:
 		return
 	if submerged:
-		we.environment.fog_light_color = Color(0.02, 0.19, 0.21, 1.0)
+		we.environment.fog_light_color = Color(0.02, 0.21, 0.23, 1.0)
+		we.environment.fog_light_energy = 1.25
 		we.environment.fog_density = 0.045
-		we.environment.ambient_light_color = Color(0.10, 0.38, 0.36, 1.0)
+		we.environment.ambient_light_color = Color(0.10, 0.40, 0.38, 1.0)
 	else:
-		we.environment.fog_light_color = Color(0.03, 0.09, 0.11, 1.0)
+		we.environment.fog_light_color = Color(0.025, 0.085, 0.11, 1.0)
+		we.environment.fog_light_energy = 1.15
 		we.environment.fog_density = 0.011
 		we.environment.fog_sky_affect = 0.0
-		we.environment.ambient_light_color = Color(0.06, 0.16, 0.18, 1.0)
+		we.environment.ambient_light_color = Color(0.05, 0.14, 0.17, 1.0)
 
 
 func _build_scrolling_river_world() -> void:
@@ -704,6 +711,297 @@ func _animate_bank_flames() -> void:
 		if is_instance_valid(flame):
 			var flicker := 1.0 + 0.16 * sin(_scroll_time * 7.8 + float(i) * 1.7)
 			flame.scale = Vector3(1.0, flicker, 1.0)
+
+
+func _build_duat_ambiance() -> void:
+	if _ambiance_built:
+		return
+	_ambiance_built = true
+
+	_ambiance_root = Node3D.new()
+	_ambiance_root.name = "DuatAmbiance"
+	add_child(_ambiance_root)
+
+	# 1. Flickering warm Pharaoh-gold boat lanterns (attached to boat so they bob natively).
+	if is_instance_valid(boat):
+		_add_duat_accent_light(
+			boat,
+			"BoatForeLanternLight",
+			Vector3(0.0, 2.55, -1.6),
+			Color(1.0, 0.72, 0.28, 1.0),
+			2.6,
+			13.5,
+			1.2,
+			0.38,
+			6.4,
+			0.4
+		)
+		_add_duat_accent_light(
+			boat,
+			"BoatSternLanternLight",
+			Vector3(0.0, 2.45, 4.6),
+			Color(1.0, 0.58, 0.20, 1.0),
+			2.2,
+			12.0,
+			1.25,
+			0.34,
+			7.1,
+			2.1
+		)
+
+	# 2. Eerie turquoise-emerald Osiris staff-glow OmniLight3D (contrasts with warm boat gold).
+	if is_instance_valid(osiris):
+		_add_duat_accent_light(
+			osiris,
+			"OsirisStaffGlowLight",
+			Vector3(0.65, 2.4, 0.35),
+			Color(0.16, 0.96, 0.78, 1.0),
+			2.45,
+			11.5,
+			1.2,
+			0.35,
+			3.2,
+			1.2
+		)
+
+	# 3. 6 pulsing bankside Anubis brazier OmniLight3Ds flanking the river corridor (no shadows).
+	var bank_z_positions: Array[float] = [-24.0, -4.0, 16.0]
+	var bank_idx := 0
+	for bz: float in bank_z_positions:
+		for side: float in [-1.0, 1.0]:
+			var warm_brazier := (bank_idx % 2 == 0)
+			var col := Color(1.0, 0.48, 0.14, 1.0) if warm_brazier else Color(0.14, 0.94, 0.74, 1.0)
+			var base_e := 3.4 if warm_brazier else 2.85
+			_add_duat_accent_light(
+				_ambiance_root,
+				"BankBrazierLight_%d" % bank_idx,
+				Vector3(side * 13.8, 4.4, bz),
+				col,
+				base_e,
+				24.0,
+				1.25,
+				0.55,
+				5.2 + float(bank_idx) * 0.45,
+				float(bank_idx) * 1.35
+			)
+			bank_idx += 1
+
+	# Shared soft radial glow texture for additive GPUParticles3D layers.
+	var glow_tex := _make_radial_glow_texture()
+
+	# 4a. Above-river GPUParticles3D: rising ethereal turquoise-and-gold Duat soul-wisps.
+	var wisps := GPUParticles3D.new()
+	wisps.name = "DuatSoulWisps"
+	wisps.position = Vector3(0.0, 0.35, -4.0)
+	wisps.amount = 96
+	wisps.lifetime = 5.5
+	wisps.preprocess = 2.5
+	wisps.emitting = true
+	wisps.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	wisps.visibility_aabb = AABB(Vector3(-24.0, -2.0, -40.0), Vector3(48.0, 20.0, 80.0))
+
+	var wisp_proc := ParticleProcessMaterial.new()
+	wisp_proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	wisp_proc.emission_box_extents = Vector3(16.0, 0.4, 34.0)
+	wisp_proc.direction = Vector3(0.0, 1.0, 0.12)
+	wisp_proc.spread = 28.0
+	wisp_proc.initial_velocity_min = 0.55
+	wisp_proc.initial_velocity_max = 1.35
+	wisp_proc.gravity = Vector3(0.0, 0.12, 0.25)
+	wisp_proc.scale_min = 0.65
+	wisp_proc.scale_max = 1.65
+	wisp_proc.turbulence_enabled = true
+	wisp_proc.turbulence_noise_strength = 0.85
+	wisp_proc.turbulence_noise_scale = 3.2
+	wisp_proc.turbulence_noise_speed_random = 0.4
+	wisp_proc.color_initial_ramp = _make_gradient_tex_1d([
+		Color(0.18, 0.96, 0.90, 1.0),
+		Color(0.24, 0.88, 1.0, 1.0),
+		Color(1.0, 0.82, 0.34, 1.0),
+	], [0.0, 0.62, 1.0])
+	wisp_proc.color_ramp = _make_gradient_tex_1d([
+		Color(0.25, 0.95, 0.92, 0.0),
+		Color(0.32, 0.98, 0.95, 0.85),
+		Color(1.0, 0.86, 0.45, 0.72),
+		Color(0.20, 0.80, 0.85, 0.0),
+	], [0.0, 0.22, 0.70, 1.0])
+	wisps.process_material = wisp_proc
+	wisps.draw_pass_1 = _make_additive_particle_quad(Vector2(0.42, 0.42), glow_tex)
+	_ambiance_root.add_child(wisps)
+
+	# 4b. Above-river GPUParticles3D: drifting underworld ember-sparks & ghostly mist motes sweeping along +Z current.
+	var embers := GPUParticles3D.new()
+	embers.name = "DuatCurrentEmbers"
+	embers.position = Vector3(0.0, 3.2, -16.0)
+	embers.amount = 120
+	embers.lifetime = 4.2
+	embers.preprocess = 2.0
+	embers.emitting = true
+	embers.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	embers.visibility_aabb = AABB(Vector3(-24.0, -3.5, -36.0), Vector3(48.0, 16.0, 84.0))
+
+	var ember_proc := ParticleProcessMaterial.new()
+	ember_proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	ember_proc.emission_box_extents = Vector3(17.5, 3.2, 26.0)
+	ember_proc.direction = Vector3(0.0, 0.08, 1.0)
+	ember_proc.spread = 16.0
+	ember_proc.initial_velocity_min = 3.6
+	ember_proc.initial_velocity_max = 6.2
+	ember_proc.gravity = Vector3(0.0, -0.05, 0.6)
+	ember_proc.scale_min = 0.5
+	ember_proc.scale_max = 1.45
+	ember_proc.turbulence_enabled = true
+	ember_proc.turbulence_noise_strength = 0.45
+	ember_proc.turbulence_noise_scale = 4.5
+	ember_proc.turbulence_noise_speed_random = 0.35
+	ember_proc.color_initial_ramp = _make_gradient_tex_1d([
+		Color(1.0, 0.62, 0.20, 1.0),
+		Color(1.0, 0.84, 0.36, 1.0),
+		Color(0.32, 0.92, 0.88, 0.85),
+	], [0.0, 0.55, 1.0])
+	ember_proc.color_ramp = _make_gradient_tex_1d([
+		Color(1.0, 0.72, 0.32, 0.0),
+		Color(1.0, 0.78, 0.40, 0.9),
+		Color(0.95, 0.52, 0.22, 0.65),
+		Color(0.25, 0.65, 0.70, 0.0),
+	], [0.0, 0.18, 0.72, 1.0])
+	embers.process_material = ember_proc
+	embers.draw_pass_1 = _make_additive_particle_quad(Vector2(0.24, 0.24), glow_tex)
+	_ambiance_root.add_child(embers)
+
+	# 5. Underwater bioluminescent GPUParticles3D layer inside _underwater_root (cyan-jade spores/bubbles).
+	if is_instance_valid(_underwater_root):
+		var spores := GPUParticles3D.new()
+		spores.name = "UnderwaterBiolumSpores"
+		spores.position = Vector3(0.0, -3.4, 0.0)
+		spores.amount = 110
+		spores.lifetime = 5.0
+		spores.preprocess = 2.5
+		spores.emitting = true
+		spores.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		spores.visibility_aabb = AABB(Vector3(-24.0, -4.5, -26.0), Vector3(48.0, 8.5, 52.0))
+
+		var spore_proc := ParticleProcessMaterial.new()
+		spore_proc.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+		spore_proc.emission_box_extents = Vector3(20.0, 2.8, 22.0)
+		spore_proc.direction = Vector3(0.0, 1.0, 0.35)
+		spore_proc.spread = 45.0
+		spore_proc.initial_velocity_min = 0.25
+		spore_proc.initial_velocity_max = 0.85
+		spore_proc.gravity = Vector3(0.0, 0.14, 0.22)
+		spore_proc.scale_min = 0.55
+		spore_proc.scale_max = 1.5
+		spore_proc.turbulence_enabled = true
+		spore_proc.turbulence_noise_strength = 0.65
+		spore_proc.turbulence_noise_scale = 3.6
+		spore_proc.turbulence_noise_speed_random = 0.4
+		spore_proc.color_initial_ramp = _make_gradient_tex_1d([
+			Color(0.14, 0.96, 0.86, 1.0),
+			Color(0.22, 1.0, 0.68, 1.0),
+			Color(0.42, 0.94, 1.0, 1.0),
+		], [0.0, 0.5, 1.0])
+		spore_proc.color_ramp = _make_gradient_tex_1d([
+			Color(0.14, 0.92, 0.84, 0.0),
+			Color(0.24, 1.0, 0.82, 0.82),
+			Color(0.18, 0.90, 0.96, 0.68),
+			Color(0.10, 0.65, 0.72, 0.0),
+		], [0.0, 0.22, 0.75, 1.0])
+		spores.process_material = spore_proc
+		spores.draw_pass_1 = _make_additive_particle_quad(Vector2(0.30, 0.30), glow_tex)
+		_underwater_root.add_child(spores)
+
+
+func _add_duat_accent_light(
+	parent: Node3D,
+	node_name: String,
+	pos: Vector3,
+	color: Color,
+	base_energy: float,
+	omni_range: float,
+	attenuation: float,
+	flicker_amp: float,
+	flicker_speed: float,
+	flicker_phase: float
+) -> OmniLight3D:
+	var light := OmniLight3D.new()
+	light.name = node_name
+	light.position = pos
+	light.light_color = color
+	light.light_energy = base_energy
+	light.omni_range = omni_range
+	light.omni_attenuation = attenuation
+	light.shadow_enabled = false
+	parent.add_child(light)
+	_duat_accent_lights.append({
+		"light": light,
+		"base_energy": base_energy,
+		"amp": flicker_amp,
+		"speed": flicker_speed,
+		"phase": flicker_phase,
+	})
+	return light
+
+
+func _animate_duat_ambiance_lights() -> void:
+	for rec in _duat_accent_lights:
+		var light: OmniLight3D = rec["light"]
+		if not is_instance_valid(light):
+			continue
+		var base_e := float(rec["base_energy"])
+		var amp := float(rec["amp"])
+		var spd := float(rec["speed"])
+		var ph := float(rec["phase"])
+		var wave := sin(_scroll_time * spd + ph) * 0.65 + cos(_scroll_time * (spd * 1.73) + ph * 0.7) * 0.35
+		light.light_energy = maxf(0.1, base_e + amp * wave)
+
+
+func _make_radial_glow_texture() -> GradientTexture2D:
+	var grad := Gradient.new()
+	grad.offsets = PackedFloat32Array([0.0, 0.35, 0.72, 1.0])
+	grad.colors = PackedColorArray([
+		Color(1.0, 1.0, 1.0, 1.0),
+		Color(1.0, 1.0, 1.0, 0.65),
+		Color(1.0, 1.0, 1.0, 0.16),
+		Color(1.0, 1.0, 1.0, 0.0),
+	])
+	var tex := GradientTexture2D.new()
+	tex.gradient = grad
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(0.5, 0.0)
+	tex.width = 64
+	tex.height = 64
+	return tex
+
+
+func _make_gradient_tex_1d(colors: Array[Color], offsets: Array[float]) -> GradientTexture1D:
+	var grad := Gradient.new()
+	var packed_colors := PackedColorArray()
+	var packed_offsets := PackedFloat32Array()
+	for c in colors:
+		packed_colors.append(c)
+	for o in offsets:
+		packed_offsets.append(o)
+	grad.offsets = packed_offsets
+	grad.colors = packed_colors
+	var tex := GradientTexture1D.new()
+	tex.gradient = grad
+	return tex
+
+
+func _make_additive_particle_quad(quad_size: Vector2, glow_tex: Texture2D) -> QuadMesh:
+	var mat := StandardMaterial3D.new()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.billboard_keep_scale = true
+	mat.vertex_color_use_as_albedo = true
+	mat.albedo_texture = glow_tex
+	var quad := QuadMesh.new()
+	quad.size = quad_size
+	quad.material = mat
+	return quad
 
 
 func _add_mesh(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, rot_deg: Vector3, node_name: String) -> MeshInstance3D:
