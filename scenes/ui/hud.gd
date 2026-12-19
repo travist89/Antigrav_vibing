@@ -8,9 +8,8 @@ extends CanvasLayer
 @onready var brace_label: Label = %BraceLabel
 @onready var tool_status_label: Label = %ToolStatusLabel
 @onready var alert_label: Label = %AlertLabel
+@onready var controls_label: Label = %ControlsLabel
 @onready var victory_banner: Label = %VictoryBanner
-
-var _powerup_active: bool = false
 
 
 func _ready() -> void:
@@ -24,29 +23,34 @@ func on_player_stats_updated(
 	altitude: float,
 	best_altitude: float,
 	tumbles: int,
-	heave_ready_ratio: float,
+	bar_title: String,
+	bar_ratio: float,
 	is_bracing: bool,
-	grab_label: String,
-	drag_tension: float
+	status_text: String
 ) -> void:
 	altitude_label.text = "Altitude: %.1f m" % altitude
 	best_label.text = "Best: %.1f m" % best_altitude
 	tumbles_label.text = "Painful Tumbles: %d" % tumbles
-	brace_label.visible = is_bracing
 
-	if not grab_label.is_empty():
-		heave_title.text = "DRAGGING %s [LMB]" % grab_label
-		heave_bar.value = clampf(drag_tension * 100.0, 0.0, 100.0)
-	elif _powerup_active:
-		heave_title.text = "WHEELBARROW TURBO SURGE [SPACE]"
-		heave_bar.value = clampf(heave_ready_ratio * 100.0, 0.0, 100.0)
+	if not status_text.is_empty():
+		brace_label.visible = true
+		brace_label.text = status_text
+	elif is_bracing:
+		brace_label.visible = true
+		brace_label.text = "BRACING / ANCHORED"
 	else:
-		heave_title.text = "LMB DRAG LEG / TOOL  |  QUICK HEAVE [SPACE]"
-		heave_bar.value = clampf(heave_ready_ratio * 100.0, 0.0, 100.0)
+		brace_label.visible = false
+
+	heave_title.text = bar_title
+	heave_bar.value = clampf(bar_ratio * 100.0, 0.0, 100.0)
+
+
+func set_controls_help(scheme_name: String, help_text: String) -> void:
+	if controls_label != null:
+		controls_label.text = "[%s]\n%s" % [scheme_name, help_text]
 
 
 func on_tool_hud_updated(prompt_text: String, powerup_active: bool, alert_text: String) -> void:
-	_powerup_active = powerup_active
 	tool_status_label.visible = not prompt_text.is_empty()
 	tool_status_label.text = prompt_text
 	if powerup_active:

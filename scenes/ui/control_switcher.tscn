@@ -1,0 +1,90 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scenes/ui/control_switcher.gd" id="1_ctrl_switcher"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ctrl_panel"]
+content_margin_left = 12.0
+content_margin_top = 10.0
+content_margin_right = 12.0
+content_margin_bottom = 10.0
+bg_color = Color(0.06, 0.1, 0.13, 0.86)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.16, 0.85, 0.88, 0.88)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[node name="ControlSwitcher" type="CanvasLayer"]
+layer = 2
+script = ExtResource("1_ctrl_switcher")
+
+[node name="ControlPanel" type="PanelContainer" parent="."]
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -256.0
+offset_top = -204.0
+offset_right = -18.0
+offset_bottom = -18.0
+grow_horizontal = 0
+grow_vertical = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_ctrl_panel")
+
+[node name="VBox" type="VBoxContainer" parent="ControlPanel"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="TitleLabel" type="Label" parent="ControlPanel/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.32, 0.96, 0.95, 1)
+theme_override_font_sizes/font_size = 13
+horizontal_alignment = 1
+text = "CONTROL SCHEMES [F1-F4]"
+
+[node name="ButtonsBox" type="VBoxContainer" parent="ControlPanel/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="BtnF1" type="Button" parent="ControlPanel/VBox/ButtonsBox"]
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 12
+alignment = 0
+text = "F1: Pisa Pole-Vault"
+
+[node name="BtnF2" type="Button" parent="ControlPanel/VBox/ButtonsBox"]
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 12
+alignment = 0
+text = "F2: Crisp TPS + Yeet"
+
+[node name="BtnF3" type="Button" parent="ControlPanel/VBox/ButtonsBox"]
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 12
+alignment = 0
+text = "F3: Slingshot + Pogo"
+
+[node name="BtnF4" type="Button" parent="ControlPanel/VBox/ButtonsBox"]
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 12
+alignment = 0
+text = "F4: Dual-Hand 3D Climb"
+
+[node name="ActiveLabel" type="Label" parent="ControlPanel/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.7, 0.92, 0.94, 0.92)
+theme_override_font_sizes/font_size = 11
+horizontal_alignment = 1
+text = "Active: Pisa Pole-Vault"

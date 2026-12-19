@@ -96,14 +96,9 @@ offset_bottom = -18.0
 grow_vertical = 0
 
 [node name="ControlsLabel" type="Label" parent="ControlsPanel"]
+unique_name_in_owner = true
 layout_mode = 2
-text = "LMB Click & Drag: Grab Third Leg OR Tool
-F: Load / Unload Wheelbarrow Power-Up!
-WASD: Crawl / Drive Powered Wheelbarrow
-SPACE: Turbo Surge (Docked) / Quick Heave
-SHIFT: Brace  |  Q / E: Whip Leg
-RMB Drag + Scroll: Orbit & Zoom Camera
-R: Respawn Player & Wheelbarrows"
+text = "Loading controls..."
 
 [node name="VictoryBanner" type="Label" parent="."]
 unique_name_in_owner = true
