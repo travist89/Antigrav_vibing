@@ -1,18 +1,41 @@
 extends Node3D
 
-## Static, high-definition Egyptian desert atmosphere & scenery:
-## - Upgrades WorldEnvironment to a seamless 4K 360° Golden-Hour Egypt PanoramaSkyMaterial
-## - Uses runtime Image.load_from_file fallback so the 4K texture ALWAYS loads even if
-##   launched directly with `godot --path .` before opening the Godot Editor to import .ctex!
-## - Keeps the central view wide open so the photorealistic Giza Pyramids, Cairo skyline,
-##   blazing sunset, and golden clouds shine directly behind the climb.
+## Ultra-HD 3-Layer Golden-Hour Egypt Skybox & Static Desert Scenery:
+## - Layer 1: Seamless 6-face 4K Cubemap (6 x 4096x4096 = 100MP native detail, zero stretch!)
+## - Layer 2: Seamless drifting RGBA cloud dome layer with golden Mie rim lighting
+## - Layer 3: Procedural HDR sun disc, corona, Henyey-Greenstein Mie glow, horizon haze & heat shimmer
+## Loads directly from disk via Image.load_from_file (with ResourceLoader fallback for exports)
+## so fresh checkouts launched via `godot --path .` always render at full 4K immediately.
 const CACTUS_SCENE := preload("res://scenes/scenery/desert_cactus.tscn")
-const SKY_PATH := "res://assets/textures/egypt_sky_360_hd.jpg"
+const LAYERED_SKY_SHADER := preload("res://scenes/scenery/egypt_layered_sky.gdshader")
+const SKYBOX_DIR := "res://assets/textures/skybox"
+const CLOUD_LAYER_PATH := "res://assets/textures/skybox/clouds_4k.png"
+const FALLBACK_PANO_PATH := "res://assets/textures/egypt_sky_360_hd.jpg"
 
-@export_group("HD Egypt Sky & Atmosphere")
-@export var sky_energy: float = 1.25
+const CUBEMAP_FACE_FILES: Array[String] = [
+	"px.jpg", # +X (Right - Cairo skyline)
+	"nx.jpg", # -X (Left - Western desert plateau)
+	"py.jpg", # +Y (Top - Egyptian azure zenith)
+	"ny.jpg", # -Y (Bottom - Golden Sahara sand)
+	"pz.jpg", # +Z (Back - Endless Sahara dunes)
+	"nz.jpg", # -Z (Front - Giza Pyramids & golden sun)
+]
+
+@export_group("Ultra-HD Layered Skybox")
+@export var sky_energy: float = 1.05
 @export var sky_yaw_deg: float = 0.0
-@export var sky_pitch_deg: float = -4.0
+@export var sky_pitch_deg: float = -3.0
+@export var enable_cloud_layer: bool = true
+@export var cloud_opacity: float = 0.52
+@export var cloud_drift_speed: float = 0.0032
+@export var sun_azimuth_deg: float = -12.0
+@export var sun_elevation_deg: float = 11.5
+@export var sun_disc_intensity: float = 2.4
+@export var mie_intensity: float = 0.16
+@export var horizon_haze_strength: float = 0.22
+@export var heat_shimmer_strength: float = 0.0004
+
+@export_group("Golden Hour Lighting & Fog")
 @export var sun_light_color: Color = Color(1.0, 0.9, 0.74, 1.0)
 @export var sun_light_energy: float = 1.45
 @export var desert_fog_color: Color = Color(0.94, 0.76, 0.54, 1.0)
@@ -25,30 +48,67 @@ func _ready() -> void:
 	_build_background_cacti()
 
 
-func _load_hd_sky_texture() -> Texture2D:
-	# 1. Try raw file load first when running in editor/local dev so fresh checkouts
-	#    launched via `godot --path .` (without running --import) NEVER miss the 4K sky!
-	var abs_path := ProjectSettings.globalize_path(SKY_PATH)
+func _load_image_from_res(res_path: String) -> Image:
+	var abs_path := ProjectSettings.globalize_path(res_path)
 	if FileAccess.file_exists(abs_path):
 		var img := Image.load_from_file(abs_path)
 		if img and not img.is_empty():
-			return ImageTexture.create_from_image(img)
-
-	# 2. Fallback to Godot's imported resource (for exported builds / .pck archives).
-	if ResourceLoader.exists(SKY_PATH):
-		var res := ResourceLoader.load(SKY_PATH)
+			return img
+	if ResourceLoader.exists(res_path):
+		var res := ResourceLoader.load(res_path)
 		if res is Texture2D:
-			return res as Texture2D
+			var img := (res as Texture2D).get_image()
+			if img and not img.is_empty():
+				return img
+	return null
 
-	push_warning("EgyptBackdrop: Failed to load 4K skybox texture at %s" % SKY_PATH)
+
+func _load_6x4k_cubemap() -> Cubemap:
+	var face_images: Array[Image] = []
+	var target_w := 0
+	var target_h := 0
+
+	for fname in CUBEMAP_FACE_FILES:
+		var img := _load_image_from_res("%s/%s" % [SKYBOX_DIR, fname])
+		if not img:
+			push_warning("EgyptBackdrop: Missing cubemap face %s/%s" % [SKYBOX_DIR, fname])
+			return null
+		if img.get_format() != Image.FORMAT_RGB8:
+			img.convert(Image.FORMAT_RGB8)
+		if target_w == 0:
+			target_w = img.get_width()
+			target_h = img.get_height()
+		elif img.get_width() != target_w or img.get_height() != target_h:
+			img.resize(target_w, target_h, Image.INTERPOLATE_LANCZOS)
+		img.generate_mipmaps()
+		face_images.append(img)
+
+	var cubemap := Cubemap.new()
+	var err := cubemap.create_from_images(face_images)
+	if err != OK:
+		push_warning("EgyptBackdrop: Failed to create 6x4K Cubemap (err=%d)" % err)
+		return null
+	return cubemap
+
+
+func _load_cloud_texture() -> Texture2D:
+	var img := _load_image_from_res(CLOUD_LAYER_PATH)
+	if not img:
+		return null
+	if img.get_format() != Image.FORMAT_RGBA8:
+		img.convert(Image.FORMAT_RGBA8)
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+
+func _load_fallback_panorama() -> Texture2D:
+	var img := _load_image_from_res(FALLBACK_PANO_PATH)
+	if img:
+		return ImageTexture.create_from_image(img)
 	return null
 
 
 func _apply_hd_egypt_sky_and_lighting() -> void:
-	var sky_tex := _load_hd_sky_texture()
-	if not sky_tex:
-		return
-
 	var root := get_tree().current_scene
 	if not root:
 		root = get_tree().root
@@ -65,14 +125,42 @@ func _apply_hd_egypt_sky_and_lighting() -> void:
 	else:
 		env = Environment.new()
 
-	var sky_mat := PanoramaSkyMaterial.new()
-	sky_mat.panorama = sky_tex
-	sky_mat.filter = true
-	sky_mat.energy_multiplier = sky_energy
-
 	var sky := Sky.new()
-	sky.sky_material = sky_mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_512
+
+	var cubemap := _load_6x4k_cubemap()
+	if cubemap and LAYERED_SKY_SHADER:
+		var mat := ShaderMaterial.new()
+		mat.shader = LAYERED_SKY_SHADER
+		mat.set_shader_parameter("base_cubemap", cubemap)
+		mat.set_shader_parameter("sky_energy", sky_energy)
+		mat.set_shader_parameter("enable_cloud_layer", enable_cloud_layer)
+		mat.set_shader_parameter("cloud_opacity", cloud_opacity)
+		mat.set_shader_parameter("cloud_drift_speed", cloud_drift_speed)
+		mat.set_shader_parameter("sun_azimuth_deg", sun_azimuth_deg)
+		mat.set_shader_parameter("sun_elevation_deg", sun_elevation_deg)
+		mat.set_shader_parameter("sun_disc_intensity", sun_disc_intensity)
+		mat.set_shader_parameter("mie_intensity", mie_intensity)
+		mat.set_shader_parameter("horizon_haze_strength", horizon_haze_strength)
+		mat.set_shader_parameter("heat_shimmer_strength", heat_shimmer_strength)
+
+		var cloud_tex := _load_cloud_texture()
+		if cloud_tex:
+			mat.set_shader_parameter("cloud_layer", cloud_tex)
+		else:
+			mat.set_shader_parameter("enable_cloud_layer", false)
+
+		sky.sky_material = mat
+	else:
+		# Graceful fallback to single 4K equirectangular panorama if cubemap faces are unavailable.
+		var pano_tex := _load_fallback_panorama()
+		if not pano_tex:
+			return
+		var pano_mat := PanoramaSkyMaterial.new()
+		pano_mat.panorama = pano_tex
+		pano_mat.filter = true
+		pano_mat.energy_multiplier = sky_energy
+		sky.sky_material = pano_mat
 
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
@@ -85,11 +173,11 @@ func _apply_hd_egypt_sky_and_lighting() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 1.05
 	env.glow_enabled = true
-	env.glow_intensity = 0.38
+	env.glow_intensity = 0.36
 	env.glow_bloom = 0.08
 	env.glow_hdr_threshold = 1.1
 
-	# Subtle golden desert depth fog (fog_sky_affect = 0 keeps the 4K sky razor-sharp!).
+	# Subtle golden desert depth fog (fog_sky_affect = 0 keeps the 6x4K sky razor-sharp!).
 	env.fog_enabled = true
 	env.fog_mode = Environment.FOG_MODE_DEPTH
 	env.fog_light_color = desert_fog_color
