@@ -9,6 +9,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/art_switcher.tscn" id="7_art_switcher"]
 [ext_resource type="PackedScene" path="res://scenes/afterlife/afterlife_crossing.tscn" id="8_afterlife"]
 [ext_resource type="PackedScene" path="res://scenes/ui/afterlife_overlay.tscn" id="9_afterlife_overlay"]
+[ext_resource type="PackedScene" path="res://scenes/ui/debug_menu.tscn" id="10_debug_menu"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMat_main"]
 sky_top_color = Color(0.26, 0.52, 0.85, 1)
@@ -57,3 +58,6 @@ process_mode = 4
 
 [node name="AfterlifeOverlay" parent="." instance=ExtResource("9_afterlife_overlay")]
 visible = false
+[node name="WeatherFxRoot" type="Node3D" parent="."]
+
+[node name="MasterDebugMenu" parent="." instance=ExtResource("10_debug_menu")]
