@@ -225,7 +225,7 @@ func _on_osiris_dialogue_changed(line: String) -> void:
 
 
 func _on_afterlife_water_fell(_player_pos: Vector3) -> void:
-	var msg := "DRAGGED INTO THE DUAT BY MUMMY MOUTHS!"
+	var msg := "SWARMED & RIPPED APART BY RIVER CREATURES!"
 	if afterlife_overlay != null and afterlife_overlay.has_method("show_death_banner"):
 		afterlife_overlay.show_death_banner(msg)
 	if hud != null and hud.has_method("show_transient_alert"):

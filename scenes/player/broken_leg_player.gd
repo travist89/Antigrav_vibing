@@ -84,6 +84,13 @@ var _start_y: float = 0.0
 var _player_state: int = PlayerState.CLIMBING
 var _sky_launch_timer: float = 0.0
 var _sky_launch_completed_emitted: bool = false
+var _joint_cache: Array[Dictionary] = []
+var _is_dismembered: bool = false
+var _red_fx_root: Node3D = null
+var _red_particles: Array[Dictionary] = []
+var _red_mat: StandardMaterial3D = null
+var _red_cloud_mat: StandardMaterial3D = null
+var _red_drip_timer: float = 0.0
 
 # Active Control Scheme instance
 var _scheme_index: int = -1
@@ -115,6 +122,7 @@ func _ready() -> void:
 			"angular": body.angular_damp,
 		}
 	_start_y = torso.global_position.y
+	_cache_rig_joints()
 
 	if _active_scheme == null:
 		set_control_scheme(0)
@@ -161,6 +169,8 @@ func _physics_process(delta: float) -> void:
 	if _active_wheelbarrow != null and not is_instance_valid(_active_wheelbarrow):
 		_active_wheelbarrow = null
 
+	_update_red_fx(delta)
+
 	match _player_state:
 		PlayerState.SKY_LAUNCH_DEATH:
 			_apply_ragdoll_damping(0.08, 0.15, 0.3)
@@ -174,8 +184,13 @@ func _physics_process(delta: float) -> void:
 			return
 
 		PlayerState.WATER_GRABBED:
-			_apply_ragdoll_damping(0.15, 0.3, 0.3)
-			_emit_non_climbing_hud("DRAGGED UNDER!")
+			# Buoyant drag while floating before the rip, then heavier underwater drag while sinking.
+			if _is_dismembered:
+				_apply_ragdoll_damping(1.35, 1.15, 0.3)
+				_emit_non_climbing_hud("RIPPED APART!")
+			else:
+				_apply_ragdoll_damping(2.8, 2.0, 0.3)
+				_emit_non_climbing_hud("SWARMED!")
 			return
 
 		PlayerState.AFTERLIFE_FERRY:
@@ -465,12 +480,213 @@ func enter_afterlife_ferry(spawn_xform: Transform3D) -> void:
 		_active_scheme.activate(self)
 
 	_teleport_rig_to(spawn_xform, Vector3.ZERO)
+	_restore_dismembered_parts()
 
 
 func on_water_grabbed() -> void:
 	_player_state = PlayerState.WATER_GRABBED
 	hide_tether()
-	_apply_ragdoll_damping(0.15, 0.3, 0.3)
+	_apply_ragdoll_damping(2.8, 2.0, 0.3)
+	# Damp initial splashdown velocity so the player bobs at the surface instead of plunging instantly.
+	for body in _all_bodies():
+		if is_instance_valid(body) and body.linear_velocity.is_finite():
+			body.linear_velocity = Vector3(body.linear_velocity.x * 0.35, maxf(body.linear_velocity.y * 0.2, -1.8), body.linear_velocity.z * 0.35)
+
+
+func dismember_in_water(water_center: Vector3 = Vector3.ZERO) -> void:
+	if _is_dismembered:
+		return
+	_is_dismembered = true
+	hide_tether()
+
+	# Temporarily detach the 3 ragdoll joints so the giant leg & body parts tear apart cleanly.
+	for entry in _joint_cache:
+		var joint: Joint3D = entry.get("joint") as Joint3D
+		if is_instance_valid(joint):
+			joint.node_a = NodePath("")
+			joint.node_b = NodePath("")
+
+	# Hide Torso's attached head/arms/stubby legs while flying detached gibs take over visually.
+	for part_name in ["Head", "LeftArm", "RightArm", "NormalStubbyLeftLeg", "NormalStubbyRightLeg"]:
+		var part_node := torso.get_node_or_null(part_name) as Node3D
+		if is_instance_valid(part_node):
+			part_node.visible = false
+
+	# Blast each RigidBody3D apart in distinct outward directions with clamped finite impulses.
+	var bodies := _all_bodies()
+	var center := water_center if water_center.is_finite() else torso.global_position
+	for i in range(bodies.size()):
+		var body := bodies[i]
+		if not is_instance_valid(body):
+			continue
+		body.sleeping = false
+		var ang := (TAU * float(i) / float(maxi(1, bodies.size()))) + 0.35
+		var dir := Vector3(cos(ang), 0.55, sin(ang)).normalized()
+		var away := body.global_position - center
+		away.y = 0.0
+		if away.length_squared() > 0.04:
+			dir = (dir + away.normalized() * 0.5).normalized()
+		var impulse := dir * clampf(body.mass * 5.2, 12.0, 52.0)
+		if impulse.is_finite():
+			body.apply_central_impulse(impulse)
+		var spin := Vector3(cos(ang * 2.0), 1.2, sin(ang * 2.0)) * clampf(body.mass * 1.1, 2.5, 11.0)
+		if spin.is_finite():
+			body.apply_torque_impulse(spin)
+		# Spray vivid red from every severed body part.
+		if body.global_position.is_finite():
+			spawn_red_burst(body.global_position, 14, 4.4)
+
+
+func spawn_red_burst(origin: Vector3, count: int = 20, spread: float = 4.5) -> void:
+	## Reusable red spray/cloud burst whenever the player is ripped apart or loses a part.
+	if not origin.is_finite():
+		return
+	_ensure_red_fx_nodes()
+	if not is_instance_valid(_red_fx_root):
+		return
+
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+
+	var drop_mesh := SphereMesh.new()
+	drop_mesh.radius = 0.11
+	drop_mesh.height = 0.22
+
+	var cloud_mesh := SphereMesh.new()
+	cloud_mesh.radius = 0.28
+	cloud_mesh.height = 0.56
+
+	for i in range(maxi(1, count)):
+		var is_cloud := (i % 4 == 0)
+		var mi := MeshInstance3D.new()
+		mi.mesh = cloud_mesh if is_cloud else drop_mesh
+		mi.material_override = _red_cloud_mat if is_cloud else _red_mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_red_fx_root.add_child(mi)
+		var jitter := Vector3(rng.randf_range(-0.22, 0.22), rng.randf_range(-0.12, 0.22), rng.randf_range(-0.22, 0.22))
+		mi.global_position = origin + jitter
+		var ang := rng.randf_range(0.0, TAU)
+		var spd := rng.randf_range(0.6, spread * (0.45 if is_cloud else 1.0))
+		var vel := Vector3(cos(ang) * spd, rng.randf_range(0.8, spread * (0.35 if is_cloud else 0.95)), sin(ang) * spd)
+		_red_particles.append({
+			"node": mi,
+			"vel": vel,
+			"is_cloud": is_cloud,
+			"age": 0.0,
+			"max_age": rng.randf_range(2.4, 4.2) if is_cloud else rng.randf_range(1.6, 3.0),
+			"base_scale": rng.randf_range(0.75, 1.45),
+		})
+
+
+func _ensure_red_fx_nodes() -> void:
+	if _red_mat == null:
+		_red_mat = StandardMaterial3D.new()
+		_red_mat.albedo_color = Color(0.92, 0.03, 0.05, 1.0)
+		_red_mat.emission_enabled = true
+		_red_mat.emission = Color(0.78, 0.02, 0.04, 1.0)
+		_red_mat.emission_energy_multiplier = 1.65
+		_red_mat.roughness = 0.2
+	if _red_cloud_mat == null:
+		_red_cloud_mat = StandardMaterial3D.new()
+		_red_cloud_mat.albedo_color = Color(0.76, 0.02, 0.04, 0.62)
+		_red_cloud_mat.emission_enabled = true
+		_red_cloud_mat.emission = Color(0.62, 0.01, 0.03, 1.0)
+		_red_cloud_mat.emission_energy_multiplier = 1.15
+		_red_cloud_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_red_cloud_mat.roughness = 0.85
+	if not is_instance_valid(_red_fx_root):
+		_red_fx_root = Node3D.new()
+		_red_fx_root.name = "RedFxRoot"
+		add_child(_red_fx_root)
+
+
+func _update_red_fx(delta: float) -> void:
+	if _is_dismembered:
+		_red_drip_timer += delta
+		if _red_drip_timer >= 0.22:
+			_red_drip_timer = 0.0
+			for body in _all_bodies():
+				if is_instance_valid(body) and body.global_position.is_finite():
+					spawn_red_burst(body.global_position, 4, 2.2)
+
+	if _red_particles.is_empty():
+		return
+
+	var i := _red_particles.size() - 1
+	while i >= 0:
+		var rec := _red_particles[i]
+		var node: MeshInstance3D = rec.get("node") as MeshInstance3D
+		var age: float = float(rec["age"]) + delta
+		var max_age: float = float(rec["max_age"])
+		if not is_instance_valid(node) or age >= max_age:
+			if is_instance_valid(node):
+				node.queue_free()
+			_red_particles.remove_at(i)
+			i -= 1
+			continue
+
+		rec["age"] = age
+		var vel: Vector3 = rec["vel"]
+		var is_cloud: bool = bool(rec["is_cloud"])
+		if is_cloud:
+			vel *= maxf(0.0, 1.0 - delta * 2.2)
+			vel.y += 0.18 * delta
+			var t := age / max_age
+			var sc := float(rec["base_scale"]) * (0.7 + t * 2.4)
+			node.scale = Vector3.ONE * sc
+		else:
+			vel.y -= 7.2 * delta
+			vel.x *= maxf(0.0, 1.0 - delta * 0.9)
+			vel.z *= maxf(0.0, 1.0 - delta * 0.9)
+			var t2 := age / max_age
+			var sc2 := float(rec["base_scale"]) * maxf(0.15, 1.0 - t2 * 0.65)
+			node.scale = Vector3.ONE * sc2
+
+		rec["vel"] = vel
+		var next_pos := node.global_position + vel * delta
+		if next_pos.is_finite():
+			node.global_position = next_pos
+		i -= 1
+
+
+func _clear_red_fx() -> void:
+	_red_drip_timer = 0.0
+	for rec in _red_particles:
+		var node: Node = rec.get("node") as Node
+		if is_instance_valid(node):
+			node.queue_free()
+	_red_particles.clear()
+	if is_instance_valid(_red_fx_root):
+		for child in _red_fx_root.get_children():
+			child.queue_free()
+
+
+func _cache_rig_joints() -> void:
+	_joint_cache.clear()
+	for joint_name in ["HipJoint", "BrokenKneeJoint", "AnkleJoint"]:
+		var joint := get_node_or_null(joint_name) as Joint3D
+		if is_instance_valid(joint):
+			_joint_cache.append({
+				"joint": joint,
+				"node_a": joint.node_a,
+				"node_b": joint.node_b,
+			})
+
+
+func _restore_dismembered_parts() -> void:
+	_clear_red_fx()
+	if not _is_dismembered:
+		return
+	_is_dismembered = false
+	for part_name in ["Head", "LeftArm", "RightArm", "NormalStubbyLeftLeg", "NormalStubbyRightLeg"]:
+		var part_node := torso.get_node_or_null(part_name) as Node3D
+		if is_instance_valid(part_node):
+			part_node.visible = true
+	for entry in _joint_cache:
+		var joint: Joint3D = entry.get("joint") as Joint3D
+		if is_instance_valid(joint):
+			joint.node_a = entry["node_a"]
+			joint.node_b = entry["node_b"]
 
 
 func respawn_to_hill_start() -> void:
@@ -499,6 +715,7 @@ func respawn_to_hill_start() -> void:
 
 	var start_xform: Transform3D = _spawn_transforms.get(torso, torso.global_transform)
 	_teleport_rig_to(start_xform, Vector3.ZERO)
+	_restore_dismembered_parts()
 
 
 func _teleport_rig_to(target_torso_xform: Transform3D, initial_vel: Vector3) -> void:

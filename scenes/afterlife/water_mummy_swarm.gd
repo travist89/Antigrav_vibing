@@ -8,11 +8,12 @@ extends Node3D
 signal swarm_drag_completed()
 
 @export var mouth_count: int = 16
-@export var drag_duration: float = 1.8
-@export var burst_duration: float = 0.36
+@export var drag_duration: float = 5.4
+@export var float_phase_duration: float = 1.45
+@export var burst_duration: float = 0.75
 @export var ring_radius_min: float = 1.05
 @export var ring_radius_max: float = 2.45
-@export var downward_drag_force: float = 240.0
+@export var downward_drag_force: float = 85.0
 @export var inward_swirl_force: float = 55.0
 @export var max_force_magnitude: float = 340.0
 @export var max_torque_magnitude: float = 32.0
@@ -113,7 +114,8 @@ func _apply_drag_forces(progress: float) -> void:
 	if _target_bodies.is_empty():
 		return
 
-	var pull_ramp := clampf(0.55 + progress * 0.75, 0.5, 1.3)
+	var is_floating := _elapsed < maxf(0.2, float_phase_duration)
+	var sink_t := clampf((_elapsed - float_phase_duration) / maxf(0.5, drag_duration - float_phase_duration), 0.0, 1.0)
 	var down_cap := maxf(10.0, max_force_magnitude)
 	var swirl_angle := _elapsed * 4.2
 
@@ -135,10 +137,27 @@ func _apply_drag_forces(progress: float) -> void:
 		if dist_xz <= 0.08:
 			tangent_dir = Vector3(cos(swirl_angle + float(i)), 0.0, sin(swirl_angle + float(i)))
 
+		var vertical_force := Vector3.ZERO
+		if is_floating:
+			# Buoyant float at the water surface while the creatures swarm in!
+			rb.linear_damp = 3.2
+			rb.angular_damp = 2.2
+			var target_y := _water_center.y - 0.12 + sin(_elapsed * 5.0 + float(i)) * 0.14
+			var depth_err := target_y - pos.y
+			var gravity_cancel := 9.8 * rb.mass
+			var buoy_lift := clampf(depth_err * 38.0 * rb.mass - rb.linear_velocity.y * 7.5 * rb.mass, -120.0, 240.0)
+			vertical_force = Vector3.UP * (gravity_cancel + buoy_lift)
+		else:
+			# Once ripped apart, transition into a slow, heavy underwater sink!
+			rb.linear_damp = 1.65
+			rb.angular_damp = 1.15
+			var sink_force := downward_drag_force * mass_scale * (0.35 + sink_t * 0.95)
+			vertical_force = Vector3.DOWN * sink_force
+
 		var raw_force := (
-			Vector3.DOWN * (downward_drag_force * mass_scale * pull_ramp)
-			+ inward_dir * (minf(dist_xz * 26.0, inward_swirl_force) * mass_scale)
-			+ tangent_dir * (inward_swirl_force * 0.48 * mass_scale)
+			vertical_force
+			+ inward_dir * (minf(dist_xz * 22.0, inward_swirl_force) * mass_scale)
+			+ tangent_dir * (inward_swirl_force * 0.45 * mass_scale)
 		)
 		if raw_force.is_finite():
 			rb.apply_central_force(raw_force.limit_length(down_cap))

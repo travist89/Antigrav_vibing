@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_back, diffuse_burley, specular_schlick_ggx;
+render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 
 // Mystical glowing Duat underworld Nile river shader.
 // Scrolls toward +Z at scroll_speed (4.8 m/s) synchronized with AfterlifeGhosts
@@ -142,5 +142,12 @@ void fragment() {
 	ROUGHNESS = mix(0.22, 0.08, clamp(crest_mask + fresnel * 0.6 + soul_mask * 0.3, 0.0, 1.0));
 	METALLIC = 0.14;
 	SPECULAR = 0.76;
-	EMISSION = emission_col * glow_intensity * abyss_fade;
+	if (FRONT_FACING) {
+		ALPHA = clamp(mix(0.72, 0.94, fresnel + boat_wake * 0.35), 0.68, 0.96);
+		EMISSION = emission_col * glow_intensity * abyss_fade;
+	} else {
+		// Looking UP from underwater: shimmering translucent Snell's-window caustics.
+		ALPHA = clamp(mix(0.54, 0.82, fresnel + crest_mask * 0.3), 0.48, 0.85);
+		EMISSION = (emission_col * 0.85 + crest_color * (0.35 + crest_mask * 0.6)) * glow_intensity * abyss_fade;
+	}
 }

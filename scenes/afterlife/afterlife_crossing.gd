@@ -25,6 +25,7 @@ signal player_fell_in_water(player_pos: Vector3)
 @onready var water_hazard_area: Area3D = $WaterHazardArea
 @onready var scrolling_world: Node3D = $ScrollingRiverWorld
 @onready var water_swarm: Node3D = $WaterMummySwarm
+@onready var river_creatures: Node3D = $RiverCreatures
 
 var _player: Node3D = null
 var _crossing_active: bool = false
@@ -39,11 +40,16 @@ var _bank_flame_meshes: Array[MeshInstance3D] = []
 var _underworld_gate: Node3D = null
 var _gate_portal_mat: StandardMaterial3D = null
 var _water_shader_mat: ShaderMaterial = null
+var _underwater_built: bool = false
+var _underwater_root: Node3D = null
+var _underwater_kelp: Array[Node3D] = []
+var _is_submerged_fog: bool = false
 
 
 func _ready() -> void:
 	_setup_water_shader_material()
 	_build_scrolling_river_world()
+	_build_underwater_environment()
 	_sync_osiris_to_boat()
 
 	if is_instance_valid(water_hazard_area):
@@ -72,6 +78,8 @@ func start_crossing(player: Node3D) -> void:
 
 	if is_instance_valid(water_swarm) and water_swarm.has_method("reset_swarm"):
 		water_swarm.reset_swarm()
+	if is_instance_valid(river_creatures) and river_creatures.has_method("reset_creatures"):
+		river_creatures.reset_creatures()
 	if is_instance_valid(ghosts) and ghosts.has_method("reset_ghosts"):
 		ghosts.reset_ghosts()
 	_reset_scrolling_segments()
@@ -99,9 +107,12 @@ func reset_crossing() -> void:
 	_crossing_completed = false
 	_crossing_elapsed = 0.0
 	_player = null
+	_set_underwater_fog(false)
 
 	if is_instance_valid(water_swarm) and water_swarm.has_method("reset_swarm"):
 		water_swarm.reset_swarm()
+	if is_instance_valid(river_creatures) and river_creatures.has_method("reset_creatures"):
+		river_creatures.reset_creatures()
 	if is_instance_valid(ghosts) and ghosts.has_method("reset_ghosts"):
 		ghosts.reset_ghosts()
 	if is_instance_valid(osiris):
@@ -131,6 +142,8 @@ func _physics_process(delta: float) -> void:
 	_sync_osiris_to_boat()
 	_step_scrolling_segments(delta)
 	_animate_bank_flames()
+	_animate_underwater_kelp()
+	_update_underwater_camera_fog()
 
 	if not _crossing_active or _water_grabbed or _crossing_completed:
 		return
@@ -188,11 +201,13 @@ func _trigger_water_grab() -> void:
 	if is_instance_valid(_player) and _player.has_method("on_water_grabbed"):
 		_player.on_water_grabbed()
 
-	osiris_dialogue_changed.emit("DRAGGED INTO THE DUAT BY MUMMY MOUTHS!")
+	osiris_dialogue_changed.emit("SWARMED AND RIPPED APART BY DUAT RIVER CREATURES!")
 
 	var water_center := Vector3(fell_pos.x, global_position.y, fell_pos.z)
 	if is_instance_valid(water_swarm) and water_swarm.has_method("trigger_swarm"):
 		water_swarm.trigger_swarm(_player, water_center)
+	if is_instance_valid(river_creatures) and river_creatures.has_method("trigger_frenzy"):
+		river_creatures.trigger_frenzy(_player, water_center)
 
 
 func _on_swarm_drag_completed() -> void:
@@ -232,6 +247,146 @@ func _setup_water_shader_material() -> void:
 		water_plane.material_override = mat
 	_water_shader_mat = mat
 	_water_shader_mat.set_shader_parameter("scroll_speed", scroll_speed)
+
+
+func _build_underwater_environment() -> void:
+	if _underwater_built:
+		return
+	_underwater_built = true
+
+	_underwater_root = Node3D.new()
+	_underwater_root.name = "UnderwaterEnvironment"
+	add_child(_underwater_root)
+
+	# 1. Sculpted, caustic-lit textured underwater riverbed plane at y = -6.8.
+	var bed_mesh := PlaneMesh.new()
+	bed_mesh.size = Vector2(260.0, 260.0)
+	bed_mesh.subdivide_width = 48
+	bed_mesh.subdivide_depth = 48
+	var bed_mat := ShaderMaterial.new()
+	bed_mat.shader = preload("res://scenes/afterlife/underwater_bed.gdshader")
+	bed_mat.set_shader_parameter("scroll_speed", scroll_speed)
+	bed_mat.set_shader_parameter("caustic_strength", 1.45)
+
+	var bed_inst := MeshInstance3D.new()
+	bed_inst.name = "UnderwaterBed"
+	bed_inst.mesh = bed_mesh
+	bed_inst.material_override = bed_mat
+	bed_inst.position = Vector3(0.0, -6.8, 0.0)
+	bed_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_underwater_root.add_child(bed_inst)
+
+	# Solid riverbed collision so the player and ripped-apart limbs rest on the floor instead of falling through.
+	var bed_body := StaticBody3D.new()
+	bed_body.name = "UnderwaterBedCollision"
+	bed_body.collision_layer = 1
+	bed_body.collision_mask = 0
+	bed_body.position = Vector3(0.0, -7.8, 0.0)
+	var bed_phys_mat := PhysicsMaterial.new()
+	bed_phys_mat.friction = 0.85
+	bed_phys_mat.bounce = 0.05
+	bed_body.physics_material_override = bed_phys_mat
+	var bed_shape := CollisionShape3D.new()
+	var bed_box := BoxShape3D.new()
+	bed_box.size = Vector3(260.0, 2.0, 260.0)
+	bed_shape.shape = bed_box
+	bed_body.add_child(bed_shape)
+	_underwater_root.add_child(bed_body)
+
+	# 2. Submerged rocky boulders, toppled Egyptian columns, and swaying underwater kelp.
+	var rock_mat := StandardMaterial3D.new()
+	rock_mat.albedo_color = Color(0.09, 0.16, 0.15, 1.0)
+	rock_mat.roughness = 0.88
+
+	var ruin_mat := StandardMaterial3D.new()
+	ruin_mat.albedo_color = Color(0.18, 0.22, 0.18, 1.0)
+	ruin_mat.roughness = 0.82
+
+	var kelp_mat := StandardMaterial3D.new()
+	kelp_mat.albedo_color = Color(0.04, 0.24, 0.17, 1.0)
+	kelp_mat.emission_enabled = true
+	kelp_mat.emission = Color(0.02, 0.16, 0.14, 1.0)
+	kelp_mat.emission_energy_multiplier = 0.45
+	kelp_mat.roughness = 0.72
+
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 909123
+
+	# Submerged mossy boulders across the riverbed.
+	var boulder_mesh := SphereMesh.new()
+	boulder_mesh.radius = 1.0
+	boulder_mesh.height = 1.4
+	for i in range(28):
+		var rx := rng.randf_range(-24.0, 24.0)
+		var rz := rng.randf_range(-28.0, 28.0)
+		var bi := _add_mesh(_underwater_root, boulder_mesh, rock_mat, Vector3(rx, -6.4, rz), Vector3(rng.randf_range(-15, 15), rng.randf_range(0, 360), rng.randf_range(-15, 15)), "SunkenBoulder_%d" % i)
+		bi.scale = Vector3(rng.randf_range(0.8, 2.4), rng.randf_range(0.5, 1.4), rng.randf_range(0.8, 2.2))
+
+	# Toppled sunken Egyptian sandstone columns.
+	var col_mesh := CylinderMesh.new()
+	col_mesh.top_radius = 0.48
+	col_mesh.bottom_radius = 0.56
+	col_mesh.height = 4.6
+	for c in range(8):
+		var cx := rng.randf_range(-18.0, 18.0)
+		var cz := rng.randf_range(-22.0, 22.0)
+		_add_mesh(_underwater_root, col_mesh, ruin_mat, Vector3(cx, -6.1, cz), Vector3(rng.randf_range(68, 92), rng.randf_range(0, 360), rng.randf_range(-12, 12)), "SunkenColumn_%d" % c)
+
+	# Swaying underwater kelp/reeds rising from the riverbed.
+	var kelp_mesh := BoxMesh.new()
+	kelp_mesh.size = Vector3(0.18, 3.6, 0.06)
+	for k in range(36):
+		var kx := rng.randf_range(-20.0, 20.0)
+		var kz := rng.randf_range(-24.0, 24.0)
+		var k_pivot := Node3D.new()
+		k_pivot.name = "UnderwaterKelp_%d" % k
+		k_pivot.position = Vector3(kx, -6.8, kz)
+		k_pivot.rotation.y = rng.randf_range(0.0, TAU)
+		_underwater_root.add_child(k_pivot)
+		var h_scale := rng.randf_range(0.65, 1.45)
+		var k_inst := _add_mesh(k_pivot, kelp_mesh, kelp_mat, Vector3(0.0, 1.8 * h_scale, 0.0), Vector3.ZERO, "KelpBlade")
+		k_inst.scale = Vector3(1.0, h_scale, 1.0)
+		_underwater_kelp.append(k_pivot)
+
+
+func _animate_underwater_kelp() -> void:
+	for i in range(_underwater_kelp.size()):
+		var k := _underwater_kelp[i]
+		if is_instance_valid(k):
+			k.rotation.x = 0.16 + sin(_scroll_time * 1.9 + float(i) * 0.7) * 0.14
+			k.rotation.z = cos(_scroll_time * 1.5 + float(i) * 0.9) * 0.12
+
+
+func _update_underwater_camera_fog() -> void:
+	var submerged := false
+	if _crossing_active or _water_grabbed:
+		var cam := get_viewport().get_camera_3d() if get_viewport() != null else null
+		if is_instance_valid(cam) and cam.global_position.y < global_position.y - 0.1:
+			submerged = true
+		elif _water_grabbed:
+			var torso := _get_player_torso()
+			if is_instance_valid(torso) and torso.global_position.y < global_position.y - 0.5:
+				submerged = true
+	if submerged != _is_submerged_fog:
+		_set_underwater_fog(submerged)
+
+
+func _set_underwater_fog(submerged: bool) -> void:
+	_is_submerged_fog = submerged
+	var tree := get_tree()
+	if tree == null or tree.current_scene == null:
+		return
+	var we := tree.current_scene.find_child("WorldEnvironment", true, false) as WorldEnvironment
+	if not is_instance_valid(we) or we.environment == null:
+		return
+	if submerged:
+		we.environment.fog_light_color = Color(0.02, 0.19, 0.21, 1.0)
+		we.environment.fog_density = 0.045
+		we.environment.ambient_light_color = Color(0.10, 0.38, 0.36, 1.0)
+	else:
+		we.environment.fog_light_color = Color(0.06, 0.22, 0.24, 1.0)
+		we.environment.fog_density = 0.0075
+		we.environment.ambient_light_color = Color(0.16, 0.44, 0.40, 1.0)
 
 
 func _build_scrolling_river_world() -> void:
