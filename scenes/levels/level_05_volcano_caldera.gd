@@ -325,33 +325,37 @@ func _create_mascot_visual(milestone_idx: int) -> Node3D:
 	add_capsule(root, Vector3(-0.31, 0.38, 0.02), 0.15, 0.50, scale_mat, Vector3(0.0, 0.0, 8.0))
 	add_capsule(root, Vector3(0.31, 0.38, 0.02), 0.15, 0.50, scale_mat, Vector3(0.0, 0.0, -8.0))
 
-	# Chunky charcoal-black gecko body + bright glowing lava-orange belly
+	# Chunky charcoal-black gecko body + bright glowing lava-orange belly + forged shoulder plates
 	add_sphere(root, Vector3(0.0, 0.92, 0.0), 0.54, scale_mat, Vector3(0.96, 1.10, 0.88))
 	add_sphere(root, Vector3(0.0, 0.88, 0.24), 0.39, lava_mat, Vector3(0.86, 1.02, 0.62))
+	add_sculpted_rock(root, Vector3(-0.46, 1.24, 0.04), 0.18, scale_mat, 51, Vector3(1.1, 0.75, 1.0), Vector3(0.0, 0.0, 18.0), "rock")
+	add_sculpted_rock(root, Vector3(0.46, 1.24, 0.04), 0.18, scale_mat, 52, Vector3(1.1, 0.75, 1.0), Vector3(0.0, 0.0, -18.0), "rock")
+	add_torus(root, Vector3(0.0, 0.64, 0.02), 0.48, 0.055, brass_mat, Vector3.ZERO, "metal")
 
 	# Cheerful stubby arms
 	add_capsule(root, Vector3(-0.56, 1.02, 0.16), 0.12, 0.48, scale_mat, Vector3(-18.0, 0.0, 42.0))
 	add_capsule(root, Vector3(0.56, 1.12, 0.18), 0.12, 0.50, scale_mat, Vector3(-28.0, 0.0, -54.0))
 
-	# Curling volcanic lizard tail behind (-Z) with fiery tip
-	add_capsule(root, Vector3(0.0, 0.44, -0.50), 0.15, 0.64, scale_mat, Vector3(54.0, 0.0, 0.0))
-	add_capsule(root, Vector3(0.14, 0.74, -0.82), 0.11, 0.52, scale_mat, Vector3(-24.0, 0.0, -28.0))
-	add_prism(root, Vector3(0.24, 1.04, -0.80), Vector3(0.24, 0.36, 0.24), flame_tip_mat, Vector3(-12.0, 0.0, -18.0))
+	# Curling volcanic lizard tail behind (-Z) with curved fiery horn tip
+	add_horn(root, Vector3(0.0, 0.42, -0.34), 0.18, 0.96, scale_mat, 0.48, Vector3(-42.0, 0.0, -14.0), "organic")
+	add_horn(root, Vector3(0.18, 0.92, -0.84), 0.14, 0.44, flame_tip_mat, 0.35, Vector3(-12.0, 0.0, -16.0), "organic")
 
-	# Tiny fireproof hero cape + dorsal flame ridge
-	add_box(root, Vector3(0.0, 0.96, -0.46), Vector3(0.84, 0.84, 0.07), cape_mat, Vector3(16.0, 0.0, 0.0))
-	add_prism(root, Vector3(0.0, 1.24, -0.44), Vector3(0.22, 0.34, 0.28), lava_mat, Vector3(-42.0, 0.0, 0.0))
-	add_prism(root, Vector3(0.0, 1.56, -0.34), Vector3(0.22, 0.36, 0.28), flame_tip_mat, Vector3(-28.0, 0.0, 0.0))
+	# Beveled fireproof hero cape + curved dorsal flame ridge horns
+	add_beveled_box(root, Vector3(0.0, 0.96, -0.46), Vector3(0.84, 0.84, 0.09), cape_mat, Vector3(16.0, 0.0, 0.0), 0.03, "fabric")
+	add_horn(root, Vector3(0.0, 1.12, -0.38), 0.12, 0.38, lava_mat, 0.34, Vector3(-42.0, 0.0, 0.0), "organic")
+	add_horn(root, Vector3(0.0, 1.44, -0.28), 0.12, 0.40, flame_tip_mat, 0.32, Vector3(-28.0, 0.0, 0.0), "organic")
 
-	# Big expressive gecko head & wide goofy snout facing +Z
+	# Big expressive gecko head, wide goofy snout facing +Z & curved flame head-crest
 	add_sphere(root, Vector3(0.0, 1.72, 0.08), 0.45, scale_mat, Vector3(1.12, 0.92, 1.06))
 	add_sphere(root, Vector3(0.0, 1.63, 0.44), 0.28, scale_mat, Vector3(1.18, 0.66, 0.96))
-	add_prism(root, Vector3(0.0, 2.18, -0.02), Vector3(0.28, 0.40, 0.30), flame_tip_mat, Vector3(-10.0, 0.0, 0.0))
+	add_horn(root, Vector3(0.0, 2.02, -0.02), 0.15, 0.46, flame_tip_mat, 0.38, Vector3(-12.0, 0.0, 0.0), "organic")
+	add_horn(root, Vector3(-0.22, 1.98, -0.06), 0.09, 0.32, lava_mat, 0.36, Vector3(-18.0, 0.0, 24.0), "organic")
+	add_horn(root, Vector3(0.22, 1.98, -0.06), 0.09, 0.32, lava_mat, 0.36, Vector3(-18.0, 0.0, -24.0), "organic")
 
-	# Brass heat-goggles + big goofy yellow eyes
-	add_box(root, Vector3(0.0, 1.85, 0.36), Vector3(0.76, 0.11, 0.16), brass_mat)
-	add_cylinder(root, Vector3(-0.23, 1.86, 0.43), 0.17, 0.17, 0.14, brass_mat, Vector3(90.0, 0.0, 0.0))
-	add_cylinder(root, Vector3(0.23, 1.86, 0.43), 0.17, 0.17, 0.14, brass_mat, Vector3(90.0, 0.0, 0.0))
+	# Ornate brass heat-goggles (torus rims + beveled bridge) + big goofy yellow eyes
+	add_beveled_box(root, Vector3(0.0, 1.85, 0.36), Vector3(0.76, 0.11, 0.16), brass_mat, Vector3.ZERO, 0.03, "metal")
+	add_torus(root, Vector3(-0.23, 1.86, 0.44), 0.15, 0.042, brass_mat, Vector3(90.0, 0.0, 0.0), "metal")
+	add_torus(root, Vector3(0.23, 1.86, 0.44), 0.15, 0.042, brass_mat, Vector3(90.0, 0.0, 0.0), "metal")
 	add_sphere(root, Vector3(-0.23, 1.86, 0.49), 0.135, eye_mat, Vector3(1.0, 1.0, 0.72))
 	add_sphere(root, Vector3(0.23, 1.86, 0.49), 0.135, eye_mat, Vector3(1.0, 1.0, 0.72))
 	# Slightly asymmetric goofy pupils
@@ -360,14 +364,16 @@ func _create_mascot_visual(milestone_idx: int) -> Node3D:
 
 	# Fun per-milestone bonus prop
 	if milestone_idx == 2 or milestone_idx == 4:
-		# Tiny glowing forge hammer in raised right hand
-		add_cylinder(root, Vector3(0.76, 1.38, 0.28), 0.04, 0.04, 0.55, brass_mat, Vector3(0.0, 0.0, -24.0))
-		add_box(root, Vector3(0.86, 1.62, 0.28), Vector3(0.28, 0.18, 0.18), lava_mat, Vector3(0.0, 0.0, -24.0))
+		# Sculpted glowing forge hammer in raised right hand
+		add_fluted_column(root, Vector3(0.76, 1.38, 0.28), 0.042, 0.56, brass_mat, 8, Vector3(0.0, 0.0, -24.0), "metal")
+		add_beveled_box(root, Vector3(0.86, 1.62, 0.28), Vector3(0.30, 0.19, 0.19), lava_mat, Vector3(0.0, 0.0, -24.0), 0.04, "metal")
+		add_torus(root, Vector3(0.84, 1.54, 0.28), 0.08, 0.025, brass_mat, Vector3(0.0, 0.0, -24.0), "metal")
 	elif milestone_idx >= 6:
-		# Summit victory golden caldera crown
-		add_cylinder(root, Vector3(0.0, 2.26, 0.06), 0.30, 0.24, 0.22, brass_mat)
-		add_prism(root, Vector3(-0.18, 2.44, 0.18), Vector3(0.14, 0.24, 0.14), flame_tip_mat)
-		add_prism(root, Vector3(0.18, 2.44, 0.18), Vector3(0.14, 0.24, 0.14), flame_tip_mat)
+		# Summit victory golden caldera crown with curved flame horns
+		add_torus(root, Vector3(0.0, 2.20, 0.06), 0.27, 0.055, brass_mat, Vector3.ZERO, "metal")
+		add_horn(root, Vector3(-0.20, 2.24, 0.16), 0.07, 0.30, flame_tip_mat, 0.32, Vector3(10.0, 0.0, 18.0), "metal")
+		add_horn(root, Vector3(0.20, 2.24, 0.16), 0.07, 0.30, flame_tip_mat, 0.32, Vector3(10.0, 0.0, -18.0), "metal")
+		add_horn(root, Vector3(0.0, 2.26, 0.22), 0.08, 0.36, flame_tip_mat, 0.26, Vector3(12.0, 0.0, 0.0), "metal")
 
 	return root
 
@@ -387,104 +393,121 @@ func _build_milestone_landmark(milestone_idx: int, _title: String, pos: Vector3,
 	var px := path_half_width + 2.0 # 8.0m from centerline -> completely clears playable road
 
 	if milestone_idx == 1 or milestone_idx == 4:
-		# Obsidian Skull / Fang Gate (pillars at +-8.0m, overhead lintel >= 8.2m, fangs >= 7.3m)
+		# Obsidian Skull / Fang Gate (pillars at +-8.0m, overhead curved arch >= 7.7m, fangs >= 7.3m)
 		for side: float in [-1.0, 1.0]:
 			var sx := side * px
 			var dy := sample_surface_y(pos.x + sx, pos.z) - pos.y
 			var base_bot := minf(-0.4, dy - 1.2)
 			var base_top := 2.0
 			var base_h := base_top - base_bot
-			# Heavy basalt pedestal grounded into mountainside
-			add_box(lm, Vector3(sx, (base_bot + base_top) * 0.5, 0.0), Vector3(2.8, base_h, 2.8), basalt_mat)
-			# Jagged curving obsidian fang pillar
-			add_prism(lm, Vector3(sx, 4.9, 0.0), Vector3(2.2, 7.6, 2.2), obsidian_mat, Vector3(0.0, 0.0, side * 8.0))
-			# Inner molten magma vein inlay
-			add_box(lm, Vector3(sx - side * 0.72, 4.4, 0.0), Vector3(0.26, 6.0, 0.62), magma_mat, Vector3(0.0, 0.0, side * 8.0))
-			# Side jaw-fangs pointing outward
-			add_prism(lm, Vector3(sx + side * 1.35, 3.2, 0.0), Vector3(1.1, 3.2, 1.1), obsidian_mat, Vector3(0.0, 0.0, -side * 34.0))
+			# Heavy beveled basalt pedestal + forged iron collar grounded into mountainside
+			add_beveled_box(lm, Vector3(sx, (base_bot + base_top) * 0.5, 0.0), Vector3(2.9, base_h, 2.9), basalt_mat, Vector3.ZERO, 0.16, "rock")
+			add_torus(lm, Vector3(sx, 2.05, 0.0), 1.38, 0.18, iron_mat, Vector3.ZERO, "metal")
+			# Fluted basalt core column + towering curved obsidian fang horn
+			add_fluted_column(lm, Vector3(sx, 5.1, 0.0), 1.05, 6.4, basalt_mat, 8, Vector3.ZERO, "rock")
+			add_horn(lm, Vector3(sx + side * 0.25, 1.9, 0.0), 1.15, 7.8, obsidian_mat, 0.34, Vector3(0.0, -side * 90.0, side * 6.0), "rock")
+			# Inner molten magma vein inlay & sculpted crag shoulder
+			add_beveled_box(lm, Vector3(sx - side * 0.88, 4.7, 0.0), Vector3(0.24, 5.4, 0.54), magma_mat, Vector3.ZERO, 0.05, "emissive")
+			add_sculpted_rock(lm, Vector3(sx + side * 1.1, 1.6, 0.4), 1.35, obsidian_mat, 10 + milestone_idx + (1 if side > 0.0 else 0), Vector3(1.0, 0.85, 1.1), Vector3.ZERO, "rock")
+			# Outward curving demonic jaw-fangs
+			add_horn(lm, Vector3(sx + side * 1.15, 2.6, 0.0), 0.56, 3.6, obsidian_mat, 0.42, Vector3(0.0, side * 90.0, -side * 28.0), "rock")
 
-		# High overhead obsidian skull-crest lintel (bottom at y = 7.75m)
-		add_box(lm, Vector3(0.0, 8.65, 0.0), Vector3(px * 2.0 + 1.8, 1.7, 1.9), obsidian_mat)
-		add_box(lm, Vector3(0.0, 10.1, 0.0), Vector3(4.8, 2.2, 2.1), obsidian_mat)
+		# High overhead forged-iron & obsidian curved arch (springline at y = 7.7m, completely clears road)
+		add_curved_arch(lm, Vector3(0.0, 7.65, 0.0), px * 2.04, 2.6, 1.25, 2.0, obsidian_mat, Vector3.ZERO, "rock")
+		add_curved_arch(lm, Vector3(0.0, 7.55, 0.0), px * 1.96, 2.25, 0.38, 1.2, iron_mat, Vector3.ZERO, "metal")
+		# Sculpted obsidian skull-crest crowning the arch apex
+		add_sculpted_rock(lm, Vector3(0.0, 10.65, 0.0), 2.15, obsidian_mat, 54 + milestone_idx, Vector3(1.18, 0.92, 0.85), Vector3.ZERO, "rock")
+		add_horn(lm, Vector3(-1.85, 10.7, -0.1), 0.48, 3.2, obsidian_mat, 0.46, Vector3(0.0, 90.0, 26.0), "rock")
+		add_horn(lm, Vector3(1.85, 10.7, -0.1), 0.48, 3.2, obsidian_mat, 0.46, Vector3(0.0, -90.0, -26.0), "rock")
 		# Glowing magma skull eyes & nasal vent
-		add_sphere(lm, Vector3(-1.1, 10.15, 1.02), 0.48, ember_mat, Vector3(1.2, 0.85, 0.5))
-		add_sphere(lm, Vector3(1.1, 10.15, 1.02), 0.48, ember_mat, Vector3(1.2, 0.85, 0.5))
-		add_prism(lm, Vector3(0.0, 9.35, 1.05), Vector3(0.62, 0.75, 0.42), magma_mat)
-		# Hanging obsidian fangs along lintel underside (lowest tips at y = 7.25m)
-		for fx: float in [-4.6, -2.3, 0.0, 2.3, 4.6]:
-			add_prism(lm, Vector3(fx, 7.55, 0.55), Vector3(0.68, 0.95, 0.68), obsidian_mat, Vector3(180.0, 0.0, 0.0))
+		add_sphere(lm, Vector3(-0.98, 10.75, 1.55), 0.46, ember_mat, Vector3(1.2, 0.82, 0.48))
+		add_sphere(lm, Vector3(0.98, 10.75, 1.55), 0.46, ember_mat, Vector3(1.2, 0.82, 0.48))
+		add_horn(lm, Vector3(0.0, 9.75, 1.62), 0.28, 0.82, magma_mat, 0.15, Vector3.ZERO, "emissive")
+		# Hanging curved obsidian fangs along arch underside (lowest tips >= 7.3m)
+		for fx: float in [-4.4, -2.2, 0.0, 2.2, 4.4]:
+			var arch_y := 7.65 + sqrt(maxf(0.05, 1.0 - pow(fx / (px * 1.02), 2.0))) * 2.15
+			add_horn(lm, Vector3(fx, arch_y, 0.45), 0.30, 1.15, obsidian_mat, 0.22, Vector3(180.0, 0.0, 0.0), "rock")
 
 	elif milestone_idx == 2:
-		# Glowing Forge Anvil Shrine (flanking forge anvils + glowing overhead iron gantry at y = 8.4m)
+		# Glowing Forge Anvil Shrine (flanking sculpted forge anvils + curved iron gantry arch >= 8.2m)
 		for side: float in [-1.0, 1.0]:
 			var sx := side * (px + 0.4)
 			var dy := sample_surface_y(pos.x + sx, pos.z) - pos.y
 			var altar_bot := minf(-0.4, dy - 1.2)
 			var altar_top := 1.8
 			var altar_h := altar_top - altar_bot
-			# Basalt forge altar grounded into hillside
-			add_box(lm, Vector3(sx, (altar_bot + altar_top) * 0.5, 0.0), Vector3(3.4, altar_h, 3.6), basalt_mat)
-			add_box(lm, Vector3(sx, 1.95, 0.0), Vector3(2.8, 0.35, 3.0), magma_mat)
-			# Giant blacksmith anvil silhouette
-			add_box(lm, Vector3(sx, 2.75, 0.0), Vector3(1.3, 1.25, 1.6), iron_mat)
-			add_box(lm, Vector3(sx, 3.65, 0.0), Vector3(1.9, 0.78, 3.1), iron_mat)
-			add_prism(lm, Vector3(sx, 3.65, 2.05), Vector3(1.35, 1.45, 0.75), ember_mat, Vector3(90.0, 0.0, 0.0))
-			# Iron gantry column behind anvil grounded to surface
+			# Beveled basalt forge altar grounded into hillside
+			add_beveled_box(lm, Vector3(sx, (altar_bot + altar_top) * 0.5, 0.0), Vector3(3.5, altar_h, 3.7), basalt_mat, Vector3.ZERO, 0.18, "rock")
+			add_beveled_box(lm, Vector3(sx, 1.95, 0.0), Vector3(2.9, 0.35, 3.1), magma_mat, Vector3.ZERO, 0.08, "emissive")
+			# Sculpted giant blacksmith anvil with curved glowing horn
+			add_beveled_box(lm, Vector3(sx, 2.75, 0.0), Vector3(1.35, 1.25, 1.65), iron_mat, Vector3.ZERO, 0.12, "metal")
+			add_beveled_box(lm, Vector3(sx, 3.65, 0.0), Vector3(1.95, 0.80, 3.1), iron_mat, Vector3.ZERO, 0.12, "metal")
+			add_horn(lm, Vector3(sx, 3.65, 1.45), 0.56, 1.75, ember_mat, 0.20, Vector3(90.0, 0.0, 0.0), "metal")
+			# Fluted iron gantry column behind anvil grounded to surface
 			var col_x := sx + side * 0.4
 			var col_dy := sample_surface_y(pos.x + col_x, pos.z - 1.3) - pos.y
 			var col_bot := minf(1.2, col_dy - 1.0)
 			var col_top := 9.0
-			add_box(lm, Vector3(col_x, (col_bot + col_top) * 0.5, -1.3), Vector3(1.05, col_top - col_bot, 1.05), iron_mat)
-			# Glowing brazier flame bowl atop column
-			add_cylinder(lm, Vector3(col_x, 9.25, -1.3), 1.05, 0.65, 0.95, iron_mat)
-			add_sphere(lm, Vector3(col_x, 9.85, -1.3), 0.78, ember_mat, Vector3(1.0, 1.35, 1.0))
+			add_beveled_box(lm, Vector3(col_x, col_bot + 0.65, -1.3), Vector3(1.7, 1.3, 1.7), iron_mat, Vector3.ZERO, 0.12, "metal")
+			add_fluted_column(lm, Vector3(col_x, (col_bot + col_top) * 0.5, -1.3), 0.62, col_top - col_bot, iron_mat, 10, Vector3.ZERO, "metal")
+			# Ornate forge brazier bowl atop column (torus rim + ribbed dome bowl + curved flame horns)
+			add_ornate_dome(lm, Vector3(col_x, 9.65, -1.3), 1.15, 0.78, iron_mat, 10, "metal")
+			add_torus(lm, Vector3(col_x, 9.65, -1.3), 1.12, 0.16, iron_mat, Vector3.ZERO, "metal")
+			add_sphere(lm, Vector3(col_x, 10.05, -1.3), 0.72, ember_mat, Vector3(1.0, 1.28, 1.0))
+			add_horn(lm, Vector3(col_x - 0.35, 10.1, -1.3), 0.22, 1.15, ember_mat, 0.35, Vector3(0.0, 90.0, 18.0), "emissive")
+			add_horn(lm, Vector3(col_x + 0.35, 10.1, -1.3), 0.22, 1.15, ember_mat, 0.35, Vector3(0.0, -90.0, -18.0), "emissive")
 
-		# High forged iron forge-beam connecting columns (bottom at y = 7.95m)
-		add_box(lm, Vector3(0.0, 8.55, -1.3), Vector3((px + 0.8) * 2.0, 1.15, 1.15), iron_mat)
-		add_box(lm, Vector3(0.0, 8.55, -0.68), Vector3(9.5, 0.36, 0.22), magma_mat)
-		# Center hammered emblem
-		add_prism(lm, Vector3(0.0, 9.95, -1.3), Vector3(2.4, 2.1, 1.0), magma_mat)
+		# High curved forged-iron gantry arch connecting columns (clearance >= 8.2m)
+		add_curved_arch(lm, Vector3(0.0, 8.25, -1.3), (px + 0.8) * 2.0, 2.4, 1.05, 1.25, iron_mat, Vector3.ZERO, "metal")
+		add_curved_arch(lm, Vector3(0.0, 8.15, -0.78), (px + 0.6) * 2.0, 2.2, 0.32, 0.28, magma_mat, Vector3.ZERO, "emissive")
+		# Ornate hammered forge emblem at arch crown
+		add_torus(lm, Vector3(0.0, 10.85, -1.3), 1.25, 0.22, iron_mat, Vector3(90.0, 0.0, 0.0), "metal")
+		add_horn(lm, Vector3(-0.9, 10.95, -1.3), 0.28, 1.7, magma_mat, 0.42, Vector3(0.0, 90.0, 24.0), "emissive")
+		add_horn(lm, Vector3(0.9, 10.95, -1.3), 0.28, 1.7, magma_mat, 0.42, Vector3(0.0, -90.0, -24.0), "emissive")
 
 	elif milestone_idx == 3 or milestone_idx == 5:
-		# Basalt Iron-Chain Arch (tall hexagonal basalt monoliths + overhead arched iron span & chains)
+		# Basalt Iron-Chain Arch (fluted basalt monoliths + true curved iron arch & torus chain links)
 		for side: float in [-1.0, 1.0]:
 			var sx := side * px
 			var dy := sample_surface_y(pos.x + sx, pos.z) - pos.y
 			var col_bot := minf(-0.4, dy - 1.2)
 			var col_top := 9.4
-			var main_col := add_cylinder(lm, Vector3(sx, (col_bot + col_top) * 0.5, 0.0), 1.05, 1.35, col_top - col_bot, basalt_mat) as MeshInstance3D
-			if main_col != null and main_col.mesh is CylinderMesh:
-				(main_col.mesh as CylinderMesh).radial_segments = 6
-			var sub_x := sx + side * 1.5
+			add_beveled_box(lm, Vector3(sx, col_bot + 0.85, 0.0), Vector3(3.0, 1.7, 3.0), basalt_mat, Vector3.ZERO, 0.16, "rock")
+			add_fluted_column(lm, Vector3(sx, (col_bot + col_top) * 0.5, 0.0), 1.18, col_top - col_bot, basalt_mat, 8, Vector3.ZERO, "rock")
+			# Flanking curved obsidian horn spire grounded into hillside
+			var sub_x := sx + side * 1.65
 			var sub_dy := sample_surface_y(pos.x + sub_x, pos.z - 0.8) - pos.y
-			var sub_bot := minf(-0.4, sub_dy - 1.2)
-			var sub_top := 6.2
-			var sub_col := add_cylinder(lm, Vector3(sub_x, (sub_bot + sub_top) * 0.5, -0.8), 0.75, 0.95, sub_top - sub_bot, obsidian_mat, Vector3(0.0, 0.0, -side * 10.0)) as MeshInstance3D
-			if sub_col != null and sub_col.mesh is CylinderMesh:
-				(sub_col.mesh as CylinderMesh).radial_segments = 6
-			# Glowing rune bands around pillars
-			add_cylinder(lm, Vector3(sx, 3.2, 0.0), 1.24, 1.24, 0.42, magma_mat)
-			add_cylinder(lm, Vector3(sx, 6.2, 0.0), 1.16, 1.16, 0.42, magma_mat)
-			# Outer iron chain anchor post grounded at terrain height & sloped chain rising to pillar crown
+			add_horn(lm, Vector3(sub_x, minf(-0.2, sub_dy - 0.8), -0.8), 0.92, 7.0, obsidian_mat, 0.36, Vector3(0.0, side * 90.0, -side * 12.0), "rock")
+			# Glowing torus magma rune bands around monoliths
+			add_torus(lm, Vector3(sx, 3.2, 0.0), 1.26, 0.16, magma_mat, Vector3.ZERO, "emissive")
+			add_torus(lm, Vector3(sx, 6.2, 0.0), 1.18, 0.16, magma_mat, Vector3.ZERO, "emissive")
+			# Outer dark-iron chain anchor plinth + fluted bollard + torus chain links rising to pillar crown
 			var anc_x := sx + side * 2.8
 			var anc_dy := sample_surface_y(pos.x + anc_x, pos.z + 2.2) - pos.y
-			add_cylinder(lm, Vector3(anc_x, anc_dy + 1.1, 2.2), 0.36, 0.44, 3.2, iron_mat)
-			var p_from := Vector3(anc_x, anc_dy + 2.3, 2.2)
-			var p_to := Vector3(sx, 7.6, 0.0)
-			var c_mid := (p_from + p_to) * 0.5
+			add_beveled_box(lm, Vector3(anc_x, anc_dy + 0.45, 2.2), Vector3(1.25, 1.1, 1.25), iron_mat, Vector3.ZERO, 0.10, "metal")
+			add_fluted_column(lm, Vector3(anc_x, anc_dy + 1.65, 2.2), 0.38, 2.4, iron_mat, 8, Vector3.ZERO, "metal")
+			add_torus(lm, Vector3(anc_x, anc_dy + 2.55, 2.2), 0.42, 0.11, iron_mat, Vector3(90.0, 0.0, 0.0), "metal")
+			var p_from := Vector3(anc_x, anc_dy + 2.55, 2.2)
+			var p_to := Vector3(sx, 7.8, 0.0)
 			var c_diff := p_to - p_from
 			var c_len := c_diff.length()
 			if c_len > 0.5:
 				var c_yaw := rad_to_deg(atan2(c_diff.x, c_diff.z))
 				var c_pitch := rad_to_deg(asin(clampf(-c_diff.y / c_len, -0.95, 0.95)))
-				add_box(lm, c_mid, Vector3(0.24, 0.24, c_len), iron_mat, Vector3(c_pitch, c_yaw, 0.0))
+				var link_count := clampi(int(c_len / 0.85), 4, 9)
+				for li in range(link_count):
+					var lf := (float(li) + 0.5) / float(link_count)
+					var lpos := p_from.lerp(p_to, lf)
+					var twist := 0.0 if (li % 2 == 0) else 90.0
+					add_torus(lm, lpos, 0.28, 0.085, iron_mat, Vector3(c_pitch, c_yaw, twist), "metal")
 
-		# High overhead forged iron arch trusses (clearance >= 7.8m)
-		add_box(lm, Vector3(-px * 0.48, 8.95, 0.0), Vector3(px * 1.08, 0.95, 1.15), iron_mat, Vector3(0.0, 0.0, 14.0))
-		add_box(lm, Vector3(px * 0.48, 8.95, 0.0), Vector3(px * 1.08, 0.95, 1.15), iron_mat, Vector3(0.0, 0.0, -14.0))
-		# Crown magma keystone & high cross-chain above y = 7.9m
-		add_prism(lm, Vector3(0.0, 10.45, 0.0), Vector3(2.3, 2.4, 1.4), ember_mat)
-		add_cylinder(lm, Vector3(0.0, 8.15, 0.0), 0.16, 0.16, px * 1.9, iron_mat, Vector3(0.0, 0.0, 90.0))
+		# High overhead forged-iron curved arch (clearance >= 8.1m)
+		add_curved_arch(lm, Vector3(0.0, 8.15, 0.0), px * 2.02, 2.75, 1.05, 1.25, iron_mat, Vector3.ZERO, "metal")
+		add_curved_arch(lm, Vector3(0.0, 8.0, 0.0), px * 1.94, 2.45, 0.30, 0.72, magma_mat, Vector3.ZERO, "emissive")
+		# Crown magma keystone + twin demonic iron horns
+		add_sculpted_rock(lm, Vector3(0.0, 11.2, 0.0), 1.15, ember_mat, 33 + milestone_idx, Vector3(0.95, 1.35, 0.85), Vector3.ZERO, "emissive")
+		add_horn(lm, Vector3(-1.35, 10.65, 0.0), 0.36, 2.2, iron_mat, 0.42, Vector3(0.0, 90.0, 22.0), "metal")
+		add_horn(lm, Vector3(1.35, 10.65, 0.0), 0.36, 2.2, iron_mat, 0.42, Vector3(0.0, -90.0, -22.0), "metal")
 
 	else:
 		_build_caldera_crown_monument(lm, obsidian_mat, basalt_mat, magma_mat, ember_mat)
@@ -498,26 +521,40 @@ func _build_caldera_crown_monument(
 	ember_mat: StandardMaterial3D
 ) -> void:
 	# Grand semicircular Caldera Magma-Crown Monument framing the rear of the summit plaza
+	var iron_mat := make_mat(Color(0.24, 0.21, 0.22), 0.42, 0.78)
 	var spire_count := 7
 	var arc_radius := 11.2
 	for i in range(spire_count):
 		var frac := float(i) / float(spire_count - 1)
 		var angle := lerpf(-0.72 * PI, -0.28 * PI, frac)
 		var dist_from_center := absf(frac - 0.5) * 2.0
-		var spire_h := lerpf(15.5, 7.5, dist_from_center)
+		var spire_h := lerpf(16.0, 8.0, dist_from_center)
 		var sx := cos(angle) * arc_radius
 		var sz := sin(angle) * arc_radius - 6.5
 		var lean_z := (frac - 0.5) * 18.0
 
-		add_prism(parent, Vector3(sx, spire_h * 0.48, sz), Vector3(2.5, spire_h, 2.2), obsidian_mat, Vector3(-10.0, 0.0, lean_z))
-		add_box(parent, Vector3(sx, spire_h * 0.42, sz + 0.85), Vector3(0.38, spire_h * 0.72, 0.35), magma_mat, Vector3(-10.0, 0.0, lean_z))
-		add_prism(parent, Vector3(sx, spire_h + 0.65, sz - 0.6), Vector3(1.1, 1.9, 1.1), ember_mat, Vector3(-10.0, 0.0, lean_z))
+		# Beveled dark-iron plinth + curved obsidian caldera horn + glowing inner magma vein
+		add_beveled_box(parent, Vector3(sx, 0.8, sz), Vector3(2.8, 2.4, 2.8), iron_mat, Vector3.ZERO, 0.14, "metal")
+		add_horn(parent, Vector3(sx, 1.4, sz), 1.35, spire_h, obsidian_mat, 0.32, Vector3(-12.0, 0.0, lean_z), "rock")
+		add_horn(parent, Vector3(sx, 2.0, sz + 0.72), 0.36, spire_h * 0.72, magma_mat, 0.30, Vector3(-12.0, 0.0, lean_z), "emissive")
+		add_torus(parent, Vector3(sx, spire_h * 0.45, sz), 1.15 - dist_from_center * 0.25, 0.14, iron_mat, Vector3(-12.0, 0.0, lean_z), "metal")
 
-	# Basalt caldera throne rim linking the crown base (extended downward so it anchors into the summit cliff)
-	add_box(parent, Vector3(0.0, -0.6, -17.2), Vector3(19.0, 4.6, 3.6), basalt_mat)
-	add_box(parent, Vector3(0.0, 1.8, -16.8), Vector3(16.0, 0.45, 1.6), magma_mat)
-	# Radiant caldera orb cradled atop the central spire
+	# Beveled basalt caldera throne rim linking the crown base (anchored deep into summit cliff)
+	add_beveled_box(parent, Vector3(0.0, -0.6, -17.2), Vector3(19.6, 4.8, 4.0), basalt_mat, Vector3.ZERO, 0.22, "rock")
+	add_beveled_box(parent, Vector3(0.0, 1.85, -16.8), Vector3(16.4, 0.48, 1.8), magma_mat, Vector3.ZERO, 0.10, "emissive")
+	# Grand forged-iron curved arch framing the caldera throne
+	add_curved_arch(parent, Vector3(0.0, 2.0, -16.6), 14.8, 9.2, 1.15, 1.5, iron_mat, Vector3.ZERO, "metal")
+	# Flanking summit forge braziers with ornate torus rims & demonic horn accents
+	for side: float in [-1.0, 1.0]:
+		var bx := side * 8.4
+		add_beveled_box(parent, Vector3(bx, 1.4, -15.4), Vector3(2.2, 2.8, 2.2), iron_mat, Vector3.ZERO, 0.12, "metal")
+		add_torus(parent, Vector3(bx, 3.05, -15.4), 1.18, 0.20, iron_mat, Vector3.ZERO, "metal")
+		add_sphere(parent, Vector3(bx, 3.55, -15.4), 0.82, ember_mat, Vector3(1.0, 1.3, 1.0))
+		add_horn(parent, Vector3(bx + side * 0.9, 2.6, -15.4), 0.30, 1.8, iron_mat, 0.42, Vector3(0.0, side * 90.0, -side * 28.0), "metal")
+	# Radiant caldera orb cradled in ornate forged-iron torus rings atop the central spire
 	add_sphere(parent, Vector3(0.0, 17.6, -17.8), 1.95, ember_mat)
+	add_torus(parent, Vector3(0.0, 17.6, -17.8), 2.75, 0.22, iron_mat, Vector3(24.0, 0.0, 18.0), "metal")
+	add_torus(parent, Vector3(0.0, 17.6, -17.8), 2.55, 0.16, magma_mat, Vector3(-28.0, 0.0, -22.0), "emissive")
 
 
 func _populate_level_scenery(parent: Node3D) -> void:
@@ -576,36 +613,43 @@ func _populate_level_scenery(parent: Node3D) -> void:
 				Vector3(slope_deg, 0.0, 0.0)
 			)
 
-		# 2. Iron chain posts safely outside playable curb, grounded via sample_surface_y()
+		# 2. Forged iron chain posts safely outside playable curb, grounded via sample_surface_y()
 		for side: float in [-1.0, 1.0]:
 			var post_x := cx + side * (hw + 2.45)
 			var post_gy := sample_surface_y(post_x, z)
-			add_cylinder(parent, Vector3(post_x, post_gy + 0.95, z), 0.22, 0.28, 2.6, iron_mat)
-			# Ember-lantern finial on alternating posts
+			add_beveled_box(parent, Vector3(post_x, post_gy + 0.12, z), Vector3(0.76, 0.76, 0.76), iron_mat, Vector3.ZERO, 0.09, "metal")
+			add_fluted_column(parent, Vector3(post_x, post_gy + 1.25, z), 0.24, 2.2, iron_mat, 8, Vector3.ZERO, "metal")
+			add_torus(parent, Vector3(post_x, post_gy + 2.32, z), 0.34, 0.075, iron_mat, Vector3.ZERO, "metal")
+			# Forge-brazier ember finial on alternating posts
 			if (cluster_idx + (0 if side < 0.0 else 1)) % 2 == 0:
-				add_sphere(parent, Vector3(post_x, post_gy + 2.35, z), 0.24, lava_core_mat)
-			# Sloped iron chain rail linking backward along the outer ridge
+				add_sphere(parent, Vector3(post_x, post_gy + 2.52, z), 0.25, lava_core_mat)
+			# Sloped iron chain rail with torus chain links linking backward along the outer ridge
 			if cluster_idx > 0:
 				var prev_sp := sample_spine(z + step_z)
 				var prev_x := float(prev_sp["x"]) + side * (hw + 2.45)
 				var prev_gy := sample_surface_y(prev_x, z + step_z)
-				var prev_pos := Vector3(prev_x, prev_gy + 1.65, z + step_z)
-				var curr_pos := Vector3(post_x, post_gy + 1.65, z)
+				var prev_pos := Vector3(prev_x, prev_gy + 1.75, z + step_z)
+				var curr_pos := Vector3(post_x, post_gy + 1.75, z)
 				var mid := (prev_pos + curr_pos) * 0.5
 				var diff := curr_pos - prev_pos
 				var seg_len := diff.length()
 				if seg_len > 1.0 and seg_len < 30.0:
 					var yaw_deg := rad_to_deg(atan2(diff.x, diff.z))
 					var pitch_deg := rad_to_deg(asin(clampf(-diff.y / seg_len, -0.95, 0.95)))
-					add_box(
+					add_beveled_box(
 						parent,
 						mid,
 						Vector3(0.14, 0.14, seg_len),
 						iron_mat,
-						Vector3(pitch_deg, yaw_deg, 0.0)
+						Vector3(pitch_deg, yaw_deg, 0.0),
+						0.04,
+						"metal"
 					)
+					# Accent forged chain rings at quarter points
+					for frac_c: float in [0.25, 0.5, 0.75]:
+						add_torus(parent, prev_pos.lerp(curr_pos, frac_c), 0.22, 0.06, iron_mat, Vector3(pitch_deg, yaw_deg, 90.0), "metal")
 
-		# 3. Sharp tilted hexagonal basalt columns grounded individually via sample_surface_y()
+		# 3. Sharp tilted fluted basalt columns grounded individually via sample_surface_y()
 		var basalt_side := 1.0 if (cluster_idx % 2 == 0) else -1.0
 		var col_base_x := cx + basalt_side * (hw + 4.4 + absf(h_seed) * 2.2)
 		for k in range(3):
@@ -615,63 +659,79 @@ func _populate_level_scenery(parent: Node3D) -> void:
 			var wz := z + (float(k) - 1.0) * 1.45
 			var col_gy := sample_surface_y(wx, wz)
 			var lean := Vector3(h_seed * 8.0, float(k) * 28.0, -basalt_side * (10.0 + float(k) * 5.0))
-			var col_mi := add_cylinder(
+			add_fluted_column(
 				parent,
 				Vector3(wx, col_gy + col_h * 0.36 - 0.65, wz),
-				col_r * 0.88,
 				col_r,
 				col_h,
 				obsidian_mat if k == 1 else basalt_mat,
-				lean
-			) as MeshInstance3D
-			if col_mi != null and col_mi.mesh is CylinderMesh:
-				(col_mi.mesh as CylinderMesh).radial_segments = 6
+				6,
+				lean,
+				"rock"
+			)
 
-		# 4. Steaming magma vents with glowing orange crystal plumes grounded via sample_surface_y()
+		# 4. Steaming magma vents with sculpted crag rims & curved crystal plumes grounded via sample_surface_y()
 		var vent_side := -basalt_side
 		var vent_x := cx + vent_side * (hw + 5.2 + absf(h_seed2) * 2.6)
 		var vent_y := sample_surface_y(vent_x, z) - 0.45
-		add_cylinder(parent, Vector3(vent_x, vent_y + 1.2, z), 0.78, 1.95, 2.8, crag_mat)
-		add_cylinder(parent, Vector3(vent_x, vent_y + 2.55, z), 0.62, 0.62, 0.25, lava_core_mat)
-		# Glowing orange crystal plume shards bursting from vent
-		add_prism(parent, Vector3(vent_x, vent_y + 3.65, z), Vector3(0.75, 2.3, 0.75), crystal_mat, Vector3(6.0, float(cluster_idx) * 25.0, vent_side * 10.0))
-		add_prism(parent, Vector3(vent_x + vent_side * 0.55, vent_y + 3.25, z + 0.35), Vector3(0.55, 1.65, 0.55), lava_core_mat, Vector3(-14.0, 35.0, -vent_side * 24.0))
+		add_sculpted_rock(parent, Vector3(vent_x, vent_y + 1.05, z), 1.85, crag_mat, 40 + cluster_idx, Vector3(1.1, 0.72, 1.1), Vector3.ZERO, "rock")
+		add_torus(parent, Vector3(vent_x, vent_y + 2.15, z), 0.78, 0.22, lava_core_mat, Vector3.ZERO, "emissive")
+		# Curved glowing orange crystal plume horns bursting from vent
+		add_horn(parent, Vector3(vent_x, vent_y + 2.25, z), 0.42, 2.5, crystal_mat, 0.26, Vector3(6.0, float(cluster_idx) * 25.0, vent_side * 10.0), "emissive")
+		add_horn(parent, Vector3(vent_x + vent_side * 0.48, vent_y + 2.15, z + 0.32), 0.30, 1.85, lava_core_mat, 0.32, Vector3(-14.0, 35.0, -vent_side * 24.0), "emissive")
 		# Rising translucent ember-steam puffs
 		add_sphere(parent, Vector3(vent_x, vent_y + 5.3, z), 1.05, steam_mat, Vector3(1.1, 0.85, 1.1))
 		add_sphere(parent, Vector3(vent_x + vent_side * 0.6, vent_y + 7.1, z - 0.5), 1.45, steam_mat, Vector3(1.25, 0.9, 1.2))
 
-		# 5. Charred volcanic crags jutting out of outer chasm walls (grounded to chasm wall!)
+		# 5. Jagged sculpted volcanic crags & curved obsidian horns jutting out of outer chasm walls
 		for side: float in [-1.0, 1.0]:
 			if (cluster_idx + (1 if side > 0.0 else 0)) % 2 == 0:
 				var crag_x := cx + side * (hw + 17.5 + absf(h_seed) * 6.5)
 				var crag_z := z + h_seed * 4.0
 				var crag_gy := sample_surface_y(crag_x, crag_z)
 				var crag_h := 9.5 + absf(h_seed2) * 8.5
-				add_prism(
+				var crag_r := 3.4 + absf(h_seed) * 1.4
+				add_sculpted_rock(
 					parent,
-					Vector3(crag_x, crag_gy + crag_h * 0.32 - 1.2, crag_z),
-					Vector3(5.6, crag_h, 4.8),
+					Vector3(crag_x, crag_gy + crag_h * 0.24 - 1.4, crag_z),
+					crag_r,
 					obsidian_mat if cluster_idx % 3 == 0 else crag_mat,
-					Vector3(h_seed * 12.0, float(cluster_idx) * 19.0, -side * 16.0)
+					70 + cluster_idx * 3 + (1 if side > 0.0 else 0),
+					Vector3(1.05, crag_h / (crag_r * 2.0), 0.95),
+					Vector3(h_seed * 10.0, float(cluster_idx) * 19.0, -side * 14.0),
+					"rock"
 				)
+				if cluster_idx % 3 == 0:
+					add_horn(
+						parent,
+						Vector3(crag_x - side * 1.2, crag_gy + crag_h * 0.38, crag_z),
+						1.25,
+						crag_h * 0.62,
+						obsidian_mat,
+						0.38,
+						Vector3(0.0, -side * 90.0, side * 18.0),
+						"rock"
+					)
 
-		# 6. Occasional dramatic high obsidian lava-arch spanning far overhead (grounded pillars, clearance >= 9.0m)
+		# 6. Occasional dramatic high curved obsidian lava-arch spanning far overhead (clearance >= 9.0m)
 		if cluster_idx == 7 or cluster_idx == 16 or cluster_idx == 24:
 			var arch_x := hw + 3.6
 			var left_gy := sample_surface_y(cx - arch_x, z)
 			var right_gy := sample_surface_y(cx + arch_x, z)
-			var arch_top := cy + 11.4
-			var lh := arch_top - (left_gy - 1.5)
-			var rh := arch_top - (right_gy - 1.5)
-			add_prism(parent, Vector3(cx - arch_x, (left_gy - 1.5 + arch_top) * 0.5, z), Vector3(2.8, lh, 2.8), obsidian_mat, Vector3(0.0, 0.0, -14.0))
-			add_prism(parent, Vector3(cx + arch_x, (right_gy - 1.5 + arch_top) * 0.5, z), Vector3(2.8, rh, 2.8), obsidian_mat, Vector3(0.0, 0.0, 14.0))
-			add_box(parent, Vector3(cx, cy + 10.6, z), Vector3(arch_x * 2.0 + 1.0, 1.6, 2.2), basalt_mat)
-			add_box(parent, Vector3(cx, cy + 9.75, z), Vector3(arch_x * 1.4, 0.35, 0.8), lava_river_mat)
+			var arch_spring := cy + 9.2
+			var lh := arch_spring - (left_gy - 1.5)
+			var rh := arch_spring - (right_gy - 1.5)
+			add_fluted_column(parent, Vector3(cx - arch_x, (left_gy - 1.5 + arch_spring) * 0.5, z), 1.35, lh, obsidian_mat, 8, Vector3.ZERO, "rock")
+			add_fluted_column(parent, Vector3(cx + arch_x, (right_gy - 1.5 + arch_spring) * 0.5, z), 1.35, rh, obsidian_mat, 8, Vector3.ZERO, "rock")
+			add_horn(parent, Vector3(cx - arch_x - 1.2, left_gy + 1.0, z), 0.95, 7.5, obsidian_mat, 0.38, Vector3(0.0, -90.0, 18.0), "rock")
+			add_horn(parent, Vector3(cx + arch_x + 1.2, right_gy + 1.0, z), 0.95, 7.5, obsidian_mat, 0.38, Vector3(0.0, 90.0, -18.0), "rock")
+			add_curved_arch(parent, Vector3(cx, arch_spring, z), arch_x * 2.04, 3.6, 1.65, 2.2, basalt_mat, Vector3.ZERO, "rock")
+			add_curved_arch(parent, Vector3(cx, arch_spring - 0.15, z), arch_x * 1.94, 3.25, 0.42, 0.95, lava_river_mat, Vector3.ZERO, "emissive")
 
 		z -= step_z
 		cluster_idx += 1
 
-	# 7. Grand distant volcanic caldera vistas & magma falls flanking the horizon
+	# 7. Grand distant sculpted volcanic caldera vistas & magma falls flanking the horizon
 	var vista_ts: Array[float] = [0.10, 0.28, 0.48, 0.68, 0.86, 1.02]
 	for i in range(vista_ts.size()):
 		var vt := vista_ts[i]
@@ -682,15 +742,18 @@ func _populate_level_scenery(parent: Node3D) -> void:
 		for side: float in [-1.0, 1.0]:
 			var dist_x := 46.0 + float((i * 11) % 22)
 			var peak_h := 56.0 + float((i * 17) % 34)
-			var peak_pos := Vector3(vcx + side * dist_x, vcy + peak_h * 0.24 - 18.0, vz - 12.0)
-			add_prism(parent, peak_pos, Vector3(28.0, peak_h, 26.0), vista_mat, Vector3(0.0, side * 18.0, -side * 6.0))
+			var peak_pos := Vector3(vcx + side * dist_x, vcy + peak_h * 0.16 - 18.0, vz - 12.0)
+			add_sculpted_rock(parent, peak_pos, 16.0, vista_mat, 90 + i * 2 + (1 if side > 0.0 else 0), Vector3(1.15, peak_h / 28.0, 1.05), Vector3(0.0, side * 18.0, -side * 6.0), "rock")
+			add_horn(parent, peak_pos + Vector3(0.0, peak_h * 0.22, 0.0), 5.5, peak_h * 0.46, vista_mat, 0.28, Vector3(0.0, side * 60.0, -side * 8.0), "rock")
 			# Glowing caldera magma-fall streak down the distant volcano face
-			add_box(
+			add_beveled_box(
 				parent,
 				peak_pos + Vector3(-side * 7.2, -3.0, 6.2),
 				Vector3(1.8, peak_h * 0.62, 1.2),
 				lava_river_mat,
-				Vector3(-12.0, side * 18.0, side * 14.0)
+				Vector3(-12.0, side * 18.0, side * 14.0),
+				0.22,
+				"emissive"
 			)
 
 	# 8. Caldera Magma-Crown Monument crowning the rear of the Summit Plaza
@@ -815,22 +878,22 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 
 func _create_magma_imp_visual(obsidian_mat: Material, magma_mat: Material, ember_mat: Material) -> Node3D:
 	var root := Node3D.new()
-	# Jagged charred-obsidian crab/imp carapace
-	add_sphere(root, Vector3(0.0, 0.44, 0.0), 0.42, obsidian_mat, Vector3(1.15, 0.78, 1.05))
-	add_box(root, Vector3(0.0, 0.48, 0.0), Vector3(0.62, 0.16, 0.56), magma_mat)
+	# Sculpted charred-obsidian crab/imp carapace with glowing magma belt
+	add_sculpted_rock(root, Vector3(0.0, 0.44, 0.0), 0.44, obsidian_mat, 17, Vector3(1.15, 0.78, 1.05), Vector3.ZERO, "rock")
+	add_torus(root, Vector3(0.0, 0.46, 0.0), 0.36, 0.065, magma_mat, Vector3.ZERO, "emissive")
 	# Stubby obsidian legs resting on y = 0
 	for sx: float in [-0.34, 0.34]:
 		for sz: float in [-0.22, 0.22]:
 			add_capsule(root, Vector3(sx, 0.18, sz), 0.08, 0.32, obsidian_mat, Vector3(sz * 40.0, 0.0, -sx * 65.0))
-	# Snapping fiery front claws facing +Z
-	add_prism(root, Vector3(-0.44, 0.42, 0.42), Vector3(0.22, 0.34, 0.28), magma_mat, Vector3(72.0, 20.0, 0.0))
-	add_prism(root, Vector3(0.44, 0.42, 0.42), Vector3(0.22, 0.34, 0.28), magma_mat, Vector3(72.0, -20.0, 0.0))
-	# Glowing molten eyes & jagged fiery horns
+	# Curved fiery front claws facing +Z
+	add_horn(root, Vector3(-0.38, 0.40, 0.24), 0.12, 0.46, magma_mat, 0.44, Vector3(72.0, 20.0, 0.0), "organic")
+	add_horn(root, Vector3(0.38, 0.40, 0.24), 0.12, 0.46, magma_mat, 0.44, Vector3(72.0, -20.0, 0.0), "organic")
+	# Glowing molten eyes & curved fiery demonic horns
 	add_sphere(root, Vector3(-0.16, 0.56, 0.36), 0.09, ember_mat)
 	add_sphere(root, Vector3(0.16, 0.56, 0.36), 0.09, ember_mat)
-	add_prism(root, Vector3(-0.24, 0.86, 0.05), Vector3(0.16, 0.42, 0.16), ember_mat, Vector3(-18.0, 0.0, 24.0))
-	add_prism(root, Vector3(0.24, 0.86, 0.05), Vector3(0.16, 0.42, 0.16), ember_mat, Vector3(-18.0, 0.0, -24.0))
-	add_prism(root, Vector3(0.0, 0.82, -0.22), Vector3(0.18, 0.36, 0.18), magma_mat, Vector3(-30.0, 0.0, 0.0))
+	add_horn(root, Vector3(-0.22, 0.68, 0.05), 0.09, 0.48, ember_mat, 0.40, Vector3(-18.0, 0.0, 24.0), "organic")
+	add_horn(root, Vector3(0.22, 0.68, 0.05), 0.09, 0.48, ember_mat, 0.40, Vector3(-18.0, 0.0, -24.0), "organic")
+	add_horn(root, Vector3(0.0, 0.66, -0.20), 0.10, 0.42, magma_mat, 0.36, Vector3(-30.0, 0.0, 0.0), "organic")
 	return root
 
 
@@ -841,35 +904,36 @@ func _create_lava_golem_visual(
 	ember_mat: Material
 ) -> Node3D:
 	var root := Node3D.new()
-	# Heavy stomping obsidian legs grounded at y = 0
-	add_box(root, Vector3(-0.46, 0.48, 0.0), Vector3(0.52, 0.96, 0.56), basalt_mat)
-	add_box(root, Vector3(0.46, 0.48, 0.0), Vector3(0.52, 0.96, 0.56), basalt_mat)
-	add_box(root, Vector3(-0.46, 0.52, 0.29), Vector3(0.22, 0.45, 0.08), magma_mat)
-	add_box(root, Vector3(0.46, 0.52, 0.29), Vector3(0.22, 0.45, 0.08), magma_mat)
-	# Massive boulder torso with glowing molten fissures
-	add_box(root, Vector3(0.0, 1.55, 0.0), Vector3(1.65, 1.35, 1.12), obsidian_mat)
-	add_box(root, Vector3(0.0, 1.55, 0.0), Vector3(1.72, 0.24, 1.18), magma_mat)
-	add_sphere(root, Vector3(0.0, 1.58, 0.52), 0.32, ember_mat)
-	# Hulking basalt boulder arms & fists
-	add_box(root, Vector3(-1.12, 1.48, 0.12), Vector3(0.54, 1.38, 0.56), basalt_mat, Vector3(12.0, 0.0, 10.0))
-	add_box(root, Vector3(1.12, 1.48, 0.12), Vector3(0.54, 1.38, 0.56), basalt_mat, Vector3(12.0, 0.0, -10.0))
-	add_sphere(root, Vector3(-1.22, 0.85, 0.26), 0.32, magma_mat)
-	add_sphere(root, Vector3(1.22, 0.85, 0.26), 0.32, magma_mat)
-	# Craggy obsidian head with glowing molten visor eyes & crown spikes
-	add_box(root, Vector3(0.0, 2.52, 0.06), Vector3(0.86, 0.74, 0.78), obsidian_mat)
-	add_box(root, Vector3(0.0, 2.56, 0.46), Vector3(0.62, 0.16, 0.08), ember_mat)
-	add_prism(root, Vector3(-0.32, 3.04, 0.0), Vector3(0.26, 0.52, 0.26), magma_mat, Vector3(0.0, 0.0, 16.0))
-	add_prism(root, Vector3(0.32, 3.04, 0.0), Vector3(0.26, 0.52, 0.26), magma_mat, Vector3(0.0, 0.0, -16.0))
+	# Heavy beveled stomping obsidian legs grounded at y = 0
+	add_beveled_box(root, Vector3(-0.46, 0.48, 0.0), Vector3(0.54, 0.96, 0.58), basalt_mat, Vector3.ZERO, 0.08, "rock")
+	add_beveled_box(root, Vector3(0.46, 0.48, 0.0), Vector3(0.54, 0.96, 0.58), basalt_mat, Vector3.ZERO, 0.08, "rock")
+	add_beveled_box(root, Vector3(-0.46, 0.52, 0.29), Vector3(0.22, 0.45, 0.08), magma_mat, Vector3.ZERO, 0.02, "emissive")
+	add_beveled_box(root, Vector3(0.46, 0.52, 0.29), Vector3(0.22, 0.45, 0.08), magma_mat, Vector3.ZERO, 0.02, "emissive")
+	# Massive sculpted boulder torso with glowing molten core & torus fissure ring
+	add_sculpted_rock(root, Vector3(0.0, 1.56, 0.0), 0.92, obsidian_mat, 23, Vector3(1.06, 0.88, 0.78), Vector3.ZERO, "rock")
+	add_torus(root, Vector3(0.0, 1.54, 0.0), 0.84, 0.11, magma_mat, Vector3.ZERO, "emissive")
+	add_sphere(root, Vector3(0.0, 1.58, 0.56), 0.32, ember_mat)
+	# Hulking sculpted basalt boulder arms & molten fists
+	add_sculpted_rock(root, Vector3(-1.12, 1.56, 0.10), 0.46, basalt_mat, 24, Vector3(0.75, 1.45, 0.78), Vector3(12.0, 0.0, 10.0), "rock")
+	add_sculpted_rock(root, Vector3(1.12, 1.56, 0.10), 0.46, basalt_mat, 25, Vector3(0.75, 1.45, 0.78), Vector3(12.0, 0.0, -10.0), "rock")
+	add_sculpted_rock(root, Vector3(-1.24, 0.86, 0.28), 0.34, magma_mat, 26, Vector3.ONE, Vector3.ZERO, "emissive")
+	add_sculpted_rock(root, Vector3(1.24, 0.86, 0.28), 0.34, magma_mat, 27, Vector3.ONE, Vector3.ZERO, "emissive")
+	# Craggy sculpted obsidian head with glowing visor & curved demonic crown horns
+	add_sculpted_rock(root, Vector3(0.0, 2.52, 0.06), 0.48, obsidian_mat, 28, Vector3(1.05, 0.86, 0.94), Vector3.ZERO, "rock")
+	add_beveled_box(root, Vector3(0.0, 2.56, 0.46), Vector3(0.62, 0.16, 0.09), ember_mat, Vector3.ZERO, 0.03, "emissive")
+	add_horn(root, Vector3(-0.30, 2.78, 0.0), 0.14, 0.64, magma_mat, 0.42, Vector3(0.0, 90.0, 22.0), "organic")
+	add_horn(root, Vector3(0.30, 2.78, 0.0), 0.14, 0.64, magma_mat, 0.42, Vector3(0.0, -90.0, -22.0), "organic")
 	return root
 
 
 func _create_lava_geyser_visual(basalt_mat: Material, magma_mat: Material, ember_mat: Material) -> Node3D:
 	var root := Node3D.new()
-	# Grounded basalt crater ring
-	add_cylinder(root, Vector3(0.0, 0.22, 0.0), 0.95, 1.45, 0.52, basalt_mat)
-	# Glowing magma core & upward-blasting column (scales on Y during eruption!)
-	add_cylinder(root, Vector3(0.0, 0.95, 0.0), 0.52, 0.72, 1.75, magma_mat)
-	add_prism(root, Vector3(0.0, 2.05, 0.0), Vector3(0.88, 1.15, 0.88), ember_mat)
+	# Grounded sculpted basalt crater ring
+	add_torus(root, Vector3(0.0, 0.22, 0.0), 1.05, 0.32, basalt_mat, Vector3.ZERO, "rock")
+	add_sculpted_rock(root, Vector3(0.0, 0.18, 0.0), 1.25, basalt_mat, 37, Vector3(1.1, 0.32, 1.1), Vector3.ZERO, "rock")
+	# Glowing fluted magma core & erupting flame crown (scales on Y during eruption!)
+	add_fluted_column(root, Vector3(0.0, 0.95, 0.0), 0.62, 1.75, magma_mat, 8, Vector3.ZERO, "emissive")
+	add_horn(root, Vector3(0.0, 1.55, 0.0), 0.46, 1.25, ember_mat, 0.16, Vector3.ZERO, "emissive")
 	return root
 
 
@@ -881,13 +945,14 @@ func _create_iron_sweeper_visual(
 ) -> Node3D:
 	var root := Node3D.new()
 	# Heavy forged-iron capstan base grounded at y = 0
-	add_cylinder(root, Vector3(0.0, 0.55, 0.0), 0.52, 0.72, 1.2, basalt_mat)
-	add_cylinder(root, Vector3(0.0, 1.28, 0.0), 0.36, 0.36, 0.55, iron_mat)
+	add_fluted_column(root, Vector3(0.0, 0.58, 0.0), 0.62, 1.2, basalt_mat, 8, Vector3.ZERO, "rock")
+	add_torus(root, Vector3(0.0, 1.18, 0.0), 0.56, 0.12, iron_mat, Vector3.ZERO, "metal")
+	add_fluted_column(root, Vector3(0.0, 1.32, 0.0), 0.36, 0.55, iron_mat, 8, Vector3.ZERO, "metal")
 	add_sphere(root, Vector3(0.0, 1.68, 0.0), 0.32, ember_mat)
-	# Sweeping forged-iron chain beam with molten-heated basalt spikes
-	add_box(root, Vector3(0.0, 1.18, 0.0), Vector3(8.4, 0.36, 0.36), iron_mat)
-	add_box(root, Vector3(0.0, 1.18, 0.0), Vector3(7.6, 0.14, 0.44), magma_mat)
+	# Sweeping beveled forged-iron beam with torus collars & curved molten horn spikes
+	add_beveled_box(root, Vector3(0.0, 1.18, 0.0), Vector3(8.4, 0.38, 0.38), iron_mat, Vector3.ZERO, 0.07, "metal")
+	add_beveled_box(root, Vector3(0.0, 1.18, 0.0), Vector3(7.6, 0.14, 0.46), magma_mat, Vector3.ZERO, 0.03, "emissive")
 	for sx: float in [-3.9, -2.2, 2.2, 3.9]:
-		add_cylinder(root, Vector3(sx, 1.18, 0.0), 0.34, 0.34, 0.62, basalt_mat, Vector3(0.0, 0.0, 90.0))
-		add_prism(root, Vector3(sx, 1.58, 0.0), Vector3(0.32, 0.46, 0.32), ember_mat)
+		add_torus(root, Vector3(sx, 1.18, 0.0), 0.34, 0.10, basalt_mat, Vector3(0.0, 0.0, 90.0), "rock")
+		add_horn(root, Vector3(sx, 1.36, 0.0), 0.16, 0.56, ember_mat, 0.30, Vector3.ZERO, "emissive")
 	return root

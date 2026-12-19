@@ -365,7 +365,7 @@ func _create_mascot_visual(milestone_idx: int) -> Node3D:
 	var scarf_col: Color = scarf_palette[clampi(milestone_idx - 1, 0, scarf_palette.size() - 1)]
 	var scarf_mat := make_mat(scarf_col, 0.72, 0.05)
 
-	# 1. Four tiny stubby Highland legs resting at y = 0.0
+	# 1. Four tiny stubby Highland legs resting at y = 0.0 with dark hooves
 	var leg_offsets: Array[Vector3] = [
 		Vector3(-0.27, 0.27, 0.30),
 		Vector3(0.27, 0.27, 0.30),
@@ -373,18 +373,20 @@ func _create_mascot_visual(milestone_idx: int) -> Node3D:
 		Vector3(0.27, 0.27, -0.32),
 	]
 	for lo in leg_offsets:
-		add_cylinder(root, lo, 0.09, 0.11, 0.54, dark_mat)
+		add_cylinder(root, lo, 0.085, 0.105, 0.54, dark_mat)
+		add_torus(root, Vector3(lo.x, 0.05, lo.z), 0.085, 0.032, dark_mat, Vector3.ZERO, "organic")
 
-	# 2. Super fluffy cluster-of-spheres wool body
-	add_sphere(root, Vector3(0.0, 0.90, 0.0), 0.55, wool_mat, Vector3(1.08, 0.92, 1.24))
-	add_sphere(root, Vector3(-0.34, 0.94, 0.10), 0.38, wool_alt)
-	add_sphere(root, Vector3(0.34, 0.94, 0.10), 0.38, wool_alt)
-	add_sphere(root, Vector3(0.0, 1.16, -0.10), 0.40, wool_mat)
-	add_sphere(root, Vector3(0.0, 0.96, -0.66), 0.24, wool_mat) # Fluffy bobtail
+	# 2. Sculpted multi-lobed fluffy Highland fleece body (zero plain sphere blobs)
+	add_sculpted_canopy(root, Vector3(0.0, 0.92, 0.0), 0.56, wool_mat, 31 + milestone_idx, Vector3(1.08, 0.94, 1.24), "organic")
+	add_sculpted_canopy(root, Vector3(-0.34, 0.94, 0.10), 0.38, wool_alt, 32, Vector3(1.0, 0.95, 1.05), "organic")
+	add_sculpted_canopy(root, Vector3(0.34, 0.94, 0.10), 0.38, wool_alt, 33, Vector3(1.0, 0.95, 1.05), "organic")
+	add_sculpted_canopy(root, Vector3(0.0, 1.18, -0.10), 0.40, wool_mat, 34, Vector3(1.08, 0.88, 1.08), "organic")
+	add_sculpted_canopy(root, Vector3(0.0, 0.96, -0.66), 0.24, wool_mat, 35, Vector3(1.0, 1.0, 1.0), "organic") # Fluffy bobtail
 
-	# 3. Highland neck wool puff & colorful shepherd scarf
-	add_sphere(root, Vector3(0.0, 1.34, 0.38), 0.34, wool_mat)
-	add_cylinder(root, Vector3(0.0, 1.30, 0.46), 0.29, 0.32, 0.15, scarf_mat, Vector3(18.0, 0.0, 0.0))
+	# 3. Highland neck wool puff & wrapped torus shepherd scarf with trailing tail
+	add_sculpted_canopy(root, Vector3(0.0, 1.34, 0.38), 0.34, wool_mat, 36, Vector3(1.05, 0.92, 1.05), "organic")
+	add_torus(root, Vector3(0.0, 1.30, 0.46), 0.28, 0.085, scarf_mat, Vector3(18.0, 0.0, 0.0), "cloth")
+	add_beveled_box(root, Vector3(0.24, 1.08, 0.62), Vector3(0.14, 0.40, 0.07), scarf_mat, Vector3(-16.0, 12.0, -14.0), 0.025, "cloth")
 
 	# 4. Adorable dark snout, rosy nose, bright eyes & floppy ears facing +Z
 	add_sphere(root, Vector3(0.0, 1.62, 0.64), 0.27, dark_mat, Vector3(0.96, 0.94, 1.26))
@@ -394,22 +396,21 @@ func _create_mascot_visual(milestone_idx: int) -> Node3D:
 	add_capsule(root, Vector3(-0.33, 1.60, 0.54), 0.08, 0.30, dark_mat, Vector3(10.0, 0.0, 58.0))
 	add_capsule(root, Vector3(0.33, 1.60, 0.54), 0.08, 0.30, dark_mat, Vector3(10.0, 0.0, -58.0))
 
-	# 5. Fluffy forehead wool tuft
-	add_sphere(root, Vector3(0.0, 1.88, 0.58), 0.23, wool_mat, Vector3(1.15, 0.82, 1.05))
+	# 5. Sculpted fluffy forehead wool tuft
+	add_sculpted_canopy(root, Vector3(0.0, 1.88, 0.58), 0.24, wool_mat, 37, Vector3(1.15, 0.82, 1.05), "organic")
 
-	# 6. Curled golden-tan Highland horns
-	add_capsule(root, Vector3(-0.26, 1.86, 0.52), 0.065, 0.30, horn_mat, Vector3(-24.0, 0.0, 52.0))
-	add_capsule(root, Vector3(-0.38, 1.75, 0.66), 0.052, 0.24, horn_mat, Vector3(62.0, 0.0, 18.0))
-	add_capsule(root, Vector3(0.26, 1.86, 0.52), 0.065, 0.30, horn_mat, Vector3(-24.0, 0.0, -52.0))
-	add_capsule(root, Vector3(0.38, 1.75, 0.66), 0.052, 0.24, horn_mat, Vector3(62.0, 0.0, -18.0))
+	# 6. Genuine curved tapered golden-tan Highland ram horns
+	add_horn(root, Vector3(-0.22, 1.82, 0.54), 0.078, 0.44, horn_mat, 0.65, Vector3(-18.0, 26.0, 62.0), "organic")
+	add_horn(root, Vector3(0.22, 1.82, 0.54), 0.078, 0.44, horn_mat, 0.65, Vector3(-18.0, -26.0, -62.0), "organic")
 
 	# 7. Proud golden Greek laurel wreath crown atop his head
-	add_cylinder(root, Vector3(0.0, 2.02, 0.58), 0.24, 0.22, 0.09, laurel_mat)
-	add_prism(root, Vector3(-0.18, 2.10, 0.72), Vector3(0.14, 0.22, 0.08), laurel_mat, Vector3(14.0, -24.0, 28.0))
-	add_prism(root, Vector3(0.18, 2.10, 0.72), Vector3(0.14, 0.22, 0.08), laurel_mat, Vector3(14.0, 24.0, -28.0))
+	add_torus(root, Vector3(0.0, 2.04, 0.58), 0.22, 0.052, laurel_mat, Vector3(8.0, 0.0, 0.0), "metal")
+	add_prism(root, Vector3(-0.18, 2.12, 0.72), Vector3(0.14, 0.22, 0.08), laurel_mat, Vector3(14.0, -24.0, 28.0))
+	add_prism(root, Vector3(0.18, 2.12, 0.72), Vector3(0.14, 0.22, 0.08), laurel_mat, Vector3(14.0, 24.0, -28.0))
 
 	if milestone_idx >= 6:
-		add_sphere(root, Vector3(0.0, 2.22, 0.72), 0.11, _mats["emerald_gem"])
+		add_ornate_dome(root, Vector3(0.0, 2.06, 0.58), 0.16, 0.18, laurel_mat, 8, "metal")
+		add_sphere(root, Vector3(0.0, 2.28, 0.64), 0.10, _mats["emerald_gem"])
 
 	return root
 
@@ -482,7 +483,7 @@ func _populate_level_scenery(parent: Node3D) -> void:
 		var hw := float(sp["half_width"])
 		var slope_deg := rad_to_deg(float(sp["slope_rad"]))
 
-		# 1. Dry-stone pasture fences flanking both sides safely outside the road (abs_ox >= hw + 2.4)
+		# 1. Beveled dry-stone pasture walls + sculpted mossy fieldstones flanking both sides (abs_ox >= hw + 2.4)
 		var fence_ox := hw + 2.45
 		for side_i in [-1, 1]:
 			var side := float(side_i)
@@ -490,14 +491,20 @@ func _populate_level_scenery(parent: Node3D) -> void:
 			var wall_y := sample_surface_y(wx, z) - 0.35
 			var wall_pos := Vector3(wx, wall_y + 0.58, z)
 			var wall_mat: StandardMaterial3D = stone_moss if ((cluster_idx + side_i) % 2 == 0) else stone_dry
-			add_box(parent, wall_pos, Vector3(0.72, 1.45, 13.5), wall_mat, Vector3(slope_deg, 0.0, 0.0))
-			add_box(parent, wall_pos + Vector3(0.0, 0.78, 0.0), Vector3(0.84, 0.22, 13.8), stone_dry, Vector3(slope_deg, 0.0, 0.0))
+			add_beveled_box(parent, wall_pos, Vector3(0.76, 1.45, 13.5), wall_mat, Vector3(slope_deg, 0.0, 0.0), 0.11, "stone")
+			add_beveled_box(parent, wall_pos + Vector3(0.0, 0.78, 0.0), Vector3(0.88, 0.24, 13.8), stone_dry, Vector3(slope_deg, 0.0, 0.0), 0.07, "stone")
+			# Sculpted mossy fieldstone nestled along outer wall base
+			var rock_z := z + side * 2.8
+			var rock_x := wx + side * 0.68
+			var rock_y := sample_surface_y(rock_x, rock_z) + 0.18
+			add_sculpted_rock(parent, Vector3(rock_x, rock_y, rock_z), 0.62, stone_moss, cluster_idx * 3 + side_i + 7, Vector3(1.15, 0.72, 1.25), Vector3(0.0, float(cluster_idx * 37 % 360), 0.0), "rock")
 			# Rustic wooden pasture fence post at segment end (grounded at its own Z)
 			var post_z := z - 7.4
 			var post_y := sample_surface_y(wx, post_z) - 0.25
-			add_cylinder(parent, Vector3(wx, post_y + 0.82, post_z), 0.16, 0.18, 1.75, wood_oak)
+			add_cylinder(parent, Vector3(wx, post_y + 0.82, post_z), 0.15, 0.19, 1.75, wood_oak)
+			add_torus(parent, Vector3(wx, post_y + 1.52, post_z), 0.17, 0.04, _mats["stone_dark"], Vector3.ZERO, "metal")
 
-		# 2. Colorful wildflower meadow tufts along both verges (every tuft grounded individually)
+		# 2. Multi-lobed sculpted wildflower & clover bushes along both verges (every tuft grounded individually)
 		for side_i in [-1, 1]:
 			var side := float(side_i)
 			var fl_ox := hw + 3.4 + float((cluster_idx * 7 + (side_i + 1)) % 3) * 1.15
@@ -507,11 +514,11 @@ func _populate_level_scenery(parent: Node3D) -> void:
 			var fx1 := cx + side * fl_ox
 			var fx2 := cx + side * (fl_ox + 0.75)
 			var fx3 := cx + side * (fl_ox - 0.45)
-			add_sphere(parent, Vector3(fx1, sample_surface_y(fx1, fl_z) + 0.14, fl_z), 0.34, f_mat, Vector3(1.15, 0.65, 1.15))
-			add_sphere(parent, Vector3(fx2, sample_surface_y(fx2, fl_z - 0.9) + 0.10, fl_z - 0.9), 0.26, f_mat2, Vector3(1.1, 0.65, 1.1))
-			add_sphere(parent, Vector3(fx3, sample_surface_y(fx3, fl_z + 1.1) + 0.12, fl_z + 1.1), 0.28, f_mat, Vector3(1.0, 0.6, 1.0))
+			add_sculpted_canopy(parent, Vector3(fx1, sample_surface_y(fx1, fl_z) + 0.16, fl_z), 0.36, f_mat, cluster_idx + 1, Vector3(1.18, 0.68, 1.18), "foliage")
+			add_sculpted_canopy(parent, Vector3(fx2, sample_surface_y(fx2, fl_z - 0.9) + 0.12, fl_z - 0.9), 0.28, f_mat2, cluster_idx + 2, Vector3(1.12, 0.68, 1.12), "foliage")
+			add_sculpted_canopy(parent, Vector3(fx3, sample_surface_y(fx3, fl_z + 1.1) + 0.14, fl_z + 1.1), 0.30, f_mat, cluster_idx + 3, Vector3(1.05, 0.64, 1.05), "foliage")
 
-		# 3. Stacked round hay bales on alternating sunlit meadow terraces
+		# 3. Twine-bound round hay bales & thatched haystacks + wooden wagon wheels on sunlit terraces
 		if cluster_idx % 2 == 0:
 			var bale_side := 1.0 if ((cluster_idx >> 1) % 2 == 0) else -1.0
 			var bale_ox := hw + 5.6 + float(cluster_idx % 3) * 1.1
@@ -523,9 +530,21 @@ func _populate_level_scenery(parent: Node3D) -> void:
 			var b2y := sample_surface_y(b2x, b2z)
 			var yaw := 18.0 * bale_side + float(cluster_idx % 5) * 9.0
 			add_cylinder(parent, Vector3(b1x, b1y + 0.68, b1z), 0.85, 0.85, 1.65, hay_bright, Vector3(90.0, yaw, 0.0))
+			add_torus(parent, Vector3(b1x, b1y + 0.68, b1z), 0.86, 0.055, wood_oak, Vector3(90.0, yaw, 0.0), "organic")
 			add_cylinder(parent, Vector3(b2x, b2y + 0.66, b2z), 0.82, 0.82, 1.60, thatch_gold, Vector3(90.0, yaw + 16.0, 0.0))
+			add_torus(parent, Vector3(b2x, b2y + 0.66, b2z), 0.83, 0.05, wood_oak, Vector3(90.0, yaw + 16.0, 0.0), "organic")
 			if cluster_idx % 4 == 0:
-				add_cylinder(parent, Vector3(b1x + bale_side * 0.78, maxf(b1y, b2y) + 1.92, b1z + 0.45), 0.80, 0.80, 1.58, hay_bright, Vector3(90.0, yaw - 10.0, 0.0))
+				var top_y := maxf(b1y, b2y) + 1.92
+				add_cylinder(parent, Vector3(b1x + bale_side * 0.78, top_y, b1z + 0.45), 0.80, 0.80, 1.58, hay_bright, Vector3(90.0, yaw - 10.0, 0.0))
+				# Leaning rustic wooden wagon wheel beside the hay stack
+				_build_wagon_wheel(parent, Vector3(b1x - bale_side * 1.05, b1y + 0.78, b1z + 0.55), 0.78, Vector3(14.0, yaw + 24.0, 0.0))
+			else:
+				# Conical thatched haystack with ornate ribbed dome cap
+				var hs_x := b2x + bale_side * 1.85
+				var hs_z := b2z - 0.85
+				var hs_y := sample_surface_y(hs_x, hs_z)
+				add_cylinder(parent, Vector3(hs_x, hs_y + 0.70, hs_z), 1.15, 1.32, 1.45, thatch_gold)
+				add_ornate_dome(parent, Vector3(hs_x, hs_y + 1.38, hs_z), 1.24, 1.25, hay_bright, 10, "organic")
 
 		# 4. Leafy oak trees dotting the rolling emerald hills
 		var tree_side := -1.0 if (cluster_idx % 2 == 0) else 1.0
@@ -565,8 +584,9 @@ func _populate_level_scenery(parent: Node3D) -> void:
 			var wm_ox := hw + 20.5 + float(cluster_idx % 3) * 2.5
 			var wm_x := cx + wm_side * wm_ox
 			var wm_ground_y := sample_surface_y(wm_x, z)
-			# Rolling Windows-XP-Bliss green hilltop mound grounded into the ridge
-			add_sphere(parent, Vector3(wm_x, wm_ground_y - 2.0, z), 9.2, grass_knoll, Vector3(1.35, 0.68, 1.45))
+			# Rolling sculpted green hilltop mound + mossy outcrop rocks grounded into the ridge
+			add_sculpted_canopy(parent, Vector3(wm_x, wm_ground_y - 2.0, z), 9.2, grass_knoll, cluster_idx + 11, Vector3(1.35, 0.68, 1.45), "terrain")
+			add_sculpted_rock(parent, Vector3(wm_x - wm_side * 6.5, wm_ground_y + 0.6, z + 4.2), 1.65, stone_moss, cluster_idx + 19, Vector3(1.25, 0.72, 1.15), Vector3(0.0, 28.0, 0.0), "rock")
 			_build_windmill(parent, Vector3(wm_x, wm_ground_y + 3.55, z), 1.15, -wm_side * 34.0)
 
 		# Distant rolling emerald valley mounds for lush horizon depth
@@ -576,7 +596,7 @@ func _populate_level_scenery(parent: Node3D) -> void:
 			var hill_x := cx + hill_side * hill_ox
 			var hill_y := sample_surface_y(hill_x, z) - 3.5
 			var hill_mat: StandardMaterial3D = grass_knoll if (cluster_idx % 8 == 0) else grass_sage
-			add_sphere(parent, Vector3(hill_x, hill_y, z), 15.0, hill_mat, Vector3(1.5, 0.62, 1.8))
+			add_sculpted_canopy(parent, Vector3(hill_x, hill_y, z), 15.0, hill_mat, cluster_idx + 23, Vector3(1.5, 0.62, 1.8), "terrain")
 
 		z -= step_z
 		cluster_idx += 1
@@ -725,15 +745,15 @@ func _create_badger_visual(idx: int) -> Node3D:
 	]:
 		add_cylinder(root, lo, 0.07, 0.08, 0.24, dark_m)
 
-	# Low bristly badger body + bold white dorsal stripe
+	# Low bristly badger body + bold beveled white dorsal stripe
 	add_sphere(root, Vector3(0.0, 0.36, 0.0), 0.34, grey_m, Vector3(1.05, 0.78, 1.55))
-	add_box(root, Vector3(0.0, 0.56, -0.02), Vector3(0.14, 0.14, 0.86), white_m)
+	add_beveled_box(root, Vector3(0.0, 0.56, -0.02), Vector3(0.14, 0.14, 0.86), white_m, Vector3.ZERO, 0.04, "organic")
 	add_sphere(root, Vector3(0.0, 0.34, -0.56), 0.14, dark_m, Vector3(0.85, 0.75, 1.35))
 
 	# Striped badger head facing +Z with sharp snout, fangs & glowing yellow eyes
 	add_sphere(root, Vector3(0.0, 0.44, 0.54), 0.22, white_m, Vector3(0.95, 0.85, 1.15))
-	add_box(root, Vector3(-0.12, 0.48, 0.58), Vector3(0.09, 0.11, 0.38), dark_m)
-	add_box(root, Vector3(0.12, 0.48, 0.58), Vector3(0.09, 0.11, 0.38), dark_m)
+	add_beveled_box(root, Vector3(-0.12, 0.48, 0.58), Vector3(0.09, 0.11, 0.38), dark_m, Vector3.ZERO, 0.025, "organic")
+	add_beveled_box(root, Vector3(0.12, 0.48, 0.58), Vector3(0.09, 0.11, 0.38), dark_m, Vector3.ZERO, 0.025, "organic")
 	add_prism(root, Vector3(0.0, 0.40, 0.82), Vector3(0.18, 0.28, 0.22), dark_m, Vector3(92.0, 0.0, 0.0))
 	add_sphere(root, Vector3(0.0, 0.42, 0.96), 0.055, nose_m)
 	add_sphere(root, Vector3(-0.11, 0.50, 0.70), 0.055, eye_m)
@@ -763,23 +783,22 @@ func _create_charging_ram_visual(idx: int) -> Node3D:
 	]:
 		add_cylinder(root, lo, 0.10, 0.12, 0.68, dark_m)
 
-	# Heavy woolly ram torso
-	add_sphere(root, Vector3(0.0, 1.06, 0.0), 0.66, wool_m, Vector3(1.08, 0.94, 1.38))
-	add_sphere(root, Vector3(-0.42, 1.08, 0.16), 0.44, wool_alt)
-	add_sphere(root, Vector3(0.42, 1.08, 0.16), 0.44, wool_alt)
-	add_sphere(root, Vector3(0.0, 1.34, 0.24), 0.46, wool_m)
-	add_sphere(root, Vector3(0.0, 1.08, -0.84), 0.26, wool_alt)
+	# Sculpted heavy woolly ram torso
+	add_sculpted_canopy(root, Vector3(0.0, 1.06, 0.0), 0.68, wool_m, 41 + idx, Vector3(1.08, 0.94, 1.38), "organic")
+	add_sculpted_canopy(root, Vector3(-0.42, 1.08, 0.16), 0.44, wool_alt, 42 + idx, Vector3(1.0, 0.95, 1.05), "organic")
+	add_sculpted_canopy(root, Vector3(0.42, 1.08, 0.16), 0.44, wool_alt, 43 + idx, Vector3(1.0, 0.95, 1.05), "organic")
+	add_sculpted_canopy(root, Vector3(0.0, 1.34, 0.24), 0.46, wool_m, 44 + idx, Vector3(1.05, 0.92, 1.08), "organic")
+	add_sculpted_canopy(root, Vector3(0.0, 1.08, -0.84), 0.26, wool_alt, 45, Vector3.ONE, "organic")
 
-	# Lowered charging head facing +Z with glowing eyes, golden nose ring & massive curved horns
+	# Lowered charging head facing +Z with glowing eyes, golden torus nose ring & massive curved horns
 	add_sphere(root, Vector3(0.0, 1.24, 0.98), 0.34, dark_m, Vector3(0.95, 0.92, 1.32))
 	add_sphere(root, Vector3(-0.17, 1.34, 1.24), 0.075, eye_m)
 	add_sphere(root, Vector3(0.17, 1.34, 1.24), 0.075, eye_m)
-	add_cylinder(root, Vector3(0.0, 1.12, 1.36), 0.10, 0.10, 0.05, gold_m, Vector3(90.0, 0.0, 0.0))
+	add_torus(root, Vector3(0.0, 1.10, 1.38), 0.10, 0.028, gold_m, Vector3(90.0, 0.0, 0.0), "metal")
 	for side_i in [-1, 1]:
 		var s := float(side_i)
-		add_capsule(root, Vector3(s * 0.36, 1.50, 0.92), 0.11, 0.46, horn_m, Vector3(-28.0, 0.0, -s * 54.0))
-		add_capsule(root, Vector3(s * 0.56, 1.34, 1.14), 0.09, 0.40, horn_m, Vector3(68.0, 0.0, -s * 18.0))
-		add_prism(root, Vector3(s * 0.54, 1.26, 1.36), Vector3(0.16, 0.26, 0.16), gold_m, Vector3(88.0, s * 14.0, 0.0))
+		add_horn(root, Vector3(s * 0.28, 1.44, 0.96), 0.13, 0.72, horn_m, 0.78, Vector3(-26.0, -s * 24.0, -s * 62.0), "organic")
+		add_torus(root, Vector3(s * 0.34, 1.46, 0.98), 0.125, 0.03, gold_m, Vector3(0.0, 0.0, -s * 54.0), "metal")
 	return root
 
 
@@ -792,18 +811,19 @@ func _create_farm_gate_sweeper_visual(idx: int) -> Node3D:
 	var sail_m: StandardMaterial3D = _mats["sail_cream"]
 	var red_m: StandardMaterial3D = _mats["gate_red"]
 
-	# Grounded stone-and-timber central pivot post
-	add_cylinder(root, Vector3(0.0, 0.35, 0.0), 0.44, 0.56, 1.3, stone_m)
+	# Grounded fluted stone & timber central pivot post with iron collar
+	add_fluted_column(root, Vector3(0.0, 0.35, 0.0), 0.48, 1.3, stone_m, 10, Vector3.ZERO, "stone")
 	add_cylinder(root, Vector3(0.0, 1.25, 0.0), 0.26, 0.30, 1.5, wood_m)
-	add_sphere(root, Vector3(0.0, 2.05, 0.0), 0.32, red_m)
+	add_torus(root, Vector3(0.0, 1.05, 0.0), 0.34, 0.07, red_m, Vector3.ZERO, "metal")
+	add_ornate_dome(root, Vector3(0.0, 1.92, 0.0), 0.32, 0.32, red_m, 8, "metal")
 
-	# Twin oscillating windmill-sail / farm-gate sweeper arms spanning across the pasture trail
-	add_box(root, Vector3(0.0, 1.05, 0.0), Vector3(6.6, 0.24, 0.24), wood_m)
-	add_box(root, Vector3(0.0, 1.48, 0.0), Vector3(6.4, 0.18, 0.18), plank_m)
+	# Twin oscillating beveled windmill-sail / farm-gate sweeper arms spanning across the pasture trail
+	add_beveled_box(root, Vector3(0.0, 1.05, 0.0), Vector3(6.6, 0.24, 0.24), wood_m, Vector3.ZERO, 0.05, "wood")
+	add_beveled_box(root, Vector3(0.0, 1.48, 0.0), Vector3(6.4, 0.18, 0.18), plank_m, Vector3.ZERO, 0.04, "wood")
 	for side_i in [-1, 1]:
 		var sx := float(side_i)
-		add_box(root, Vector3(sx * 1.95, 1.26, 0.12), Vector3(2.4, 0.78, 0.08), sail_m)
-		add_box(root, Vector3(sx * 3.15, 1.26, 0.0), Vector3(0.36, 0.86, 0.28), red_m)
+		add_beveled_box(root, Vector3(sx * 1.95, 1.26, 0.12), Vector3(2.4, 0.78, 0.08), sail_m, Vector3.ZERO, 0.03, "cloth")
+		add_beveled_box(root, Vector3(sx * 3.15, 1.26, 0.0), Vector3(0.36, 0.86, 0.28), red_m, Vector3.ZERO, 0.06, "wood")
 	return root
 
 
@@ -815,21 +835,21 @@ func _create_toadstool_visual(idx: int) -> Node3D:
 	var spot_m: StandardMaterial3D = _mats["wool_cream"]
 	var glow_m: StandardMaterial3D = _mats["spore_glow"]
 
-	# Thick springy mushroom stalk grounded below y = 0
-	add_cylinder(root, Vector3(0.0, 0.42, 0.0), 0.52, 0.68, 1.35, stalk_m)
-	# Glowing golden spore gills ring
-	add_cylinder(root, Vector3(0.0, 1.02, 0.0), 1.32, 0.62, 0.24, glow_m)
-	# Oversized bouncy crimson toadstool cap
-	add_sphere(root, Vector3(0.0, 1.22, 0.0), 1.52, cap_m, Vector3(1.12, 0.54, 1.12))
+	# Thick springy mushroom stalk grounded below y = 0 + fluted stem
+	add_fluted_column(root, Vector3(0.0, 0.42, 0.0), 0.56, 1.35, stalk_m, 10, Vector3.ZERO, "organic")
+	# Glowing golden spore gills torus ring
+	add_torus(root, Vector3(0.0, 1.06, 0.0), 1.15, 0.22, glow_m, Vector3.ZERO, "organic")
+	# Oversized ribbed crimson toadstool dome cap
+	add_ornate_dome(root, Vector3(0.0, 1.08, 0.0), 1.66, 0.96, cap_m, 14, "organic")
 	# Classic white polka-dot toadstool spots
 	for spot_pos in [
-		Vector3(0.0, 1.98, 0.0),
-		Vector3(0.82, 1.72, 0.45),
-		Vector3(-0.78, 1.70, 0.52),
-		Vector3(0.65, 1.68, -0.72),
-		Vector3(-0.72, 1.72, -0.62),
+		Vector3(0.0, 2.00, 0.0),
+		Vector3(0.84, 1.72, 0.46),
+		Vector3(-0.80, 1.70, 0.54),
+		Vector3(0.68, 1.68, -0.74),
+		Vector3(-0.74, 1.72, -0.64),
 	]:
-		add_sphere(root, spot_pos, 0.24, spot_m, Vector3(1.1, 0.55, 1.1))
+		add_sphere(root, spot_pos, 0.23, spot_m, Vector3(1.1, 0.52, 1.1))
 	return root
 
 
@@ -841,11 +861,12 @@ func _build_stone_archway(parent: Node3D, pos: Vector3, half_span: float, clear_
 	var stone_dry: StandardMaterial3D = _mats["stone_dry"]
 	var stone_moss: StandardMaterial3D = _mats["stone_moss"]
 	var wood_oak: StandardMaterial3D = _mats["wood_oak"]
+	var wood_dark: StandardMaterial3D = _mats["wood_dark"]
 	var crown_gold: StandardMaterial3D = _mats["crown_gold"]
 	var banner_green: StandardMaterial3D = _mats["banner_green"]
 	var window_glow: StandardMaterial3D = _mats["window_glow"]
 
-	var pillar_h := clear_h + 0.6
+	var pillar_h := clear_h + 0.4
 	for side_i in [-1, 1]:
 		var side := float(side_i)
 		var px := side * half_span
@@ -853,33 +874,41 @@ func _build_stone_archway(parent: Node3D, pos: Vector3, half_span: float, clear_
 		var buttress_dy := sample_surface_y(world_origin.x + px + side * 1.15, world_origin.z) - world_origin.y
 		var deep_base := minf(foot_dy, buttress_dy) - 1.4
 		var plinth_h := maxf(1.5, 1.5 - deep_base)
-		# Deep grounded plinth + main mossy masonry column + capital
-		add_box(arch, Vector3(px, deep_base + plinth_h * 0.5, 0.0), Vector3(2.2, plinth_h, 2.2), stone_moss)
-		add_box(arch, Vector3(px, pillar_h * 0.5, 0.0), Vector3(1.65, pillar_h, 1.65), stone_dry)
-		add_box(arch, Vector3(px, pillar_h + 0.35, 0.0), Vector3(2.15, 0.7, 2.15), stone_moss)
-		# Decorative outer stone buttress anchored into slope & glowing highland lantern
-		var but_h := 3.6 - deep_base
-		add_box(arch, Vector3(px + side * 1.15, deep_base + but_h * 0.5, 0.0), Vector3(0.95, but_h, 1.4), stone_moss)
-		add_box(arch, Vector3(px - side * 0.35, clear_h - 1.2, 1.05), Vector3(0.45, 0.62, 0.45), window_glow)
-		# Hanging emerald highland pennant on outer face
-		add_box(arch, Vector3(px + side * 0.95, pillar_h - 1.8, 0.0), Vector3(0.14, 2.6, 1.15), banner_green)
+		# Deep grounded beveled stone plinth + main beveled masonry pier + molded impost capital
+		add_beveled_box(arch, Vector3(px, deep_base + plinth_h * 0.5, 0.0), Vector3(2.3, plinth_h, 2.3), stone_moss, Vector3.ZERO, 0.14, "stone")
+		add_beveled_box(arch, Vector3(px, pillar_h * 0.5, 0.0), Vector3(1.72, pillar_h, 1.72), stone_dry, Vector3.ZERO, 0.12, "stone")
+		add_beveled_box(arch, Vector3(px, pillar_h + 0.28, 0.0), Vector3(2.25, 0.64, 2.25), stone_moss, Vector3.ZERO, 0.10, "stone")
+		# Sculpted mossy foundation boulder + decorative outer stone buttress anchored into slope
+		var but_h := 3.8 - deep_base
+		add_beveled_box(arch, Vector3(px + side * 1.18, deep_base + but_h * 0.5, 0.0), Vector3(1.0, but_h, 1.48), stone_moss, Vector3.ZERO, 0.12, "stone")
+		add_sculpted_rock(arch, Vector3(px + side * 1.85, buttress_dy + 0.35, 0.85), 0.95, stone_moss, side_i + 15, Vector3(1.15, 0.78, 1.15), Vector3.ZERO, "rock")
+		# Timber bracket + glowing highland lantern with torus cap
+		add_beveled_box(arch, Vector3(px - side * 0.35, clear_h - 0.65, 1.05), Vector3(0.22, 0.22, 0.75), wood_dark, Vector3.ZERO, 0.04, "wood")
+		add_beveled_box(arch, Vector3(px - side * 0.35, clear_h - 1.2, 1.05), Vector3(0.46, 0.64, 0.46), window_glow, Vector3.ZERO, 0.06, "metal")
+		add_torus(arch, Vector3(px - side * 0.35, clear_h - 0.84, 1.05), 0.28, 0.05, wood_dark, Vector3.ZERO, "metal")
+		# Hanging emerald highland pennant on outer face with beveled banner rod
+		add_cylinder(arch, Vector3(px + side * 0.95, pillar_h - 0.45, 0.0), 0.07, 0.07, 1.45, wood_oak, Vector3(90.0, 0.0, 0.0))
+		add_beveled_box(arch, Vector3(px + side * 0.95, pillar_h - 1.8, 0.0), Vector3(0.14, 2.6, 1.15), banner_green, Vector3.ZERO, 0.03, "cloth")
 
-	# Overhead rustic stone arch beam & keystone (clear_h >= 8.2m so road is 100% open)
-	var span_w := half_span * 2.0 + 2.4
-	add_box(arch, Vector3(0.0, clear_h + 0.75, 0.0), Vector3(span_w, 1.15, 1.75), stone_dry)
-	add_box(arch, Vector3(0.0, clear_h + 1.48, 0.0), Vector3(span_w + 0.6, 0.42, 2.05), stone_moss)
-	add_box(arch, Vector3(0.0, clear_h + 1.10, 0.0), Vector3(1.8, 1.55, 2.15), stone_moss) # Keystone
-	add_box(arch, Vector3(0.0, clear_h + 0.25, 0.92), Vector3(span_w - 2.6, 0.32, 0.26), wood_oak)
+	# True curved Highland masonry archway spanning overhead (bottom clearance >= clear_h)
+	var arch_span := half_span * 2.0
+	add_curved_arch(arch, Vector3(0.0, clear_h - 0.15, 0.0), arch_span, 2.65, 1.15, 1.85, stone_dry, Vector3.ZERO, "stone")
+	add_curved_arch(arch, Vector3(0.0, clear_h - 0.15, 0.0), arch_span + 0.45, 3.05, 0.38, 2.10, stone_moss, Vector3.ZERO, "stone")
+	# Beveled keystone at apex & rustic timber tie-beam
+	add_beveled_box(arch, Vector3(0.0, clear_h + 2.60, 0.0), Vector3(1.65, 1.65, 2.25), stone_moss, Vector3.ZERO, 0.12, "stone")
+	add_beveled_box(arch, Vector3(0.0, clear_h + 0.25, 0.94), Vector3(arch_span - 1.4, 0.34, 0.28), wood_oak, Vector3.ZERO, 0.06, "wood")
 
 	if crowned:
 		# Golden highland crown crest atop the Milestone 5 triumphal arch
-		add_cylinder(arch, Vector3(0.0, clear_h + 2.45, 0.0), 1.45, 1.15, 1.2, crown_gold)
+		var crown_base_y := clear_h + 3.55
+		add_torus(arch, Vector3(0.0, crown_base_y, 0.0), 1.38, 0.24, crown_gold, Vector3.ZERO, "metal")
+		add_ornate_dome(arch, Vector3(0.0, crown_base_y + 0.10, 0.0), 1.28, 1.15, crown_gold, 10, "metal")
 		for idx in range(5):
 			var ang := float(idx) * (TAU / 5.0)
 			add_prism(
 				arch,
-				Vector3(cos(ang) * 1.25, clear_h + 3.45, sin(ang) * 1.25),
-				Vector3(0.65, 1.0, 0.45),
+				Vector3(cos(ang) * 1.32, crown_base_y + 0.95, sin(ang) * 1.32),
+				Vector3(0.65, 1.05, 0.45),
 				crown_gold,
 				Vector3(0.0, -rad_to_deg(ang), 0.0)
 			)
@@ -893,33 +922,40 @@ func _build_windmill(parent: Node3D, pos: Vector3, scale_f: float, yaw_deg: floa
 	parent.add_child(wm)
 
 	var stone_dry: StandardMaterial3D = _mats["stone_dry"]
+	var stone_moss: StandardMaterial3D = _mats["stone_moss"]
 	var wood_oak: StandardMaterial3D = _mats["wood_oak"]
 	var wood_plank: StandardMaterial3D = _mats["wood_plank"]
 	var wood_dark: StandardMaterial3D = _mats["wood_dark"]
 	var sail_cream: StandardMaterial3D = _mats["sail_cream"]
 	var window_glow: StandardMaterial3D = _mats["window_glow"]
 
-	# Deep stone foundation skirt (prevents floating on sloped meadows) & tapered timber tower
+	# Deep stone foundation skirt + molded belt rings & tapered timber tower
 	add_cylinder(wm, Vector3(0.0, 0.6, 0.0), 2.55, 3.35, 6.0, stone_dry)
-	add_cylinder(wm, Vector3(0.0, 6.8, 0.0), 1.65, 2.52, 6.8, wood_plank)
-	# Conical wooden shingle cap
-	add_cylinder(wm, Vector3(0.0, 11.4, 0.0), 0.12, 2.05, 2.6, wood_dark)
-	# Warm glowing cottage-style door & window
-	add_box(wm, Vector3(0.0, 1.3, 2.85), Vector3(1.15, 2.1, 0.35), wood_oak)
-	add_box(wm, Vector3(0.0, 5.4, 2.25), Vector3(0.85, 1.05, 0.32), window_glow)
+	add_torus(wm, Vector3(0.0, 3.55, 0.0), 2.62, 0.22, stone_moss, Vector3.ZERO, "stone")
+	add_cylinder(wm, Vector3(0.0, 6.8, 0.0), 1.72, 2.52, 6.8, wood_plank)
+	add_torus(wm, Vector3(0.0, 10.15, 0.0), 1.82, 0.18, wood_dark, Vector3.ZERO, "wood")
+	# Ribbed ornate shingle cupola dome cap + finial spire
+	add_ornate_dome(wm, Vector3(0.0, 10.15, 0.0), 2.08, 2.65, wood_dark, 12, "roof")
+	add_cylinder(wm, Vector3(0.0, 13.15, 0.0), 0.06, 0.14, 0.95, wood_oak)
+	# Arched cottage doorway & warm glowing mullioned window
+	add_beveled_box(wm, Vector3(0.0, 1.3, 2.85), Vector3(1.18, 2.1, 0.36), wood_oak, Vector3.ZERO, 0.06, "wood")
+	add_curved_arch(wm, Vector3(0.0, 2.15, 2.95), 1.45, 0.65, 0.24, 0.42, stone_moss, Vector3.ZERO, "stone")
+	add_beveled_box(wm, Vector3(0.0, 5.4, 2.25), Vector3(0.90, 1.08, 0.34), window_glow, Vector3.ZERO, 0.05, "metal")
+	add_beveled_box(wm, Vector3(0.0, 4.82, 2.38), Vector3(1.14, 0.16, 0.26), wood_dark, Vector3.ZERO, 0.03, "wood")
 
-	# Rotor hub + 4 massive Dutch/Highland timber & cream-canvas sails
+	# Sculpted torus rotor hub + 4 beveled Highland timber & cream-canvas sails
 	var hub_pos := Vector3(0.0, 9.6, 2.15)
-	add_cylinder(wm, hub_pos, 0.42, 0.42, 0.9, wood_dark, Vector3(90.0, 0.0, 0.0))
+	add_cylinder(wm, hub_pos, 0.42, 0.42, 0.95, wood_dark, Vector3(90.0, 0.0, 0.0))
+	add_torus(wm, hub_pos + Vector3(0.0, 0.0, 0.38), 0.56, 0.14, wood_oak, Vector3(90.0, 0.0, 0.0), "wood")
 	for i in range(4):
 		var deg := 22.0 + float(i) * 90.0
 		var rad := deg_to_rad(deg)
 		var dir_x := cos(rad)
 		var dir_y := sin(rad)
 		var arm_center := hub_pos + Vector3(dir_x * 3.1, dir_y * 3.1, 0.32)
-		add_box(wm, arm_center, Vector3(6.2, 0.28, 0.22), wood_oak, Vector3(0.0, 0.0, deg))
+		add_beveled_box(wm, arm_center, Vector3(6.2, 0.28, 0.22), wood_oak, Vector3(0.0, 0.0, deg), 0.05, "wood")
 		var sail_center := hub_pos + Vector3(dir_x * 3.55 - dir_y * 0.52, dir_y * 3.55 + dir_x * 0.52, 0.38)
-		add_box(wm, sail_center, Vector3(4.6, 1.12, 0.10), sail_cream, Vector3(0.0, 0.0, deg))
+		add_beveled_box(wm, sail_center, Vector3(4.6, 1.12, 0.10), sail_cream, Vector3(0.0, 0.0, deg), 0.03, "cloth")
 
 
 func _build_thatched_cottage(parent: Node3D, pos: Vector3, yaw_deg: float, scale_f: float) -> void:
@@ -930,25 +966,56 @@ func _build_thatched_cottage(parent: Node3D, pos: Vector3, yaw_deg: float, scale
 	parent.add_child(cot)
 
 	var stone_dry: StandardMaterial3D = _mats["stone_dry"]
+	var stone_moss: StandardMaterial3D = _mats["stone_moss"]
 	var wall_mat: StandardMaterial3D = _mats["cottage_wall"]
 	var thatch_mat: StandardMaterial3D = _mats["thatch_gold"]
 	var wood_oak: StandardMaterial3D = _mats["wood_oak"]
+	var wood_dark: StandardMaterial3D = _mats["wood_dark"]
 	var window_glow: StandardMaterial3D = _mats["window_glow"]
 	var smoke_puff: StandardMaterial3D = _mats["smoke_puff"]
 
-	# Deep stone foundation skirt + whitewashed walls
-	add_box(cot, Vector3(0.0, -0.65, 0.0), Vector3(6.6, 3.5, 5.4), stone_dry)
-	add_box(cot, Vector3(0.0, 2.35, 0.0), Vector3(6.0, 2.7, 4.8), wall_mat)
-	# Thick golden thatched prism roof
-	add_prism(cot, Vector3(0.0, 5.05, 0.0), Vector3(6.8, 2.85, 5.6), thatch_mat)
-	# Cozy wooden door + warm sunlit cottage windows
-	add_box(cot, Vector3(0.0, 1.75, 2.45), Vector3(1.15, 2.1, 0.24), wood_oak)
-	add_box(cot, Vector3(-1.85, 2.35, 2.44), Vector3(1.05, 0.95, 0.20), window_glow)
-	add_box(cot, Vector3(1.85, 2.35, 2.44), Vector3(1.05, 0.95, 0.20), window_glow)
-	# Stone chimney & rising cozy smoke puffs
-	add_box(cot, Vector3(2.1, 5.8, -0.9), Vector3(0.95, 2.8, 0.95), stone_dry)
-	add_sphere(cot, Vector3(2.15, 7.65, -0.9), 0.52, smoke_puff)
-	add_sphere(cot, Vector3(2.45, 8.55, -0.7), 0.68, smoke_puff)
+	# Deep beveled stone foundation skirt + whitewashed walls + exposed timber framing
+	add_beveled_box(cot, Vector3(0.0, -0.65, 0.0), Vector3(6.7, 3.5, 5.5), stone_dry, Vector3.ZERO, 0.14, "stone")
+	add_beveled_box(cot, Vector3(0.0, 2.35, 0.0), Vector3(6.0, 2.7, 4.8), wall_mat, Vector3.ZERO, 0.08, "plaster")
+	# Exposed beveled oak corner posts & fascia beam
+	for cx_i in [-2.98, 2.98]:
+		for cz_i in [-2.38, 2.38]:
+			add_beveled_box(cot, Vector3(cx_i, 2.35, cz_i), Vector3(0.26, 2.78, 0.26), wood_dark, Vector3.ZERO, 0.04, "wood")
+	add_beveled_box(cot, Vector3(0.0, 3.68, 2.42), Vector3(6.25, 0.24, 0.22), wood_dark, Vector3.ZERO, 0.04, "wood")
+	# Thick golden thatched pitched prism roof + beveled ridge timber
+	add_prism(cot, Vector3(0.0, 5.05, 0.0), Vector3(6.9, 2.90, 5.7), thatch_mat)
+	add_beveled_box(cot, Vector3(0.0, 6.52, 0.0), Vector3(0.32, 0.28, 5.85), wood_oak, Vector3.ZERO, 0.06, "wood")
+	# Curved stone doorway arch + beveled oak door + warm sunlit windows with sills
+	add_beveled_box(cot, Vector3(0.0, 1.75, 2.45), Vector3(1.15, 2.1, 0.24), wood_oak, Vector3.ZERO, 0.05, "wood")
+	add_curved_arch(cot, Vector3(0.0, 2.65, 2.52), 1.48, 0.62, 0.24, 0.34, stone_moss, Vector3.ZERO, "stone")
+	for wx_i in [-1.85, 1.85]:
+		add_beveled_box(cot, Vector3(wx_i, 2.35, 2.44), Vector3(1.05, 0.95, 0.20), window_glow, Vector3.ZERO, 0.04, "metal")
+		add_beveled_box(cot, Vector3(wx_i, 1.84, 2.52), Vector3(1.24, 0.14, 0.26), wood_dark, Vector3.ZERO, 0.03, "wood")
+	# Attached rustic stone grain silo with ornate ribbed dome roof
+	var silo_pos := Vector3(-4.15, 0.0, -0.65)
+	add_cylinder(cot, silo_pos + Vector3(0.0, 1.9, 0.0), 1.45, 1.62, 6.4, stone_dry)
+	add_torus(cot, silo_pos + Vector3(0.0, 5.05, 0.0), 1.54, 0.14, wood_dark, Vector3.ZERO, "wood")
+	add_ornate_dome(cot, silo_pos + Vector3(0.0, 5.10, 0.0), 1.58, 1.75, thatch_mat, 12, "roof")
+	# Leaning rustic wooden wagon wheel beside the cottage
+	_build_wagon_wheel(cot, Vector3(3.32, 1.72, 1.05), 0.84, Vector3(0.0, 82.0, 14.0))
+	# Beveled stone chimney & organic smoke puffs
+	add_beveled_box(cot, Vector3(2.1, 5.8, -0.9), Vector3(0.95, 2.8, 0.95), stone_dry, Vector3.ZERO, 0.09, "stone")
+	add_beveled_box(cot, Vector3(2.1, 7.22, -0.9), Vector3(1.16, 0.22, 1.16), stone_moss, Vector3.ZERO, 0.05, "stone")
+	add_sculpted_canopy(cot, Vector3(2.15, 7.75, -0.9), 0.54, smoke_puff, 71, Vector3(1.1, 0.92, 1.1), "cloud")
+	add_sculpted_canopy(cot, Vector3(2.45, 8.65, -0.7), 0.70, smoke_puff, 72, Vector3(1.15, 0.90, 1.15), "cloud")
+
+
+func _build_wagon_wheel(parent: Node3D, pos: Vector3, radius: float, rot_deg: Vector3) -> void:
+	var wheel := Node3D.new()
+	wheel.position = pos
+	wheel.rotation_degrees = rot_deg
+	parent.add_child(wheel)
+	var wood_oak: StandardMaterial3D = _mats["wood_oak"]
+	var wood_dark: StandardMaterial3D = _mats["wood_dark"]
+	add_torus(wheel, Vector3.ZERO, radius, radius * 0.11, wood_oak, Vector3(90.0, 0.0, 0.0), "wood")
+	add_cylinder(wheel, Vector3.ZERO, radius * 0.18, radius * 0.18, radius * 0.28, wood_dark, Vector3(90.0, 0.0, 0.0))
+	for i in range(4):
+		add_beveled_box(wheel, Vector3.ZERO, Vector3(radius * 1.92, radius * 0.09, radius * 0.09), wood_oak, Vector3(0.0, 0.0, float(i) * 45.0), 0.02, "wood")
 
 
 func _build_oak_tree(parent: Node3D, pos: Vector3, scale_f: float, variant: int) -> void:
@@ -961,11 +1028,27 @@ func _build_oak_tree(parent: Node3D, pos: Vector3, scale_f: float, variant: int)
 	var leaf_main: StandardMaterial3D = _mats["leaf_emerald"] if (variant % 2 == 0) else _mats["leaf_sunlit"]
 	var leaf_accent: StandardMaterial3D = _mats["leaf_deep"] if (variant % 2 == 0) else _mats["leaf_emerald"]
 
-	add_cylinder(tree, Vector3(0.0, 1.75, 0.0), 0.34, 0.64, 5.1, wood_oak)
-	add_sphere(tree, Vector3(0.0, 5.1, 0.0), 2.35, leaf_main, Vector3(1.12, 0.92, 1.12))
-	add_sphere(tree, Vector3(-1.35, 4.5, 0.75), 1.55, leaf_accent)
-	add_sphere(tree, Vector3(1.40, 4.6, -0.65), 1.62, leaf_accent)
-	add_sphere(tree, Vector3(0.15, 6.4, 0.20), 1.45, leaf_main)
+	# Tapered gnarled oak trunk + 4 curved root buttresses gripping the hillside
+	add_cylinder(tree, Vector3(0.0, 1.85, 0.0), 0.34, 0.66, 5.2, wood_oak)
+	for r_idx in range(4):
+		var yaw := float(r_idx) * 90.0 + float((variant * 23) % 45)
+		var rad := deg_to_rad(yaw)
+		add_horn(
+			tree,
+			Vector3(cos(rad) * 0.34, 0.55, sin(rad) * 0.34),
+			0.24,
+			1.55,
+			wood_oak,
+			0.48,
+			Vector3(118.0, yaw, 0.0),
+			"wood"
+		)
+	# Multi-lobed sculpted oak canopy foliage clusters (zero plain spheres!)
+	add_sculpted_canopy(tree, Vector3(0.0, 5.15, 0.0), 2.38, leaf_main, variant * 5 + 1, Vector3(1.16, 0.88, 1.16), "foliage")
+	add_sculpted_canopy(tree, Vector3(-1.42, 4.55, 0.78), 1.60, leaf_accent, variant * 5 + 2, Vector3(1.12, 0.86, 1.08), "foliage")
+	add_sculpted_canopy(tree, Vector3(1.45, 4.65, -0.68), 1.66, leaf_accent, variant * 5 + 3, Vector3(1.10, 0.88, 1.12), "foliage")
+	add_sculpted_canopy(tree, Vector3(0.20, 6.45, 0.22), 1.48, leaf_main, variant * 5 + 4, Vector3(1.14, 0.84, 1.14), "foliage")
+	add_sculpted_canopy(tree, Vector3(-0.65, 5.85, -1.15), 1.38, leaf_accent, variant * 5 + 5, Vector3(1.08, 0.88, 1.08), "foliage")
 
 
 func _build_grazing_sheep(parent: Node3D, pos: Vector3, yaw_deg: float, scale_f: float) -> void:
@@ -977,14 +1060,17 @@ func _build_grazing_sheep(parent: Node3D, pos: Vector3, yaw_deg: float, scale_f:
 
 	var wool_mat: StandardMaterial3D = _mats["wool_cream"]
 	var dark_mat: StandardMaterial3D = _mats["sheep_face"]
+	var horn_mat: StandardMaterial3D = _mats["horn_gold"]
 
-	# Compact 6-primitive pastoral grazing sheep
+	# Sculpted fluffy grazing sheep with multi-lobed fleece & curved little horns
 	add_cylinder(sheep, Vector3(-0.22, 0.24, 0.26), 0.07, 0.08, 0.48, dark_mat)
 	add_cylinder(sheep, Vector3(0.22, 0.24, 0.26), 0.07, 0.08, 0.48, dark_mat)
 	add_cylinder(sheep, Vector3(-0.22, 0.24, -0.26), 0.07, 0.08, 0.48, dark_mat)
 	add_cylinder(sheep, Vector3(0.22, 0.24, -0.26), 0.07, 0.08, 0.48, dark_mat)
-	add_sphere(sheep, Vector3(0.0, 0.74, 0.0), 0.46, wool_mat, Vector3(1.02, 0.88, 1.32))
+	add_sculpted_canopy(sheep, Vector3(0.0, 0.74, 0.0), 0.48, wool_mat, int(absf(yaw_deg)) % 9 + 1, Vector3(1.02, 0.88, 1.32), "organic")
 	add_sphere(sheep, Vector3(0.0, 0.70, 0.64), 0.23, dark_mat, Vector3(0.95, 0.90, 1.20))
+	add_horn(sheep, Vector3(-0.14, 0.82, 0.58), 0.042, 0.22, horn_mat, 0.60, Vector3(-16.0, 22.0, 58.0), "organic")
+	add_horn(sheep, Vector3(0.14, 0.82, 0.58), 0.042, 0.22, horn_mat, 0.60, Vector3(-16.0, -22.0, -58.0), "organic")
 
 
 func _build_golden_hay_crown_monument(parent: Node3D, pos: Vector3) -> void:
@@ -999,14 +1085,16 @@ func _build_golden_hay_crown_monument(parent: Node3D, pos: Vector3) -> void:
 	var crown_gold: StandardMaterial3D = _mats["crown_gold"]
 	var emerald_gem: StandardMaterial3D = _mats["emerald_gem"]
 
-	# Tiered highland stone dais
-	add_cylinder(mon, Vector3(0.0, 0.65, 0.0), 4.6, 5.2, 1.3, stone_moss)
-	add_cylinder(mon, Vector3(0.0, 1.85, 0.0), 3.4, 4.1, 1.2, stone_dry)
+	# Tiered fluted Highland stone dais with molded torus rings
+	add_fluted_column(mon, Vector3(0.0, 0.65, 0.0), 4.75, 1.3, stone_moss, 16, Vector3.ZERO, "stone")
+	add_torus(mon, Vector3(0.0, 1.30, 0.0), 4.55, 0.24, stone_dry, Vector3.ZERO, "stone")
+	add_fluted_column(mon, Vector3(0.0, 1.85, 0.0), 3.65, 1.2, stone_dry, 16, Vector3.ZERO, "stone")
 
-	# Colossal woven golden-hay crown centerpiece
+	# Colossal woven golden-hay crown centerpiece with torus gold rims & ribbed dome core
 	add_cylinder(mon, Vector3(0.0, 3.65, 0.0), 3.15, 2.55, 2.5, hay_bright)
-	add_cylinder(mon, Vector3(0.0, 3.65, 0.0), 3.25, 2.68, 0.48, crown_gold)
-	add_cylinder(mon, Vector3(0.0, 4.90, 0.0), 3.30, 3.15, 0.42, crown_gold)
+	add_torus(mon, Vector3(0.0, 2.65, 0.0), 2.75, 0.26, crown_gold, Vector3.ZERO, "metal")
+	add_torus(mon, Vector3(0.0, 4.92, 0.0), 3.25, 0.28, crown_gold, Vector3.ZERO, "metal")
+	add_ornate_dome(mon, Vector3(0.0, 4.75, 0.0), 2.85, 2.45, crown_gold, 16, "metal")
 
 	# 8 radiant crown spires & glowing emerald gems around the rim
 	for idx in range(8):
@@ -1022,5 +1110,5 @@ func _build_golden_hay_crown_monument(parent: Node3D, pos: Vector3) -> void:
 		)
 		add_sphere(mon, Vector3(cos(ang) * 3.10, 7.55, sin(ang) * 3.10), 0.34, emerald_gem)
 
-	# Central giant golden sunburst orb rising from the crown
-	add_sphere(mon, Vector3(0.0, 6.0, 0.0), 1.45, crown_gold)
+	# Central giant emerald finial crowning the ribbed golden dome
+	add_sphere(mon, Vector3(0.0, 7.45, 0.0), 0.72, emerald_gem)

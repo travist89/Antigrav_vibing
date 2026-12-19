@@ -9,6 +9,7 @@ extends Node3D
 ##    that delivers a slapstick clamped knockback shove + red burst on contact.
 
 const ExactColliderBuilder := preload("res://scenes/levels/exact_collider_builder.gd")
+const HighPolyMeshKit := preload("res://scenes/levels/high_poly_mesh_kit.gd")
 
 enum MonsterBehavior {
 	BITER = 0,
@@ -74,6 +75,7 @@ func setup(level_node: Node3D, visual: Node3D, home_pos: Vector3, cfg: Dictionar
 	_visual_root = visual
 	if is_instance_valid(_visual_root):
 		add_child(_visual_root)
+		_upgrade_monster_visual(_visual_root)
 	_build_collision_body()
 	# Ensure biters can reach the player's limbs cleanly right at the outer surface of their tight collider.
 	if behavior == MonsterBehavior.BITER:
@@ -371,3 +373,361 @@ func _find_nearest_player_body() -> RigidBody3D:
 				best_d = d
 				best = rb
 	return best
+
+
+# --- High-Poly Model & Silhouette Sculpting Pass ---
+
+func _infer_monster_base_role() -> String:
+	var n := monster_name.to_lower()
+	for kw in ["rover", "robot", "mech", "drone", "bronze", "knight", "draugr", "automaton", "iron"]:
+		if n.contains(kw):
+			return "metal"
+	for kw in ["golem", "lava", "magma", "jade", "stone", "troll", "rock", "statue", "imp", "terracotta"]:
+		if n.contains(kw):
+			return "rock"
+	for kw in ["beetle", "spider", "crab", "bug", "wasp", "hornet", "scorpion", "mantis"]:
+		if n.contains(kw):
+			return "chitin"
+	for kw in ["wolf", "yeti", "badger", "ram", "bear", "lion", "goat", "fox", "pup", "minotaur"]:
+		if n.contains(kw):
+			return "fur"
+	return "organic"
+
+
+func _is_avian_monster() -> bool:
+	var n := monster_name.to_lower()
+	return n.contains("seagull") or n.contains("gull") or n.contains("harpy") or n.contains("bird") or n.contains("hawk") or n.contains("crow")
+
+
+func _is_wheeled_monster() -> bool:
+	var n := monster_name.to_lower()
+	return n.contains("rover") or n.contains("cart") or n.contains("drone")
+
+
+func _upgrade_monster_visual(root: Node3D) -> void:
+	if not is_instance_valid(root):
+		return
+	var base_role := _infer_monster_base_role()
+	var meshes: Array[MeshInstance3D] = []
+	var stack: Array[Node] = [root]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		for ch in cur.get_children():
+			stack.append(ch)
+		if cur is MeshInstance3D and (cur as MeshInstance3D).mesh != null:
+			meshes.append(cur as MeshInstance3D)
+
+	var primary_mat: StandardMaterial3D = null
+	var accent_mat: StandardMaterial3D = null
+	var has_emissive_eyes := false
+	var idx := 0
+
+	for mi in meshes:
+		idx += 1
+		var mat := mi.material_override as StandardMaterial3D
+		if mat == null and mi.mesh.get_surface_count() > 0:
+			mat = mi.mesh.surface_get_material(0) as StandardMaterial3D
+		if mat != null:
+			if primary_mat == null and not mat.emission_enabled:
+				primary_mat = mat
+			elif accent_mat == null and (mat.emission_enabled or mat.metallic >= 0.35):
+				accent_mat = mat
+
+		var role := base_role
+		if mat != null:
+			if mat.metallic >= 0.45:
+				role = "metal"
+			elif mat.emission_enabled and mat.emission_energy_multiplier >= 0.4:
+				var maabb := mi.mesh.get_aabb()
+				if maxf(maabb.size.x, maxf(maabb.size.y, maabb.size.z)) < 0.28:
+					has_emissive_eyes = true
+		if not mi.has_meta("pbr_role"):
+			mi.set_meta("pbr_role", role)
+
+		var mesh := mi.mesh
+		if mesh is BoxMesh:
+			_sculpt_monster_box_mesh(mi, mesh as BoxMesh, role, idx)
+		elif mesh is SphereMesh:
+			var sm := mesh as SphereMesh
+			sm.radial_segments = maxi(sm.radial_segments, 24)
+			sm.rings = maxi(sm.rings, 14)
+		elif mesh is CapsuleMesh:
+			var cm := mesh as CapsuleMesh
+			cm.radial_segments = maxi(cm.radial_segments, 20)
+			cm.rings = maxi(cm.rings, 10)
+		elif mesh is CylinderMesh:
+			var cym := mesh as CylinderMesh
+			cym.radial_segments = maxi(cym.radial_segments, 22)
+			cym.rings = maxi(cym.rings, 4)
+		elif mesh is TorusMesh:
+			var tm := mesh as TorusMesh
+			tm.rings = maxi(tm.rings, 28)
+			tm.ring_segments = maxi(tm.ring_segments, 14)
+
+	_add_monster_anatomical_details(root, base_role, primary_mat, accent_mat, has_emissive_eyes)
+
+
+func _sculpt_monster_box_mesh(mi: MeshInstance3D, bm: BoxMesh, role: String, seed_val: int) -> void:
+	var sz := bm.size
+	var max_axis := maxf(sz.x, maxf(sz.y, sz.z))
+	var min_axis := minf(sz.x, minf(sz.y, sz.z))
+	if max_axis < 0.02:
+		return
+
+	# Tiny details (eyes/teeth/claws): replace with smooth high-seg sphere or fine bevel.
+	if max_axis < 0.16:
+		if role == "metal":
+			mi.mesh = HighPolyMeshKit.make_beveled_box(sz, clampf(min_axis * 0.28, 0.01, 0.04))
+		elif mi.get_child_count() == 0:
+			var sp_tiny := SphereMesh.new()
+			sp_tiny.radius = 0.5
+			sp_tiny.height = 1.0
+			sp_tiny.radial_segments = 16
+			sp_tiny.rings = 10
+			mi.mesh = sp_tiny
+			mi.scale = mi.scale * sz
+		else:
+			mi.mesh = HighPolyMeshKit.make_beveled_box(sz, clampf(min_axis * 0.30, 0.01, 0.04))
+		return
+
+	# Armored / mechanical / rover plates -> chamfered beveled plates catching rim specular.
+	if role == "metal":
+		mi.mesh = HighPolyMeshKit.make_beveled_box(sz, clampf(min_axis * 0.24, 0.02, 0.14))
+		return
+
+	# Stone / lava / jade golems & imps -> organically displaced sculpted rock crags.
+	if role == "rock":
+		if min_axis / max_axis < 0.30:
+			mi.mesh = HighPolyMeshKit.make_beveled_box(sz, clampf(min_axis * 0.25, 0.02, 0.12))
+		else:
+			mi.mesh = HighPolyMeshKit.make_sculpted_rock(0.5, seed_val + int(monster_name.hash() & 0xFF), sz)
+		return
+
+	# Organic / fur / chitin creatures:
+	# Thin flat plates (wings/ears/fins/crests) -> generously beveled sculpted plates.
+	if min_axis / max_axis < 0.26:
+		mi.mesh = HighPolyMeshKit.make_beveled_box(sz, clampf(min_axis * 0.32, 0.015, 0.09))
+		return
+
+	# Elongated limbs / snouts / tails / torsos -> high-segment CapsuleMesh when safe (no children).
+	if mi.get_child_count() == 0:
+		if sz.y > maxf(sz.x, sz.z) * 1.42:
+			var cap_y := CapsuleMesh.new()
+			cap_y.radius = maxf(0.03, (sz.x + sz.z) * 0.26)
+			cap_y.height = maxf(cap_y.radius * 2.02, sz.y)
+			cap_y.radial_segments = 20
+			cap_y.rings = 10
+			mi.mesh = cap_y
+			return
+		elif sz.x > maxf(sz.y, sz.z) * 1.42:
+			var cap_x := CapsuleMesh.new()
+			cap_x.radius = maxf(0.03, (sz.y + sz.z) * 0.26)
+			cap_x.height = maxf(cap_x.radius * 2.02, sz.x)
+			cap_x.radial_segments = 20
+			cap_x.rings = 10
+			mi.mesh = cap_x
+			mi.basis = mi.basis * Basis(Vector3.FORWARD, PI * 0.5)
+			return
+		elif sz.z > maxf(sz.x, sz.y) * 1.42:
+			var cap_z := CapsuleMesh.new()
+			cap_z.radius = maxf(0.03, (sz.x + sz.y) * 0.26)
+			cap_z.height = maxf(cap_z.radius * 2.02, sz.z)
+			cap_z.radial_segments = 20
+			cap_z.rings = 10
+			mi.mesh = cap_z
+			mi.basis = mi.basis * Basis(Vector3.RIGHT, PI * 0.5)
+			return
+		# Compact head / torso / shell -> high-segment plump organic SphereMesh.
+		var sp := SphereMesh.new()
+		sp.radius = 0.5
+		sp.height = 1.0
+		sp.radial_segments = 24
+		sp.rings = 14
+		mi.mesh = sp
+		mi.scale = mi.scale * (sz * 1.04)
+	else:
+		mi.mesh = HighPolyMeshKit.make_beveled_box(sz, clampf(min_axis * 0.34, 0.03, 0.18))
+
+
+func _add_monster_anatomical_details(
+	root: Node3D,
+	base_role: String,
+	primary_mat: StandardMaterial3D,
+	accent_mat: StandardMaterial3D,
+	has_emissive_eyes: bool
+) -> void:
+	if root.get_node_or_null("SculptedAnatomy") != null:
+		return
+	var aabb := _compute_visual_aabb(root)
+	if aabb.size.length() < 0.22:
+		return
+
+	var anat := Node3D.new()
+	anat.name = "SculptedAnatomy"
+	root.add_child(anat)
+
+	var w := clampf(aabb.size.x, 0.45, 3.2)
+	var h := clampf(aabb.size.y, 0.45, 3.6)
+	var d := clampf(aabb.size.z, 0.45, 3.2)
+	var c := aabb.get_center()
+	var top_y := aabb.position.y + aabb.size.y
+	var front_z := aabb.position.z + aabb.size.z
+
+	var base_col := primary_mat.albedo_color if primary_mat != null else Color(0.42, 0.36, 0.32)
+	var horn_mat := StandardMaterial3D.new()
+	if base_role == "metal":
+		horn_mat.albedo_color = base_col.lightened(0.22)
+		horn_mat.metallic = 0.78
+		horn_mat.roughness = 0.26
+	elif base_role == "rock":
+		horn_mat.albedo_color = base_col.darkened(0.28)
+		horn_mat.roughness = 0.82
+		horn_mat.emission_enabled = true
+		horn_mat.emission = Color(1.0, 0.38, 0.08)
+		horn_mat.emission_energy_multiplier = 0.35
+	else:
+		horn_mat.albedo_color = Color(0.88, 0.82, 0.68)
+		horn_mat.roughness = 0.38
+		horn_mat.metallic = 0.12
+
+	var trim_mat := StandardMaterial3D.new()
+	trim_mat.albedo_color = accent_mat.albedo_color if accent_mat != null else base_col.darkened(0.30)
+	trim_mat.metallic = 0.65 if base_role == "metal" else 0.35
+	trim_mat.roughness = 0.32
+
+	var eye_mat := StandardMaterial3D.new()
+	var eye_col := Color(1.0, 0.26, 0.12) if behavior == MonsterBehavior.BITER else Color(1.0, 0.76, 0.16)
+	eye_mat.albedo_color = eye_col
+	eye_mat.emission_enabled = true
+	eye_mat.emission = eye_col
+	eye_mat.emission_energy_multiplier = 2.1
+	eye_mat.roughness = 0.15
+
+	var brow_mat := StandardMaterial3D.new()
+	brow_mat.albedo_color = base_col.darkened(0.45)
+	brow_mat.roughness = 0.55
+
+	# 1. Menacing glowing eyes + sculpted brow ridges on front (+Z) face (if not already present).
+	if not has_emissive_eyes:
+		var eye_r := clampf(w * 0.075, 0.04, 0.12)
+		var eye_y := lerpf(c.y, top_y, 0.42)
+		var eye_z := front_z - d * 0.06
+		var eye_sep := w * 0.20
+		var eye_sphere := SphereMesh.new()
+		eye_sphere.radius = eye_r
+		eye_sphere.height = eye_r * 2.0
+		eye_sphere.radial_segments = 16
+		eye_sphere.rings = 10
+		var brow_mesh := HighPolyMeshKit.make_beveled_box(Vector3(eye_r * 2.9, eye_r * 0.85, eye_r * 1.4), eye_r * 0.22)
+		for side in [-1.0, 1.0]:
+			var eye_mi := MeshInstance3D.new()
+			eye_mi.mesh = eye_sphere
+			eye_mi.material_override = eye_mat
+			eye_mi.position = Vector3(c.x + side * eye_sep, eye_y, eye_z)
+			eye_mi.set_meta("pbr_role", "organic")
+			anat.add_child(eye_mi)
+
+			var brow_mi := MeshInstance3D.new()
+			brow_mi.mesh = brow_mesh
+			brow_mi.material_override = brow_mat
+			brow_mi.position = Vector3(c.x + side * eye_sep, eye_y + eye_r * 1.15, eye_z + eye_r * 0.15)
+			brow_mi.rotation = Vector3(0.18, 0.0, -side * 0.28)
+			brow_mi.set_meta("pbr_role", base_role)
+			anat.add_child(brow_mi)
+
+	# 2. Archetype-specific curved horns, fangs, dorsal crests, collars & wheels.
+	if _is_wheeled_monster():
+		# Spoked torus wheels + beveled front bumper bar on rovers/mechs.
+		var wr := clampf(h * 0.24, 0.18, 0.42)
+		var wheel_mesh := HighPolyMeshKit.make_torus(wr, wr * 0.28, 24, 12)
+		for sx in [-1.0, 1.0]:
+			for sz_off in [-d * 0.30, d * 0.30]:
+				var w_mi := MeshInstance3D.new()
+				w_mi.mesh = wheel_mesh
+				w_mi.material_override = trim_mat
+				w_mi.position = Vector3(c.x + sx * (w * 0.48), aabb.position.y + wr, c.z + sz_off)
+				w_mi.rotation = Vector3(0.0, 0.0, PI * 0.5)
+				w_mi.set_meta("pbr_role", "metal")
+				anat.add_child(w_mi)
+		var ant_horn := HighPolyMeshKit.make_horn(0.035, h * 0.45, 0.20, 10)
+		var ant_mi := MeshInstance3D.new()
+		ant_mi.mesh = ant_horn
+		ant_mi.material_override = horn_mat
+		ant_mi.position = Vector3(c.x + w * 0.22, top_y - 0.06, c.z - d * 0.18)
+		ant_mi.set_meta("pbr_role", "metal")
+		anat.add_child(ant_mi)
+	elif behavior == MonsterBehavior.PATROL_KNOCKBACK:
+		# Sweeping twin curved horns / shoulder tusks + armored torus collar + dorsal ridge plates.
+		var horn_mesh := HighPolyMeshKit.make_horn(clampf(w * 0.085, 0.06, 0.16), clampf(h * 0.34, 0.32, 0.85), 0.44, 14)
+		for side in [-1.0, 1.0]:
+			var h_mi := MeshInstance3D.new()
+			h_mi.mesh = horn_mesh
+			h_mi.material_override = horn_mat
+			h_mi.position = Vector3(c.x + side * w * 0.30, top_y - h * 0.12, c.z + d * 0.14)
+			h_mi.rotation = Vector3(0.32, side * 0.35, -side * 0.52)
+			h_mi.set_meta("pbr_role", "metal" if base_role == "metal" else "organic")
+			anat.add_child(h_mi)
+
+		# Heavy armored collar / belt torus.
+		var collar_mesh := HighPolyMeshKit.make_torus(clampf(w * 0.38, 0.24, 0.85), clampf(w * 0.055, 0.035, 0.10), 26, 12)
+		var collar_mi := MeshInstance3D.new()
+		collar_mi.mesh = collar_mesh
+		collar_mi.material_override = trim_mat
+		collar_mi.position = Vector3(c.x, lerpf(c.y, top_y, 0.22), c.z)
+		collar_mi.set_meta("pbr_role", "metal")
+		anat.add_child(collar_mi)
+
+		# Armored dorsal ridge plates along back.
+		var ridge_mesh := HighPolyMeshKit.make_beveled_box(Vector3(w * 0.18, h * 0.14, d * 0.18), 0.03)
+		for r_i in range(3):
+			var frac := float(r_i) / 2.0
+			var r_mi := MeshInstance3D.new()
+			r_mi.mesh = ridge_mesh
+			r_mi.material_override = trim_mat
+			r_mi.position = Vector3(c.x, top_y - h * 0.04, lerpf(c.z + d * 0.15, aabb.position.z + d * 0.18, frac))
+			r_mi.rotation = Vector3(-0.22, 0.0, 0.0)
+			r_mi.set_meta("pbr_role", base_role)
+			anat.add_child(r_mi)
+	else:
+		# BITER: curved menacing fangs / beak + dorsal crest spines + curved tail.
+		var fang_len := clampf(d * 0.26, 0.14, 0.34)
+		var fang_mesh := HighPolyMeshKit.make_horn(clampf(w * 0.055, 0.028, 0.075), fang_len, 0.35, 10)
+		if _is_avian_monster():
+			var beak_mi := MeshInstance3D.new()
+			beak_mi.mesh = HighPolyMeshKit.make_horn(clampf(w * 0.08, 0.04, 0.11), fang_len * 1.25, 0.28, 12)
+			beak_mi.material_override = horn_mat
+			beak_mi.position = Vector3(c.x, lerpf(c.y, top_y, 0.25), front_z - 0.04)
+			beak_mi.rotation = Vector3(PI * 0.56, 0.0, 0.0)
+			beak_mi.set_meta("pbr_role", "organic")
+			anat.add_child(beak_mi)
+		else:
+			for side in [-1.0, 1.0]:
+				var f_mi := MeshInstance3D.new()
+				f_mi.mesh = fang_mesh
+				f_mi.material_override = horn_mat
+				f_mi.position = Vector3(c.x + side * w * 0.16, lerpf(aabb.position.y, c.y, 0.72), front_z - 0.03)
+				f_mi.rotation = Vector3(PI * 0.68, side * 0.18, -side * 0.16)
+				f_mi.set_meta("pbr_role", "organic")
+				anat.add_child(f_mi)
+
+		# 3 curved dorsal spines along back crest.
+		var spine_mesh := HighPolyMeshKit.make_horn(clampf(w * 0.05, 0.025, 0.065), clampf(h * 0.24, 0.14, 0.32), 0.38, 10)
+		for s_i in range(3):
+			var sf := float(s_i) / 2.0
+			var sp_mi := MeshInstance3D.new()
+			sp_mi.mesh = spine_mesh
+			sp_mi.material_override = horn_mat
+			sp_mi.position = Vector3(c.x, top_y - h * 0.06, lerpf(c.z + d * 0.16, aabb.position.z + d * 0.20, sf))
+			sp_mi.rotation = Vector3(-0.35, 0.0, 0.0)
+			sp_mi.set_meta("pbr_role", base_role)
+			anat.add_child(sp_mi)
+
+		# Curved tapered tail at rear (-Z).
+		var tail_mesh := HighPolyMeshKit.make_horn(clampf(w * 0.08, 0.04, 0.10), clampf(d * 0.44, 0.22, 0.55), 0.50, 12)
+		var tail_mi := MeshInstance3D.new()
+		tail_mi.mesh = tail_mesh
+		tail_mi.material_override = primary_mat if primary_mat != null else horn_mat
+		tail_mi.position = Vector3(c.x, c.y + h * 0.04, aabb.position.z + 0.04)
+		tail_mi.rotation = Vector3(-PI * 0.42, 0.0, 0.0)
+		tail_mi.set_meta("pbr_role", base_role)
+		anat.add_child(tail_mi)

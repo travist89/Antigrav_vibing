@@ -1,5 +1,7 @@
 extends Node3D
 
+const HighPolyMeshKit := preload("res://scenes/levels/high_poly_mesh_kit.gd")
+
 ## Isolated Duat Underworld River Crossing (world offset Vector3(0, -450, 0)).
 ## Combines the stationary-XZ AfterlifeBoat, animated OsirisFerryman, drifting
 ## AfterlifeGhosts, scrolling duat_water.gdshader river plane, scrolling
@@ -352,29 +354,23 @@ func _build_underwater_environment() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 909123
 
-	# Submerged mossy boulders across the riverbed.
-	var boulder_mesh := SphereMesh.new()
-	boulder_mesh.radius = 1.0
-	boulder_mesh.height = 1.4
+	# Submerged mossy sculpted boulders across the riverbed.
 	for i in range(28):
 		var rx := rng.randf_range(-24.0, 24.0)
 		var rz := rng.randf_range(-28.0, 28.0)
-		var bi := _add_mesh(_underwater_root, boulder_mesh, rock_mat, Vector3(rx, -6.4, rz), Vector3(rng.randf_range(-15, 15), rng.randf_range(0, 360), rng.randf_range(-15, 15)), "SunkenBoulder_%d" % i)
+		var boulder_mesh := HighPolyMeshKit.make_sculpted_rock(1.0, (i % 7) + 1, Vector3(1.15, 0.72, 1.05))
+		var bi := _add_mesh(_underwater_root, boulder_mesh, rock_mat, Vector3(rx, -6.4, rz), Vector3(rng.randf_range(-15, 15), rng.randf_range(0, 360), rng.randf_range(-15, 15)), "SunkenBoulder_%d" % i, "rock")
 		bi.scale = Vector3(rng.randf_range(0.8, 2.4), rng.randf_range(0.5, 1.4), rng.randf_range(0.8, 2.2))
 
-	# Toppled sunken Egyptian sandstone columns.
-	var col_mesh := CylinderMesh.new()
-	col_mesh.top_radius = 0.48
-	col_mesh.bottom_radius = 0.56
-	col_mesh.height = 4.6
+	# Toppled sunken fluted Egyptian sandstone columns.
+	var col_mesh := HighPolyMeshKit.make_fluted_column(0.52, 4.6, 12)
 	for c in range(8):
 		var cx := rng.randf_range(-18.0, 18.0)
 		var cz := rng.randf_range(-22.0, 22.0)
-		_add_mesh(_underwater_root, col_mesh, ruin_mat, Vector3(cx, -6.1, cz), Vector3(rng.randf_range(68, 92), rng.randf_range(0, 360), rng.randf_range(-12, 12)), "SunkenColumn_%d" % c)
+		_add_mesh(_underwater_root, col_mesh, ruin_mat, Vector3(cx, -6.1, cz), Vector3(rng.randf_range(68, 92), rng.randf_range(0, 360), rng.randf_range(-12, 12)), "SunkenColumn_%d" % c, "stone")
 
 	# Swaying underwater kelp/reeds rising from the riverbed.
-	var kelp_mesh := BoxMesh.new()
-	kelp_mesh.size = Vector3(0.18, 3.6, 0.06)
+	var kelp_mesh := HighPolyMeshKit.make_beveled_box(Vector3(0.20, 3.6, 0.06), 0.02)
 	for k in range(36):
 		var kx := rng.randf_range(-20.0, 20.0)
 		var kz := rng.randf_range(-24.0, 24.0)
@@ -384,7 +380,7 @@ func _build_underwater_environment() -> void:
 		k_pivot.rotation.y = rng.randf_range(0.0, TAU)
 		_underwater_root.add_child(k_pivot)
 		var h_scale := rng.randf_range(0.65, 1.45)
-		var k_inst := _add_mesh(k_pivot, kelp_mesh, kelp_mat, Vector3(0.0, 1.8 * h_scale, 0.0), Vector3.ZERO, "KelpBlade")
+		var k_inst := _add_mesh(k_pivot, kelp_mesh, kelp_mat, Vector3(0.0, 1.8 * h_scale, 0.0), Vector3.ZERO, "KelpBlade", "foliage")
 		k_inst.scale = Vector3(1.0, h_scale, 1.0)
 		_underwater_kelp.append(k_pivot)
 
@@ -469,62 +465,58 @@ func _build_scrolling_river_world() -> void:
 
 
 func _populate_riverbank_segment(seg: Node3D, mats: Dictionary, rng: RandomNumberGenerator, idx: int) -> void:
-	var cliff_box := BoxMesh.new()
-	var pillar_shaft := CylinderMesh.new()
-	pillar_shaft.top_radius = 0.72
-	pillar_shaft.bottom_radius = 0.88
-	pillar_shaft.height = 9.5
-	pillar_shaft.radial_segments = 10
+	var pillar_shaft := HighPolyMeshKit.make_fluted_column(0.84, 9.5, 14)
 
 	var capital_mesh := CylinderMesh.new()
-	capital_mesh.top_radius = 1.28
-	capital_mesh.bottom_radius = 0.74
+	capital_mesh.top_radius = 1.32
+	capital_mesh.bottom_radius = 0.78
 	capital_mesh.height = 0.95
-	capital_mesh.radial_segments = 10
+	capital_mesh.radial_segments = 20
 
-	var plinth_mesh := BoxMesh.new()
-	plinth_mesh.size = Vector3(2.4, 1.4, 2.4)
+	var plinth_mesh := HighPolyMeshKit.make_beveled_box(Vector3(2.45, 1.4, 2.45), 0.16)
+	var rune_torus := HighPolyMeshKit.make_torus(0.92, 0.14)
+	var capital_torus := HighPolyMeshKit.make_torus(1.30, 0.12)
+	var ledge_mesh := HighPolyMeshKit.make_beveled_box(Vector3(5.2, 2.4, 14.2), 0.28)
 
 	var reed_stalk := CylinderMesh.new()
 	reed_stalk.top_radius = 0.03
 	reed_stalk.bottom_radius = 0.07
 	reed_stalk.height = 2.6
-	reed_stalk.radial_segments = 6
+	reed_stalk.radial_segments = 8
 
 	var reed_plume := SphereMesh.new()
 	reed_plume.radius = 0.14
 	reed_plume.height = 0.48
-	reed_plume.radial_segments = 6
-	reed_plume.rings = 4
+	reed_plume.radial_segments = 10
+	reed_plume.rings = 6
 
 	for side: float in [-1.0, 1.0]:
-		# Towering obsidian & sandstone riverbank cliff wall (visual-only so SpringArm3D never clips).
+		# Towering sculpted obsidian riverbank cliff crags (visual-only so SpringArm3D never clips).
 		var cliff_h := rng.randf_range(9.0, 16.5)
 		var cliff_w := rng.randf_range(8.5, 13.5)
 		var cliff_l := rng.randf_range(12.5, 15.5)
-		cliff_box.size = Vector3(cliff_w, cliff_h, cliff_l)
 		var cliff_x := side * rng.randf_range(23.5, 27.5)
-		_add_mesh(seg, cliff_box.duplicate(), mats["obsidian_rock"], Vector3(cliff_x, cliff_h * 0.42 - 1.2, 0.0), Vector3(0.0, rng.randf_range(-8.0, 8.0), side * -5.0), "CliffMass")
+		var cliff_seed := (idx * 2 + (1 if side > 0.0 else 0)) % 9 + 1
+		var cliff_mesh := HighPolyMeshKit.make_sculpted_rock(1.0, cliff_seed, Vector3(0.58, 0.62, 0.56))
+		var cliff_mi := _add_mesh(seg, cliff_mesh, mats["obsidian_rock"], Vector3(cliff_x, cliff_h * 0.36 - 1.2, 0.0), Vector3(0.0, rng.randf_range(-14.0, 14.0), side * -5.0), "CliffMass", "rock")
+		cliff_mi.scale = Vector3(cliff_w, cliff_h, cliff_l)
 
-		# Stepped shoreline ledge.
-		var ledge_mesh := BoxMesh.new()
-		ledge_mesh.size = Vector3(5.2, 2.4, 14.2)
-		_add_mesh(seg, ledge_mesh, mats["dark_sandstone"], Vector3(side * 18.8, 0.35, 0.0), Vector3.ZERO, "ShoreLedge")
+		# Sculpted secondary riverbank outcrop boulders along the water's edge.
+		var rock_mesh := HighPolyMeshKit.make_sculpted_rock(1.8, (cliff_seed + 3) % 9 + 1, Vector3(1.25, 0.72, 1.35))
+		_add_mesh(seg, rock_mesh, mats["obsidian_rock"], Vector3(side * 19.6, 0.9, 4.6 * side), Vector3(0.0, rng.randf_range(0.0, 360.0), 0.0), "BankOutcrop", "rock")
 
-		# Ruined Egyptian temple column on alternating segments.
+		# Beveled stepped shoreline sandstone quay ledge.
+		_add_mesh(seg, ledge_mesh, mats["dark_sandstone"], Vector3(side * 18.8, 0.35, 0.0), Vector3.ZERO, "ShoreLedge", "stone")
+
+		# Fluted Egyptian temple column with beveled plinth & glowing torus hieroglyph ring.
 		var pillar_x := side * 16.6
-		_add_mesh(seg, plinth_mesh, mats["dark_sandstone"], Vector3(pillar_x, 0.7, 0.0), Vector3.ZERO, "PillarPlinth")
-		_add_mesh(seg, pillar_shaft, mats["dark_sandstone"], Vector3(pillar_x, 6.1, 0.0), Vector3.ZERO, "PillarShaft")
-		_add_mesh(seg, capital_mesh, mats["gold"], Vector3(pillar_x, 11.2, 0.0), Vector3.ZERO, "PillarCapital")
+		_add_mesh(seg, plinth_mesh, mats["dark_sandstone"], Vector3(pillar_x, 0.7, 0.0), Vector3.ZERO, "PillarPlinth", "stone")
+		_add_mesh(seg, pillar_shaft, mats["dark_sandstone"], Vector3(pillar_x, 6.1, 0.0), Vector3.ZERO, "PillarShaft", "stone")
+		_add_mesh(seg, capital_mesh, mats["gold"], Vector3(pillar_x, 11.2, 0.0), Vector3.ZERO, "PillarCapital", "metal")
+		_add_mesh(seg, capital_torus, mats["gold"], Vector3(pillar_x, 11.65, 0.0), Vector3.ZERO, "PillarCapitalRim", "metal")
 
-		# Glowing cyan/gold hieroglyphic band wrapping the column.
-		var rune_band := CylinderMesh.new()
-		rune_band.top_radius = 0.82
-		rune_band.bottom_radius = 0.82
-		rune_band.height = 0.32
-		rune_band.radial_segments = 10
 		var rune_mat: Material = mats["cyan_glow"] if ((idx + int(side > 0.0)) % 2 == 0) else mats["gold_glow"]
-		_add_mesh(seg, rune_band, rune_mat, Vector3(pillar_x, 4.6, 0.0), Vector3.ZERO, "PillarRuneBand")
+		_add_mesh(seg, rune_torus, rune_mat, Vector3(pillar_x, 4.6, 0.0), Vector3.ZERO, "PillarRuneBand", "rune")
 
 		# Anubis Torch Brazier standing near the water edge.
 		_build_anubis_brazier(seg, mats, Vector3(side * 15.2, 0.1, -3.5 if side < 0.0 else 3.5), side, idx)
@@ -536,7 +528,7 @@ func _populate_riverbank_segment(seg: Node3D, mats: Dictionary, rng: RandomNumbe
 			var tilt_x := rng.randf_range(-10.0, 10.0)
 			var tilt_z := side * rng.randf_range(-12.0, -3.0)
 			var stalk_pos := Vector3(rx, 1.05, rz)
-			_add_mesh(seg, reed_stalk, mats["reed_stem"], stalk_pos, Vector3(tilt_x, 0.0, tilt_z), "ReedStalk")
+			_add_mesh(seg, reed_stalk, mats["reed_stem"], stalk_pos, Vector3(tilt_x, 0.0, tilt_z), "ReedStalk", "foliage")
 			var tip_mat: Material = mats["cyan_glow"] if (r_i % 2 == 0) else mats["emerald_glow"]
 			_add_mesh(seg, reed_plume, tip_mat, stalk_pos + Vector3(-side * 0.12, 1.35, 0.0), Vector3.ZERO, "ReedPlume")
 
@@ -548,23 +540,21 @@ func _build_anubis_brazier(parent: Node3D, mats: Dictionary, pos: Vector3, side:
 	brazier.rotation_degrees = Vector3(0.0, 90.0 if side < 0.0 else -90.0, 0.0)
 	parent.add_child(brazier)
 
-	var ped := BoxMesh.new()
-	ped.size = Vector3(1.15, 2.2, 1.15)
-	_add_mesh(brazier, ped, mats["obsidian_rock"], Vector3(0.0, 1.1, 0.0), Vector3.ZERO, "Pedestal")
+	var ped := HighPolyMeshKit.make_beveled_box(Vector3(1.18, 2.2, 1.18), 0.14)
+	_add_mesh(brazier, ped, mats["obsidian_rock"], Vector3(0.0, 1.1, 0.0), Vector3.ZERO, "Pedestal", "stone")
+	var ped_collar := HighPolyMeshKit.make_torus(0.66, 0.09)
+	_add_mesh(brazier, ped_collar, mats["gold"], Vector3(0.0, 2.18, 0.0), Vector3.ZERO, "PedestalCollar", "metal")
 
-	# Stylized Anubis jackal head & tall pointed ears crowning the brazier pedestal.
-	var head := BoxMesh.new()
-	head.size = Vector3(0.55, 0.52, 0.72)
-	_add_mesh(brazier, head, mats["obsidian_rock"], Vector3(0.0, 2.45, 0.08), Vector3.ZERO, "JackalHead")
+	# Sculpted beveled Anubis jackal head & curved pointed ears crowning the brazier pedestal.
+	var head := HighPolyMeshKit.make_beveled_box(Vector3(0.56, 0.52, 0.72), 0.09)
+	_add_mesh(brazier, head, mats["obsidian_rock"], Vector3(0.0, 2.45, 0.08), Vector3.ZERO, "JackalHead", "stone")
 
-	var snout := BoxMesh.new()
-	snout.size = Vector3(0.28, 0.26, 0.56)
-	_add_mesh(brazier, snout, mats["obsidian_rock"], Vector3(0.0, 2.38, 0.56), Vector3(8.0, 0.0, 0.0), "JackalSnout")
+	var snout := HighPolyMeshKit.make_beveled_box(Vector3(0.28, 0.26, 0.56), 0.06)
+	_add_mesh(brazier, snout, mats["obsidian_rock"], Vector3(0.0, 2.38, 0.56), Vector3(8.0, 0.0, 0.0), "JackalSnout", "stone")
 
-	var ear := BoxMesh.new()
-	ear.size = Vector3(0.11, 0.54, 0.16)
-	_add_mesh(brazier, ear, mats["gold"], Vector3(-0.18, 2.94, -0.04), Vector3(-6.0, 0.0, 8.0), "JackalEarL")
-	_add_mesh(brazier, ear, mats["gold"], Vector3(0.18, 2.94, -0.04), Vector3(-6.0, 0.0, -8.0), "JackalEarR")
+	var ear := HighPolyMeshKit.make_horn(0.09, 0.56, 0.10)
+	_add_mesh(brazier, ear, mats["gold"], Vector3(-0.18, 2.66, -0.04), Vector3(-6.0, 0.0, 8.0), "JackalEarL", "metal")
+	_add_mesh(brazier, ear, mats["gold"], Vector3(0.18, 2.66, -0.04), Vector3(-6.0, 0.0, -8.0), "JackalEarR", "metal")
 
 	var eye := SphereMesh.new()
 	eye.radius = 0.055
@@ -572,37 +562,35 @@ func _build_anubis_brazier(parent: Node3D, mats: Dictionary, pos: Vector3, side:
 	for ex in [-0.14, 0.14]:
 		_add_mesh(brazier, eye, mats["gold_glow"], Vector3(ex, 2.52, 0.42), Vector3.ZERO, "JackalEye")
 
-	# Fire bowl & flickering eternal soul flame on top of the Anubis brazier.
+	# Golden torus-rimmed fire bowl & flickering eternal soul flame on top of the Anubis brazier.
 	var bowl := CylinderMesh.new()
-	bowl.top_radius = 0.58
-	bowl.bottom_radius = 0.26
-	bowl.height = 0.34
-	bowl.radial_segments = 10
-	_add_mesh(brazier, bowl, mats["gold"], Vector3(0.0, 3.36, 0.06), Vector3.ZERO, "FireBowl")
+	bowl.top_radius = 0.54
+	bowl.bottom_radius = 0.24
+	bowl.height = 0.30
+	bowl.radial_segments = 18
+	_add_mesh(brazier, bowl, mats["gold"], Vector3(0.0, 3.34, 0.06), Vector3.ZERO, "FireBowl", "metal")
+	var bowl_rim := HighPolyMeshKit.make_torus(0.56, 0.11)
+	_add_mesh(brazier, bowl_rim, mats["gold"], Vector3(0.0, 3.48, 0.06), Vector3.ZERO, "FireBowlRim", "metal")
 
 	var flame := SphereMesh.new()
 	flame.radius = 0.32
 	flame.height = 0.85
-	flame.radial_segments = 8
-	flame.rings = 4
+	flame.radial_segments = 12
+	flame.rings = 8
 	var f_mat: Material = mats["cyan_glow"] if (idx % 2 == 0) else mats["emerald_glow"]
 	var f_mi := _add_mesh(brazier, flame, f_mat, Vector3(0.0, 3.84, 0.06), Vector3.ZERO, "SoulFlame")
 	_bank_flame_meshes.append(f_mi)
 
 
 func _build_underworld_gate(gate: Node3D, mats: Dictionary) -> void:
-	# Twin monumental battered Egyptian temple pylons flanking the river channel (x = +/- 10.8m).
-	var pylon_base := BoxMesh.new()
-	pylon_base.size = Vector3(5.6, 1.8, 4.6)
-
-	var pylon_lower := BoxMesh.new()
-	pylon_lower.size = Vector3(4.8, 7.2, 3.8)
-
-	var pylon_upper := BoxMesh.new()
-	pylon_upper.size = Vector3(4.2, 6.2, 3.2)
-
-	var cornice_cap := BoxMesh.new()
-	cornice_cap.size = Vector3(5.0, 0.85, 4.0)
+	# Twin monumental beveled Egyptian temple pylons & fluted inner columns flanking the river channel (x = +/- 10.8m).
+	var pylon_base := HighPolyMeshKit.make_beveled_box(Vector3(5.6, 1.8, 4.6), 0.24)
+	var pylon_lower := HighPolyMeshKit.make_beveled_box(Vector3(4.8, 7.2, 3.8), 0.24)
+	var pylon_upper := HighPolyMeshKit.make_beveled_box(Vector3(4.2, 6.2, 3.2), 0.22)
+	var cornice_cap := HighPolyMeshKit.make_beveled_box(Vector3(5.0, 0.85, 4.0), 0.16)
+	var gate_col := HighPolyMeshKit.make_fluted_column(0.95, 11.8, 16)
+	var gate_col_ring := HighPolyMeshKit.make_torus(1.08, 0.16)
+	var strip := HighPolyMeshKit.make_beveled_box(Vector3(0.45, 11.6, 0.16), 0.04)
 
 	var obelisk_shaft := CylinderMesh.new()
 	obelisk_shaft.top_radius = 0.22
@@ -612,50 +600,56 @@ func _build_underworld_gate(gate: Node3D, mats: Dictionary) -> void:
 
 	for side: float in [-1.0, 1.0]:
 		var px := side * 10.8
-		_add_mesh(gate, pylon_base, mats["obsidian_rock"], Vector3(px, 0.4, 0.0), Vector3.ZERO, "PylonBase")
-		_add_mesh(gate, pylon_lower, mats["dark_sandstone"], Vector3(px, 4.8, 0.0), Vector3(0.0, 0.0, side * 3.0), "PylonLower")
-		_add_mesh(gate, pylon_upper, mats["dark_sandstone"], Vector3(px, 11.2, 0.0), Vector3(0.0, 0.0, side * 3.0), "PylonUpper")
-		_add_mesh(gate, cornice_cap, mats["gold"], Vector3(px, 14.5, 0.0), Vector3.ZERO, "PylonCornice")
+		_add_mesh(gate, pylon_base, mats["obsidian_rock"], Vector3(px, 0.4, 0.0), Vector3.ZERO, "PylonBase", "stone")
+		_add_mesh(gate, pylon_lower, mats["dark_sandstone"], Vector3(px, 4.8, 0.0), Vector3(0.0, 0.0, side * 3.0), "PylonLower", "stone")
+		_add_mesh(gate, pylon_upper, mats["dark_sandstone"], Vector3(px, 11.2, 0.0), Vector3(0.0, 0.0, side * 3.0), "PylonUpper", "stone")
+		_add_mesh(gate, cornice_cap, mats["gold"], Vector3(px, 14.5, 0.0), Vector3.ZERO, "PylonCornice", "metal")
+
+		# Monumental fluted columns framing the inner archway opening.
+		var inner_cx := side * 8.6
+		_add_mesh(gate, gate_col, mats["dark_sandstone"], Vector3(inner_cx, 6.0, 0.9), Vector3.ZERO, "GateFlutedCol", "stone")
+		_add_mesh(gate, gate_col_ring, mats["gold"], Vector3(inner_cx, 11.6, 0.9), Vector3.ZERO, "GateColCapitalRing", "metal")
+		_add_mesh(gate, gate_col_ring, mats["gold"], Vector3(inner_cx, 1.0, 0.9), Vector3.ZERO, "GateColBaseRing", "metal")
 
 		# Vertical glowing lapis/cyan hieroglyph strips facing the oncoming boat (+Z).
-		var strip := BoxMesh.new()
-		strip.size = Vector3(0.45, 11.6, 0.16)
-		_add_mesh(gate, strip, mats["cyan_glow"], Vector3(px - side * 1.15, 7.6, 1.85), Vector3.ZERO, "GateRuneStripInner")
-		_add_mesh(gate, strip, mats["gold_glow"], Vector3(px + side * 1.15, 7.6, 1.85), Vector3.ZERO, "GateRuneStripOuter")
+		_add_mesh(gate, strip, mats["cyan_glow"], Vector3(px - side * 1.15, 7.6, 1.85), Vector3.ZERO, "GateRuneStripInner", "rune")
+		_add_mesh(gate, strip, mats["gold_glow"], Vector3(px + side * 1.15, 7.6, 1.85), Vector3.ZERO, "GateRuneStripOuter", "rune")
 
 		# Obelisks guarding the front of each pylon.
-		_add_mesh(gate, obelisk_shaft, mats["obsidian_rock"], Vector3(px - side * 1.8, 3.6, 3.4), Vector3(0.0, 45.0, 0.0), "GateObelisk")
+		_add_mesh(gate, obelisk_shaft, mats["obsidian_rock"], Vector3(px - side * 1.8, 3.6, 3.4), Vector3(0.0, 45.0, 0.0), "GateObelisk", "stone")
 		var tip := CylinderMesh.new()
 		tip.top_radius = 0.01
 		tip.bottom_radius = 0.24
 		tip.height = 0.72
 		tip.radial_segments = 4
-		_add_mesh(gate, tip, mats["gold_glow"], Vector3(px - side * 1.8, 6.65, 3.4), Vector3(0.0, 45.0, 0.0), "GateObeliskTip")
+		_add_mesh(gate, tip, mats["gold_glow"], Vector3(px - side * 1.8, 6.65, 3.4), Vector3(0.0, 45.0, 0.0), "GateObeliskTip", "metal")
 
-	# Colossal gilded archway lintel spanning across both pylons (y ~ 12.2m).
-	var lintel_main := BoxMesh.new()
-	lintel_main.size = Vector3(24.5, 2.2, 2.8)
-	_add_mesh(gate, lintel_main, mats["dark_sandstone"], Vector3(0.0, 12.5, 0.0), Vector3.ZERO, "ArchLintel")
+	# Colossal curved gilded archway spanning across both pylons (springing at y = 11.2m).
+	var arch_main := HighPolyMeshKit.make_curved_arch(20.6, 4.4, 1.65, 2.9, 22)
+	_add_mesh(gate, arch_main, mats["dark_sandstone"], Vector3(0.0, 11.2, 0.0), Vector3.ZERO, "ArchCurvedLintel", "stone")
 
-	var lintel_gold := BoxMesh.new()
-	lintel_gold.size = Vector3(25.2, 0.65, 3.15)
-	_add_mesh(gate, lintel_gold, mats["gold"], Vector3(0.0, 13.75, 0.0), Vector3.ZERO, "ArchCorniceGold")
-	_add_mesh(gate, lintel_gold, mats["gold"], Vector3(0.0, 11.35, 0.0), Vector3.ZERO, "ArchSoffitGold")
+	var arch_gold_outer := HighPolyMeshKit.make_curved_arch(21.0, 4.85, 0.55, 3.25, 22)
+	_add_mesh(gate, arch_gold_outer, mats["gold"], Vector3(0.0, 11.35, 0.0), Vector3.ZERO, "ArchCorniceGold", "metal")
+	var arch_gold_inner := HighPolyMeshKit.make_curved_arch(19.6, 3.75, 0.42, 3.15, 22)
+	_add_mesh(gate, arch_gold_inner, mats["gold"], Vector3(0.0, 11.05, 0.0), Vector3.ZERO, "ArchSoffitGold", "metal")
 
-	# Winged Solar Disc (Behdety) crowning the center of the Underworld Gate.
+	# Radiant golden torus halo & Winged Solar Disc (Behdety) crowning the Underworld Gate arch apex.
+	var sun_halo := HighPolyMeshKit.make_torus(2.15, 0.24)
+	_add_mesh(gate, sun_halo, mats["gold"], Vector3(0.0, 15.6, 1.55), Vector3(90.0, 0.0, 0.0), "GateSolarHalo", "metal")
+	var sun_halo_glow := HighPolyMeshKit.make_torus(1.65, 0.12)
+	_add_mesh(gate, sun_halo_glow, mats["gold_glow"], Vector3(0.0, 15.6, 1.62), Vector3(90.0, 0.0, 0.0), "GateSolarHaloGlow", "rune")
+
 	var sun_disc := SphereMesh.new()
 	sun_disc.radius = 1.15
 	sun_disc.height = 2.3
-	var disc_mi := _add_mesh(gate, sun_disc, mats["gold_glow"], Vector3(0.0, 12.6, 1.55), Vector3.ZERO, "GateSunDisc")
+	var disc_mi := _add_mesh(gate, sun_disc, mats["gold_glow"], Vector3(0.0, 15.6, 1.60), Vector3.ZERO, "GateSunDisc", "metal")
 	disc_mi.scale = Vector3(1.0, 1.0, 0.45)
 
-	var wing_tier_top := BoxMesh.new()
-	wing_tier_top.size = Vector3(6.8, 0.75, 0.25)
-	var wing_tier_low := BoxMesh.new()
-	wing_tier_low.size = Vector3(5.6, 0.55, 0.22)
+	var wing_tier_top := HighPolyMeshKit.make_beveled_box(Vector3(6.8, 0.75, 0.25), 0.07)
+	var wing_tier_low := HighPolyMeshKit.make_beveled_box(Vector3(5.6, 0.55, 0.22), 0.06)
 	for side: float in [-1.0, 1.0]:
-		_add_mesh(gate, wing_tier_top, mats["gold"], Vector3(side * 4.4, 12.8, 1.48), Vector3(0.0, 0.0, side * -5.0), "GateSunWingTop")
-		_add_mesh(gate, wing_tier_low, mats["lapis"], Vector3(side * 3.9, 12.15, 1.44), Vector3(0.0, 0.0, side * -7.0), "GateSunWingLapis")
+		_add_mesh(gate, wing_tier_top, mats["gold"], Vector3(side * 4.5, 15.75, 1.48), Vector3(0.0, 0.0, side * -8.0), "GateSunWingTop", "metal")
+		_add_mesh(gate, wing_tier_low, mats["lapis"], Vector3(side * 4.0, 15.10, 1.44), Vector3(0.0, 0.0, side * -11.0), "GateSunWingLapis", "stone")
 
 	# Blinding, radiant pure-white heavenly rebirth portal inside the 16.8m-wide archway.
 	var portal_mat := StandardMaterial3D.new()
@@ -1004,13 +998,15 @@ func _make_additive_particle_quad(quad_size: Vector2, glow_tex: Texture2D) -> Qu
 	return quad
 
 
-func _add_mesh(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, rot_deg: Vector3, node_name: String) -> MeshInstance3D:
+func _add_mesh(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3, rot_deg: Vector3, node_name: String, pbr_role: String = "") -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = node_name
 	mi.mesh = mesh
 	mi.material_override = mat
 	mi.position = pos
 	mi.rotation_degrees = rot_deg
+	if not pbr_role.is_empty():
+		mi.set_meta("pbr_role", pbr_role)
 	parent.add_child(mi)
 	return mi
 
