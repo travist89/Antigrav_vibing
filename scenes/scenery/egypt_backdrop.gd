@@ -9,6 +9,7 @@ extends Node3D
 const CACTUS_SCENE := preload("res://scenes/scenery/desert_cactus.tscn")
 const OFFPATH_LANDMARKS := preload("res://scenes/scenery/offpath_landmarks.gd")
 const LAYERED_SKY_SHADER := preload("res://scenes/scenery/egypt_layered_sky.gdshader")
+const GROUND_MIST_SEA_SHADER := preload("res://scenes/scenery/ground_mist_sea.gdshader")
 const SKYBOX_DIR := "res://assets/textures/skybox"
 const CLOUD_LAYER_PATH := "res://assets/textures/skybox/clouds_4k.png"
 const FALLBACK_PANO_PATH := "res://assets/textures/egypt_sky_360_hd.jpg"
@@ -48,6 +49,67 @@ func _ready() -> void:
 	call_deferred("_apply_hd_egypt_sky_and_lighting")
 	_build_background_cacti()
 	_build_offpath_landmarks()
+	_build_desert_mist_sea()
+
+
+func _build_desert_mist_sea() -> void:
+	if get_node_or_null("EgyptGroundMistRoot") != null:
+		return
+	var mist_root := Node3D.new()
+	mist_root.name = "EgyptGroundMistRoot"
+	add_child(mist_root)
+
+	var mist_col: Color = desert_fog_color
+	var lit_col: Color = mist_col.lerp(Color(1.0, 0.96, 0.86), 0.35)
+	var shadow_col: Color = mist_col.darkened(0.38)
+
+	# Upper 4-slice parallax volumetric golden desert sand-mist above DesertFloor (y=-2.0) and strictly below StartPad (y=0.0).
+	var upper_mesh := PlaneMesh.new()
+	upper_mesh.size = Vector2(1200.0, 1200.0)
+	upper_mesh.subdivide_width = 56
+	upper_mesh.subdivide_depth = 56
+	var upper_mat := ShaderMaterial.new()
+	upper_mat.shader = GROUND_MIST_SEA_SHADER
+	upper_mat.set_shader_parameter("mist_color_lit", lit_col)
+	upper_mat.set_shader_parameter("mist_color_shadow", shadow_col)
+	upper_mat.set_shader_parameter("mist_opacity", 0.78)
+	upper_mat.set_shader_parameter("mist_scale", 0.015)
+	upper_mat.set_shader_parameter("mist_speed", 0.018)
+	upper_mat.set_shader_parameter("wave_height", 0.28)
+	upper_mat.set_shader_parameter("parallax_depth", 5.0)
+	upper_mat.set_shader_parameter("proximity_fade_distance", 2.2)
+	upper_mat.set_shader_parameter("start_clear_radius", 14.0)
+	var upper_sea := MeshInstance3D.new()
+	upper_sea.name = "EgyptMistUpperDeck"
+	upper_sea.mesh = upper_mesh
+	upper_sea.material_override = upper_mat
+	upper_sea.position = Vector3(0.0, -0.65, -140.0)
+	upper_sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mist_root.add_child(upper_sea)
+
+	# Deeper counter-flowing volumetric golden desert sand-mist layer hugging DesertFloor (y=-1.45).
+	var lower_mesh := PlaneMesh.new()
+	lower_mesh.size = Vector2(1240.0, 1240.0)
+	lower_mesh.subdivide_width = 36
+	lower_mesh.subdivide_depth = 36
+	var lower_mat := ShaderMaterial.new()
+	lower_mat.shader = GROUND_MIST_SEA_SHADER
+	lower_mat.set_shader_parameter("mist_color_lit", mist_col)
+	lower_mat.set_shader_parameter("mist_color_shadow", shadow_col.darkened(0.24))
+	lower_mat.set_shader_parameter("mist_opacity", 0.88)
+	lower_mat.set_shader_parameter("mist_scale", 0.010)
+	lower_mat.set_shader_parameter("mist_speed", -0.012)
+	lower_mat.set_shader_parameter("wave_height", 0.22)
+	lower_mat.set_shader_parameter("parallax_depth", 6.5)
+	lower_mat.set_shader_parameter("proximity_fade_distance", 1.2)
+	lower_mat.set_shader_parameter("start_clear_radius", 10.0)
+	var lower_sea := MeshInstance3D.new()
+	lower_sea.name = "EgyptMistLowerDeck"
+	lower_sea.mesh = lower_mesh
+	lower_sea.material_override = lower_mat
+	lower_sea.position = Vector3(0.0, -1.45, -140.0)
+	lower_sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mist_root.add_child(lower_sea)
 
 
 static func get_mountain_clearance_x(z: float) -> float:
