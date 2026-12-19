@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://scenes/afterlife/afterlife_crossing.gd" id="1_crossing"]
 [ext_resource type="PackedScene" path="res://scenes/afterlife/afterlife_boat.tscn" id="2_boat"]
@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://scenes/afterlife/afterlife_ghosts.gd" id="4_ghosts"]
 [ext_resource type="Shader" path="res://scenes/afterlife/duat_water.gdshader" id="5_water_shader"]
 [ext_resource type="PackedScene" path="res://scenes/afterlife/water_mummy_swarm.tscn" id="6_swarm"]
+[ext_resource type="PackedScene" path="res://scenes/afterlife/river_creatures.tscn" id="7_creatures"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMat_duat_water"]
 shader = ExtResource("5_water_shader")
@@ -51,3 +52,5 @@ shape = SubResource("BoxShape3D_water")
 [node name="ScrollingRiverWorld" type="Node3D" parent="."]
 
 [node name="WaterMummySwarm" parent="." instance=ExtResource("6_swarm")]
+
+[node name="RiverCreatures" parent="." instance=ExtResource("7_creatures")]
