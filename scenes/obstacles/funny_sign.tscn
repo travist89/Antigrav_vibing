@@ -1,0 +1,48 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scenes/obstacles/funny_sign.gd" id="1_sign"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_wood_post"]
+albedo_color = Color(0.42, 0.27, 0.15, 1)
+roughness = 0.92
+
+[sub_resource type="StandardMaterial3D" id="Mat_wood_board"]
+albedo_color = Color(0.55, 0.37, 0.21, 1)
+roughness = 0.88
+
+[sub_resource type="BoxMesh" id="Mesh_post"]
+material = SubResource("Mat_wood_post")
+size = Vector3(0.18, 2.2, 0.18)
+
+[sub_resource type="BoxMesh" id="Mesh_board"]
+material = SubResource("Mat_wood_board")
+size = Vector3(2.4, 1.05, 0.12)
+
+[sub_resource type="BoxShape3D" id="Shape_post"]
+size = Vector3(0.22, 2.2, 0.22)
+
+[node name="FunnySign" type="Node3D"]
+script = ExtResource("1_sign")
+
+[node name="PostBody" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="PostBody"]
+shape = SubResource("Shape_post")
+
+[node name="PostMesh" type="MeshInstance3D" parent="PostBody"]
+mesh = SubResource("Mesh_post")
+
+[node name="Board" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.996195, -0.0871557, 0, 0.0871557, 0.996195, 0, 0, 0, 1, 0, 1.95, 0.12)
+mesh = SubResource("Mesh_board")
+
+[node name="Label3D" type="Label3D" parent="Board"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.075)
+pixel_size = 0.0085
+text = "KEEP DRAGGING
+YOUR LEG"
+font_size = 40
+outline_size = 8
+autowrap_mode = 3
+width = 260.0
