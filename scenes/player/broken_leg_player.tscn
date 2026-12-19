@@ -1,0 +1,272 @@
+[gd_scene load_steps=20 format=3]
+
+[ext_resource type="Script" path="res://scenes/player/broken_leg_player.gd" id="1_player"]
+[ext_resource type="Script" path="res://scenes/player/camera_rig.gd" id="2_cam"]
+
+[sub_resource type="PhysicsMaterial" id="PhysicsMaterial_leg"]
+friction = 0.7
+bounce = 0.05
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_torso"]
+radius = 0.32
+height = 0.74
+
+[sub_resource type="StandardMaterial3D" id="Mat_shirt"]
+albedo_color = Color(0.92, 0.38, 0.2, 1)
+roughness = 0.75
+
+[sub_resource type="CapsuleMesh" id="Mesh_torso"]
+material = SubResource("Mat_shirt")
+radius = 0.32
+height = 0.72
+
+[sub_resource type="StandardMaterial3D" id="Mat_skin"]
+albedo_color = Color(0.98, 0.76, 0.62, 1)
+roughness = 0.65
+
+[sub_resource type="SphereMesh" id="Mesh_head"]
+material = SubResource("Mat_skin")
+radius = 0.24
+height = 0.48
+
+[sub_resource type="StandardMaterial3D" id="Mat_eye_white"]
+albedo_color = Color(0.98, 0.98, 0.98, 1)
+
+[sub_resource type="SphereMesh" id="Mesh_eye"]
+material = SubResource("Mat_eye_white")
+radius = 0.06
+height = 0.12
+
+[sub_resource type="StandardMaterial3D" id="Mat_pupil"]
+albedo_color = Color(0.08, 0.08, 0.1, 1)
+
+[sub_resource type="SphereMesh" id="Mesh_pupil"]
+material = SubResource("Mat_pupil")
+radius = 0.032
+height = 0.064
+
+[sub_resource type="StandardMaterial3D" id="Mat_shorts"]
+albedo_color = Color(0.22, 0.32, 0.52, 1)
+
+[sub_resource type="CapsuleMesh" id="Mesh_stub"]
+material = SubResource("Mat_shorts")
+radius = 0.09
+height = 0.34
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_thigh"]
+radius = 0.34
+height = 1.25
+
+[sub_resource type="StandardMaterial3D" id="Mat_swollen"]
+albedo_color = Color(0.92, 0.62, 0.58, 1)
+roughness = 0.6
+
+[sub_resource type="CapsuleMesh" id="Mesh_thigh"]
+material = SubResource("Mat_swollen")
+radius = 0.34
+height = 1.25
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_shin"]
+radius = 0.4
+height = 1.55
+
+[sub_resource type="StandardMaterial3D" id="Mat_cast"]
+albedo_color = Color(0.95, 0.93, 0.86, 1)
+roughness = 0.92
+
+[sub_resource type="CapsuleMesh" id="Mesh_shin"]
+material = SubResource("Mat_cast")
+radius = 0.4
+height = 1.55
+
+[sub_resource type="StandardMaterial3D" id="Mat_bandage"]
+albedo_color = Color(0.84, 0.22, 0.22, 1)
+roughness = 0.8
+
+[sub_resource type="CylinderMesh" id="Mesh_bandage"]
+material = SubResource("Mat_bandage")
+top_radius = 0.42
+bottom_radius = 0.42
+height = 0.14
+
+[sub_resource type="StandardMaterial3D" id="Mat_splint"]
+albedo_color = Color(0.55, 0.36, 0.18, 1)
+roughness = 0.85
+
+[sub_resource type="BoxMesh" id="Mesh_splint"]
+material = SubResource("Mat_splint")
+size = Vector3(0.1, 1.35, 0.16)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_foot"]
+size = Vector3(0.82, 0.58, 1.05)
+
+[sub_resource type="BoxMesh" id="Mesh_foot"]
+material = SubResource("Mat_cast")
+size = Vector3(0.82, 0.58, 1.05)
+
+[sub_resource type="SphereMesh" id="Mesh_toe"]
+material = SubResource("Mat_swollen")
+radius = 0.13
+height = 0.26
+
+[node name="BrokenLegPlayer" type="Node3D"]
+script = ExtResource("1_player")
+
+[node name="Torso" type="RigidBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
+collision_layer = 2
+collision_mask = 1
+mass = 2.4
+linear_damp = 0.9
+angular_damp = 3.2
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Torso"]
+shape = SubResource("CapsuleShape3D_torso")
+
+[node name="BodyMesh" type="MeshInstance3D" parent="Torso"]
+mesh = SubResource("Mesh_torso")
+
+[node name="Head" type="MeshInstance3D" parent="Torso"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.52, 0)
+mesh = SubResource("Mesh_head")
+
+[node name="LeftEye" type="MeshInstance3D" parent="Torso/Head"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.09, 0.05, -0.21)
+mesh = SubResource("Mesh_eye")
+
+[node name="LeftPupil" type="MeshInstance3D" parent="Torso/Head/LeftEye"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.04)
+mesh = SubResource("Mesh_pupil")
+
+[node name="RightEye" type="MeshInstance3D" parent="Torso/Head"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.09, 0.05, -0.21)
+mesh = SubResource("Mesh_eye")
+
+[node name="RightPupil" type="MeshInstance3D" parent="Torso/Head/RightEye"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.01, -0.01, -0.04)
+mesh = SubResource("Mesh_pupil")
+
+[node name="LeftArm" type="MeshInstance3D" parent="Torso"]
+transform = Transform3D(0.707107, 0.707107, 0, -0.707107, 0.707107, 0, 0, 0, 1, -0.35, 0.08, -0.06)
+mesh = SubResource("Mesh_stub")
+
+[node name="RightArm" type="MeshInstance3D" parent="Torso"]
+transform = Transform3D(0.707107, -0.707107, 0, 0.707107, 0.707107, 0, 0, 0, 1, 0.35, 0.08, -0.06)
+mesh = SubResource("Mesh_stub")
+
+[node name="NormalStubbyLeftLeg" type="MeshInstance3D" parent="Torso"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.16, -0.44, 0)
+mesh = SubResource("Mesh_stub")
+
+[node name="GiantThigh" type="RigidBody3D" parent="."]
+transform = Transform3D(0.965926, 0, 0.258819, 0.258819, 0, -0.965926, 0, 1, 0, 0.42, 0.92, 0.72)
+collision_layer = 2
+collision_mask = 1
+mass = 4.8
+physics_material_override = SubResource("PhysicsMaterial_leg")
+linear_damp = 0.35
+angular_damp = 1.2
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="GiantThigh"]
+shape = SubResource("CapsuleShape3D_thigh")
+
+[node name="ThighMesh" type="MeshInstance3D" parent="GiantThigh"]
+mesh = SubResource("Mesh_thigh")
+
+[node name="BrokenShin" type="RigidBody3D" parent="."]
+transform = Transform3D(0.939693, 0, -0.34202, -0.34202, 0, -0.939693, 0, 1, 0, 0.54, 0.84, 1.98)
+collision_layer = 2
+collision_mask = 1
+mass = 6.2
+physics_material_override = SubResource("PhysicsMaterial_leg")
+linear_damp = 0.3
+angular_damp = 1.1
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="BrokenShin"]
+shape = SubResource("CapsuleShape3D_shin")
+
+[node name="CastMesh" type="MeshInstance3D" parent="BrokenShin"]
+mesh = SubResource("Mesh_shin")
+
+[node name="BandageRing1" type="MeshInstance3D" parent="BrokenShin"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.25, 0)
+mesh = SubResource("Mesh_bandage")
+
+[node name="BandageRing2" type="MeshInstance3D" parent="BrokenShin"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25, 0)
+mesh = SubResource("Mesh_bandage")
+
+[node name="WoodenSplint" type="MeshInstance3D" parent="BrokenShin"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.42, 0, 0)
+mesh = SubResource("Mesh_splint")
+
+[node name="GiantFoot" type="RigidBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.62, 0.72, 3.05)
+collision_layer = 2
+collision_mask = 1
+mass = 3.8
+physics_material_override = SubResource("PhysicsMaterial_leg")
+linear_damp = 0.3
+angular_damp = 1.1
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="GiantFoot"]
+shape = SubResource("BoxShape3D_foot")
+
+[node name="FootCastMesh" type="MeshInstance3D" parent="GiantFoot"]
+mesh = SubResource("Mesh_foot")
+
+[node name="BigToe" type="MeshInstance3D" parent="GiantFoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.24, -0.08, 0.56)
+mesh = SubResource("Mesh_toe")
+
+[node name="MidToe" type="MeshInstance3D" parent="GiantFoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.02, -0.1, 0.55)
+mesh = SubResource("Mesh_toe")
+
+[node name="PinkyToe" type="MeshInstance3D" parent="GiantFoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.26, -0.11, 0.52)
+mesh = SubResource("Mesh_toe")
+
+[node name="HipJoint" type="Generic6DOFJoint3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.24, 0.92, 0.22)
+node_a = NodePath("../Torso")
+node_b = NodePath("../GiantThigh")
+angular_limit_x/lower_angle = -1.25
+angular_limit_x/upper_angle = 1.25
+angular_limit_y/lower_angle = -1.1
+angular_limit_y/upper_angle = 1.1
+angular_limit_z/lower_angle = -0.95
+angular_limit_z/upper_angle = 0.95
+
+[node name="BrokenKneeJoint" type="Generic6DOFJoint3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.48, 0.88, 1.32)
+node_a = NodePath("../GiantThigh")
+node_b = NodePath("../BrokenShin")
+angular_limit_x/lower_angle = -1.35
+angular_limit_x/upper_angle = 0.75
+angular_limit_y/lower_angle = -0.85
+angular_limit_y/upper_angle = 0.85
+angular_limit_z/lower_angle = -0.65
+angular_limit_z/upper_angle = 0.65
+
+[node name="AnkleJoint" type="Generic6DOFJoint3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.58, 0.78, 2.58)
+node_a = NodePath("../BrokenShin")
+node_b = NodePath("../GiantFoot")
+angular_limit_x/lower_angle = -0.7
+angular_limit_x/upper_angle = 0.7
+angular_limit_y/lower_angle = -0.55
+angular_limit_y/upper_angle = 0.55
+angular_limit_z/lower_angle = -0.5
+angular_limit_z/upper_angle = 0.5
+
+[node name="CameraRig" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.6, 0)
+script = ExtResource("2_cam")
+
+[node name="SpringArm3D" type="SpringArm3D" parent="CameraRig"]
+collision_mask = 1
+spring_length = 7.5
+
+[node name="Camera3D" type="Camera3D" parent="CameraRig/SpringArm3D"]
+fov = 65.0
