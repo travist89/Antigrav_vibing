@@ -55,6 +55,13 @@ layout_mode = 2
 horizontal_alignment = 1
 text = "BRACING (ANCHORED + EXTRA PULL)"
 
+[node name="ToolStatusLabel" type="Label" parent="HeaveContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.42, 0.95, 0.48, 1)
+horizontal_alignment = 1
+text = "THIRD LEG CRADLED IN WHEELBARROW!"
+
 [node name="HeaveTitle" type="Label" parent="HeaveContainer"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -80,12 +87,12 @@ grow_vertical = 0
 
 [node name="ControlsLabel" type="Label" parent="ControlsPanel"]
 layout_mode = 2
-text = "LMB Click & Drag: Grab & Sling Third Leg
-WASD: Crawl Stubby Body
+text = "LMB Click & Drag: Grab Third Leg OR Wheelbarrow
+WASD: Crawl Stubby Body / Push Wheelbarrow
 SHIFT: Brace / Anchor (Stronger Pull!)
 SPACE: Quick Heave  |  Q / E: Whip Leg
 RMB Drag + Scroll: Orbit & Zoom Camera
-R: Respawn at Bottom"
+R: Respawn Player & Wheelbarrows"
 
 [node name="VictoryBanner" type="Label" parent="."]
 unique_name_in_owner = true

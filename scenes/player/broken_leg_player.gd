@@ -41,7 +41,7 @@ signal stats_updated(
 	tumbles: int,
 	heave_ready_ratio: float,
 	is_bracing: bool,
-	is_dragging_leg: bool,
+	grab_label: String,
 	drag_tension: float
 )
 signal summit_reached()
@@ -67,6 +67,7 @@ var _start_y: float = 0.0
 
 # Visceral mouse click-and-drag state
 var _grabbed_body: RigidBody3D = null
+var _grab_label: String = ""
 var _grab_local_offset: Vector3 = Vector3.ZERO
 var _grab_depth_from_torso: float = 0.0
 var _drag_tension: float = 0.0
@@ -120,15 +121,23 @@ func _try_start_leg_grab(screen_pos: Vector2) -> void:
 	var ray_origin := camera.project_ray_origin(screen_pos)
 	var ray_dir := camera.project_ray_normal(screen_pos)
 	var space_state := get_world_3d().direct_space_state
-	var query := PhysicsRayQueryParameters3D.create(ray_origin, ray_origin + ray_dir * 45.0, 2)
+	# Layer 2 (Player) + Layer 3 (Tools) = bitmask 6
+	var query := PhysicsRayQueryParameters3D.create(ray_origin, ray_origin + ray_dir * 45.0, 6)
 	var hit := space_state.intersect_ray(query)
 
 	var chosen_body: RigidBody3D = null
 	var chosen_world_point := Vector3.ZERO
+	var chosen_label := ""
 
-	if not hit.is_empty() and hit.collider in _leg_bodies():
-		chosen_body = hit.collider
-		chosen_world_point = hit.position
+	if not hit.is_empty() and hit.collider is RigidBody3D:
+		if hit.collider in _leg_bodies():
+			chosen_body = hit.collider
+			chosen_world_point = hit.position
+			chosen_label = "THIRD LEG"
+		elif hit.collider.is_in_group("grabbable_tool"):
+			chosen_body = hit.collider
+			chosen_world_point = hit.position
+			chosen_label = "WHEELBARROW / TOOL"
 	else:
 		# Forgiving grab: snap to the closest segment of the giant third leg to the cursor ray.
 		var best_dist := forgiving_grab_radius
@@ -141,9 +150,11 @@ func _try_start_leg_grab(screen_pos: Vector2) -> void:
 				best_dist = dist
 				chosen_body = body
 				chosen_world_point = body.global_position
+				chosen_label = "THIRD LEG"
 
 	if chosen_body:
 		_grabbed_body = chosen_body
+		_grab_label = chosen_label
 		_grab_local_offset = chosen_body.to_local(chosen_world_point)
 		var cam_forward := -camera.global_basis.z
 		_grab_depth_from_torso = (chosen_world_point - torso.global_position).dot(cam_forward)
@@ -153,6 +164,7 @@ func _try_start_leg_grab(screen_pos: Vector2) -> void:
 
 func _release_leg_grab() -> void:
 	_grabbed_body = null
+	_grab_label = ""
 	_drag_tension = 0.0
 	grab_tether.visible = false
 	grab_target_marker.visible = false
@@ -306,7 +318,7 @@ func _perform_leg_heave(cam_basis: Basis, is_bracing: bool) -> void:
 func _is_torso_grounded() -> bool:
 	var space_state := get_world_3d().direct_space_state
 	var origin := torso.global_position
-	var query := PhysicsRayQueryParameters3D.create(origin, origin + Vector3.DOWN * 0.78, 1)
+	var query := PhysicsRayQueryParameters3D.create(origin, origin + Vector3.DOWN * 0.78, 5)
 	var hit := space_state.intersect_ray(query)
 	return not hit.is_empty()
 
@@ -334,7 +346,7 @@ func _track_progress_and_tumbles(is_bracing: bool) -> void:
 		_tumbles,
 		ready_ratio,
 		is_bracing,
-		_grabbed_body != null,
+		_grab_label,
 		_drag_tension
 	)
 
@@ -345,6 +357,7 @@ func respawn() -> void:
 		body.linear_velocity = Vector3.ZERO
 		body.angular_velocity = Vector3.ZERO
 		body.global_transform = _spawn_transforms[body]
+	get_tree().call_group("resettable_tools", "reset_tool")
 	_peak_since_tumble = 0.0
 	_heave_timer = 0.0
 

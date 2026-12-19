@@ -1,0 +1,205 @@
+[gd_scene load_steps=21 format=3]
+
+[ext_resource type="Script" path="res://scenes/props/wheelbarrow.gd" id="1_wb"]
+
+[sub_resource type="PhysicsMaterial" id="PhysMat_tray"]
+friction = 0.22
+bounce = 0.05
+
+[sub_resource type="PhysicsMaterial" id="PhysMat_wheel"]
+friction = 1.15
+bounce = 0.05
+
+[sub_resource type="StandardMaterial3D" id="Mat_steel_red"]
+albedo_color = Color(0.78, 0.16, 0.14, 1)
+metallic = 0.35
+roughness = 0.55
+
+[sub_resource type="StandardMaterial3D" id="Mat_wood"]
+albedo_color = Color(0.58, 0.39, 0.2, 1)
+roughness = 0.85
+
+[sub_resource type="StandardMaterial3D" id="Mat_dark_metal"]
+albedo_color = Color(0.22, 0.23, 0.26, 1)
+metallic = 0.5
+roughness = 0.5
+
+[sub_resource type="StandardMaterial3D" id="Mat_tire"]
+albedo_color = Color(0.11, 0.11, 0.13, 1)
+roughness = 0.92
+
+[sub_resource type="BoxShape3D" id="Shape_floor"]
+size = Vector3(1.5, 0.12, 1.85)
+
+[sub_resource type="BoxMesh" id="Mesh_floor"]
+material = SubResource("Mat_steel_red")
+size = Vector3(1.5, 0.12, 1.85)
+
+[sub_resource type="BoxShape3D" id="Shape_sidewall"]
+size = Vector3(0.12, 0.62, 1.85)
+
+[sub_resource type="BoxMesh" id="Mesh_sidewall"]
+material = SubResource("Mat_steel_red")
+size = Vector3(0.12, 0.62, 1.85)
+
+[sub_resource type="BoxShape3D" id="Shape_frontwall"]
+size = Vector3(1.5, 0.58, 0.12)
+
+[sub_resource type="BoxMesh" id="Mesh_frontwall"]
+material = SubResource("Mat_steel_red")
+size = Vector3(1.5, 0.58, 0.12)
+
+[sub_resource type="BoxShape3D" id="Shape_backlip"]
+size = Vector3(1.5, 0.3, 0.12)
+
+[sub_resource type="BoxMesh" id="Mesh_backlip"]
+material = SubResource("Mat_steel_red")
+size = Vector3(1.5, 0.3, 0.12)
+
+[sub_resource type="BoxShape3D" id="Shape_handle"]
+size = Vector3(0.11, 0.11, 2.35)
+
+[sub_resource type="BoxMesh" id="Mesh_handle"]
+material = SubResource("Mat_wood")
+size = Vector3(0.11, 0.11, 2.35)
+
+[sub_resource type="BoxShape3D" id="Shape_leg"]
+size = Vector3(0.1, 0.72, 0.12)
+
+[sub_resource type="BoxMesh" id="Mesh_leg"]
+material = SubResource("Mat_dark_metal")
+size = Vector3(0.1, 0.72, 0.12)
+
+[sub_resource type="BoxShape3D" id="Shape_cradle"]
+size = Vector3(1.38, 0.85, 1.72)
+
+[sub_resource type="CylinderShape3D" id="Shape_wheel"]
+height = 0.24
+radius = 0.38
+
+[sub_resource type="CylinderMesh" id="Mesh_wheel"]
+material = SubResource("Mat_tire")
+top_radius = 0.38
+bottom_radius = 0.38
+height = 0.24
+
+[sub_resource type="CylinderMesh" id="Mesh_hub"]
+material = SubResource("Mat_dark_metal")
+top_radius = 0.16
+bottom_radius = 0.16
+height = 0.28
+
+[node name="Wheelbarrow" type="Node3D"]
+script = ExtResource("1_wb")
+
+[node name="WheelbarrowBody" type="RigidBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.86, 0)
+collision_layer = 4
+collision_mask = 7
+mass = 5.5
+physics_material_override = SubResource("PhysMat_tray")
+linear_damp = 0.35
+angular_damp = 1.6
+
+[node name="FloorCol" type="CollisionShape3D" parent="WheelbarrowBody"]
+shape = SubResource("Shape_floor")
+
+[node name="FloorMesh" type="MeshInstance3D" parent="WheelbarrowBody"]
+mesh = SubResource("Mesh_floor")
+
+[node name="LeftWallCol" type="CollisionShape3D" parent="WheelbarrowBody"]
+transform = Transform3D(0.965926, -0.258819, 0, 0.258819, 0.965926, 0, 0, 0, 1, -0.78, 0.3, 0)
+shape = SubResource("Shape_sidewall")
+
+[node name="LeftWallMesh" type="MeshInstance3D" parent="WheelbarrowBody"]
+transform = Transform3D(0.965926, -0.258819, 0, 0.258819, 0.965926, 0, 0, 0, 1, -0.78, 0.3, 0)
+mesh = SubResource("Mesh_sidewall")
+
+[node name="RightWallCol" type="CollisionShape3D" parent="WheelbarrowBody"]
+transform = Transform3D(0.965926, 0.258819, 0, -0.258819, 0.965926, 0, 0, 0, 1, 0.78, 0.3, 0)
+shape = SubResource("Shape_sidewall")
+
+[node name="RightWallMesh" type="MeshInstance3D" parent="WheelbarrowBody"]
+transform = Transform3D(0.965926, 0.258819, 0, -0.258819, 0.965926, 0, 0, 0, 1, 0.78, 0.3, 0)
+mesh = SubResource("Mesh_sidewall")
+
+[node name="BackStopWallCol" type="CollisionShape3D" parent="WheelbarrowBody"]
+transform = Transform3D(1, 0, 0, 0, 0.939693, -0.34202, 0, 0.34202, 0.939693, 0, 0.28, 0.95)
+shape = SubResource("Shape_frontwall")
+
+[node name="BackStopWallMesh" type="MeshInstance3D" parent="WheelbarrowBody"]
+transform = Transform3D(1, 0, 0, 0, 0.939693, -0.34202, 0, 0.34202, 0.939693, 0, 0.28, 0.95)
+mesh = SubResource("Mesh_frontwall")
+
+[node name="FrontLipCol" type="CollisionShape3D" parent="WheelbarrowBody"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.14, -0.92)
+shape = SubResource("Shape_backlip")
+
+[node name="FrontLipMesh" type="MeshInstance3D" parent="WheelbarrowBody"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.14, -0.92)
+mesh = SubResource("Mesh_backlip")
+
+[node name="LeftHandleCol" type="CollisionShape3D" parent="WheelbarrowBody"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.5, -0.1, -0.82)
+shape = SubResource("Shape_handle")
+
+[node name="LeftHandleMesh" type="MeshInstance3D" parent="WheelbarrowBody"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.5, -0.1, -0.82)
+mesh = SubResource("Mesh_handle")
+
+[node name="RightHandleCol" type="CollisionShape3D" parent="WheelbarrowBody"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, -0.1, -0.82)
+shape = SubResource("Shape_handle")
+
+[node name="RightHandleMesh" type="MeshInstance3D" parent="WheelbarrowBody"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.5, -0.1, -0.82)
+mesh = SubResource("Mesh_handle")
+
+[node name="LeftKickstandCol" type="CollisionShape3D" parent="WheelbarrowBody"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.48, -0.48, -0.55)
+shape = SubResource("Shape_leg")
+
+[node name="LeftKickstandMesh" type="MeshInstance3D" parent="WheelbarrowBody"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.48, -0.48, -0.55)
+mesh = SubResource("Mesh_leg")
+
+[node name="RightKickstandCol" type="CollisionShape3D" parent="WheelbarrowBody"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.48, -0.48, -0.55)
+shape = SubResource("Shape_leg")
+
+[node name="RightKickstandMesh" type="MeshInstance3D" parent="WheelbarrowBody"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.48, -0.48, -0.55)
+mesh = SubResource("Mesh_leg")
+
+[node name="CradleArea" type="Area3D" parent="WheelbarrowBody"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 0)
+collision_layer = 0
+collision_mask = 2
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="WheelbarrowBody/CradleArea"]
+shape = SubResource("Shape_cradle")
+
+[node name="Wheel" type="RigidBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.38, 0.72)
+collision_layer = 4
+collision_mask = 1
+mass = 2.0
+physics_material_override = SubResource("PhysMat_wheel")
+angular_damp = 0.25
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Wheel"]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0)
+shape = SubResource("Shape_wheel")
+
+[node name="TireMesh" type="MeshInstance3D" parent="Wheel"]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0)
+mesh = SubResource("Mesh_wheel")
+
+[node name="HubMesh" type="MeshInstance3D" parent="Wheel"]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0)
+mesh = SubResource("Mesh_hub")
+
+[node name="WheelAxleJoint" type="HingeJoint3D" parent="."]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 0, 0.38, 0.72)
+node_a = NodePath("../WheelbarrowBody")
+node_b = NodePath("../Wheel")
