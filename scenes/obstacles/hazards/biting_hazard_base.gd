@@ -32,6 +32,8 @@ enum HazardState {
 @export var bite_cooldown: float = 2.6
 @export var shake_linear_threshold: float = 11.0
 @export var shake_angular_threshold: float = 9.0
+@export var bleed_interval: float = 0.14
+@export var bleed_droplets_per_tick: int = 3
 
 const EMERGE_DURATION: float = 0.22
 const MAX_LATCH_OFFSET_DIST: float = 0.65
@@ -67,6 +69,7 @@ var _latched_body: RigidBody3D = null
 var _latch_local_xform: Transform3D = Transform3D.IDENTITY
 var _latch_elapsed: float = 0.0
 var _initial_bite_dv: float = 0.0
+var _bleed_timer: float = 0.0
 
 
 func _ready() -> void:
@@ -302,6 +305,14 @@ func _step_latched(delta: float) -> void:
 	if next_xform.is_finite():
 		global_transform = next_xform
 
+	# Continuously spray liquid red from the bite point until this creature detaches.
+	_bleed_timer += delta
+	if _bleed_timer >= maxf(0.05, bleed_interval):
+		_bleed_timer = 0.0
+		if _player != null and is_instance_valid(_player) and _player.has_method("spawn_red_burst"):
+			var bleed_pos := global_position if global_position.is_finite() else _latched_body.global_position
+			_player.spawn_red_burst(bleed_pos, maxi(1, bleed_droplets_per_tick), 2.3)
+
 	# Apply finite clamped downhill/lateral tug force + gentle torque wiggle.
 	var lateral_wiggle := sin(_anim_time * 11.0 + _patrol_phase) * 0.45
 	var tug_dir := Vector3(lateral_wiggle, -0.18, 0.92).normalized()
@@ -360,7 +371,13 @@ func simulate_bite_on_body(target_body: RigidBody3D) -> bool:
 	_state = HazardState.LATCHED
 	_latch_timer = latch_duration
 	_latch_elapsed = 0.0
+	_bleed_timer = 0.0
 	_set_hit_area_monitoring(false)
+
+	# Initial bite spray right at contact point!
+	if _player != null and is_instance_valid(_player) and _player.has_method("spawn_red_burst"):
+		var bite_pos := global_position if global_position.is_finite() else target_body.global_position
+		_player.spawn_red_burst(bite_pos, 8, 2.9)
 
 	# Compute clamped local offset relative to target_body so hazard hugs the limb cleanly.
 	var rel_world := global_position - target_body.global_position
