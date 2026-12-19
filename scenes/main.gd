@@ -3,6 +3,7 @@ extends Node3D
 const PrototypeManager = preload("res://scenes/player/prototypes/prototype_manager.gd")
 const ArtManagerScript = preload("res://scenes/art/art_manager.gd")
 const LevelManagerScript = preload("res://scenes/levels/level_manager.gd")
+const SkyboxLoader = preload("res://scenes/scenery/skybox_loader.gd")
 const DEFAULT_CONTROL_SCHEME_INDEX: int = 3
 
 @onready var player: Node3D = $BrokenLegPlayer
@@ -28,6 +29,7 @@ var _active_level_index: int = 0
 var _art_defaults_captured: bool = false
 var _in_respawn: bool = false
 var _duat_env: Environment = null
+var _duat_saved_dir_light: Dictionary = {}
 
 
 func _ready() -> void:
@@ -60,7 +62,9 @@ func _ready() -> void:
 		if afterlife_crossing.has_signal("player_fell_in_water"):
 			afterlife_crossing.player_fell_in_water.connect(_on_afterlife_water_fell)
 		if afterlife_crossing.has_signal("crossing_completed"):
-			afterlife_crossing.crossing_completed.connect(_respawn_from_afterlife)
+			afterlife_crossing.crossing_completed.connect(_on_afterlife_crossing_completed)
+		if afterlife_crossing.has_signal("portal_whiteout_progress"):
+			afterlife_crossing.portal_whiteout_progress.connect(_on_portal_whiteout_progress)
 		if afterlife_crossing.has_signal("water_grab_completed"):
 			afterlife_crossing.water_grab_completed.connect(_respawn_from_afterlife)
 
@@ -276,13 +280,25 @@ func _on_osiris_dialogue_changed(line: String) -> void:
 
 func _on_afterlife_water_fell(_player_pos: Vector3) -> void:
 	var msg := "SWARMED & RIPPED APART BY RIVER CREATURES!"
-	if afterlife_overlay != null and afterlife_overlay.has_method("show_death_banner"):
-		afterlife_overlay.show_death_banner(msg)
+	if afterlife_overlay != null:
+		if afterlife_overlay.has_method("set_whiteout_alpha"):
+			afterlife_overlay.set_whiteout_alpha(0.0)
+		if afterlife_overlay.has_method("show_death_banner"):
+			afterlife_overlay.show_death_banner(msg)
 	if hud != null and hud.has_method("show_transient_alert"):
 		hud.show_transient_alert(msg)
 
 
-func _respawn_from_afterlife() -> void:
+func _on_portal_whiteout_progress(ratio: float) -> void:
+	if afterlife_overlay != null and afterlife_overlay.has_method("set_whiteout_alpha"):
+		afterlife_overlay.set_whiteout_alpha(ratio)
+
+
+func _on_afterlife_crossing_completed() -> void:
+	_respawn_from_afterlife(true)
+
+
+func _respawn_from_afterlife(fade_from_whiteout: bool = false) -> void:
 	if _in_respawn:
 		return
 	var state: int = int(player.get_player_state()) if (player != null and player.has_method("get_player_state")) else 0
@@ -292,14 +308,25 @@ func _respawn_from_afterlife() -> void:
 
 	_in_respawn = true
 
-	# 1. Hide AfterlifeOverlay & reset/disable AfterlifeCrossing.
-	if afterlife_overlay != null and afterlife_overlay.has_method("hide_overlay"):
-		afterlife_overlay.hide_overlay()
+	# 1. Hide AfterlifeOverlay (or hold blinding whiteout for smooth fade-out) & reset/disable AfterlifeCrossing.
+	if afterlife_overlay != null:
+		if fade_from_whiteout and afterlife_overlay.has_method("set_whiteout_alpha"):
+			afterlife_overlay.set_whiteout_alpha(1.0)
+		elif afterlife_overlay.has_method("hide_overlay"):
+			afterlife_overlay.hide_overlay()
 	if afterlife_crossing != null:
 		if afterlife_crossing.has_method("reset_crossing"):
 			afterlife_crossing.reset_crossing()
 		afterlife_crossing.visible = false
 		afterlife_crossing.process_mode = Node.PROCESS_MODE_DISABLED
+
+	# 1b. Restore pre-Duat DirectionalLight3D baseline before level/art restoration.
+	if directional_light != null and not _duat_saved_dir_light.is_empty():
+		directional_light.light_color = _duat_saved_dir_light.get("color", Color.WHITE)
+		directional_light.light_energy = float(_duat_saved_dir_light.get("energy", 1.0))
+		directional_light.shadow_enabled = bool(_duat_saved_dir_light.get("shadow_enabled", true))
+		directional_light.rotation_degrees = _duat_saved_dir_light.get("rotation_degrees", Vector3(-45.0, 28.0, 0.0))
+		_duat_saved_dir_light.clear()
 
 	# 2. Re-enable active level (custom Levels 1–10 or Level 0 Egypt SisyphusHill).
 	var restored_custom := false
@@ -330,45 +357,79 @@ func _respawn_from_afterlife() -> void:
 	if hud != null and hud.has_method("clear_transient_alerts"):
 		hud.clear_transient_alerts()
 
+	if fade_from_whiteout and afterlife_overlay != null and afterlife_overlay.has_method("play_whiteout_fade_out"):
+		afterlife_overlay.play_whiteout_fade_out(1.1)
+
 	_in_respawn = false
 
 
 func _apply_duat_environment() -> void:
 	if _duat_env == null:
-		var sky_mat := ProceduralSkyMaterial.new()
-		sky_mat.sky_top_color = Color(0.02, 0.03, 0.09, 1.0)
-		sky_mat.sky_horizon_color = Color(0.05, 0.17, 0.19, 1.0)
-		sky_mat.ground_bottom_color = Color(0.01, 0.03, 0.04, 1.0)
-		sky_mat.ground_horizon_color = Color(0.04, 0.14, 0.16, 1.0)
-		sky_mat.sun_angle_max = 12.0
-
-		var sky := Sky.new()
-		sky.sky_material = sky_mat
+		var sky := SkyboxLoader.build_layered_sky("res://assets/textures/skyboxes/duat_underworld", {
+			"sky_energy": 0.78,
+			"enable_cloud_layer": true,
+			"cloud_opacity": 0.34,
+			"cloud_uv_scale": 0.38,
+			"cloud_dome_curvature": 0.30,
+			"cloud_drift_speed": 0.0045,
+			"cloud_lit_color": Color(0.14, 0.30, 0.32),
+			"cloud_shadow_color": Color(0.015, 0.035, 0.06),
+			"cloud_silver_lining": 0.40,
+			"cloud_horizon_fade_min": 0.06,
+			"cloud_horizon_fade_max": 0.28,
+			"sun_disc_color": Color(0.62, 0.85, 0.82),
+			"sun_disc_size": 0.65,
+			"sun_disc_intensity": 0.45,
+			"mie_g": 0.78,
+			"mie_intensity": 0.08,
+			"horizon_haze_color": Color(0.03, 0.11, 0.13),
+			"horizon_haze_strength": 0.16,
+			"horizon_haze_falloff": 10.0,
+			"ground_mist_color": Color(0.03, 0.14, 0.15),
+		})
+		if sky == null:
+			var sky_mat := ProceduralSkyMaterial.new()
+			sky_mat.sky_top_color = Color(0.01, 0.015, 0.04, 1.0)
+			sky_mat.sky_horizon_color = Color(0.03, 0.10, 0.12, 1.0)
+			sky_mat.ground_bottom_color = Color(0.005, 0.015, 0.02, 1.0)
+			sky_mat.ground_horizon_color = Color(0.02, 0.08, 0.10, 1.0)
+			sky_mat.sun_angle_max = 10.0
+			sky = Sky.new()
+			sky.sky_material = sky_mat
 
 		var env := Environment.new()
 		env.background_mode = Environment.BG_SKY
 		env.sky = sky
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-		env.ambient_light_color = Color(0.16, 0.44, 0.40, 1.0)
-		env.ambient_light_energy = 0.72
+		env.ambient_light_color = Color(0.06, 0.16, 0.18, 1.0)
+		env.ambient_light_energy = 0.38
 		env.tonemap_mode = Environment.TONE_MAPPER_ACES
 		env.fog_enabled = true
-		env.fog_light_color = Color(0.06, 0.22, 0.24, 1.0)
-		env.fog_density = 0.0075
-		env.fog_aerial_perspective = 0.35
+		env.fog_light_color = Color(0.03, 0.09, 0.11, 1.0)
+		env.fog_density = 0.011
+		env.fog_sky_affect = 0.0
+		env.fog_aerial_perspective = 0.25
 		env.glow_enabled = true
-		env.glow_intensity = 0.65
-		env.glow_bloom = 0.22
+		env.glow_intensity = 0.95
+		env.glow_bloom = 0.38
+		env.glow_hdr_threshold = 0.95
 		_duat_env = env
 
 	if world_environment != null:
 		world_environment.environment = _duat_env
 
 	if directional_light != null:
-		directional_light.light_color = Color(0.62, 0.90, 0.80, 1.0)
-		directional_light.light_energy = 0.78
+		if _duat_saved_dir_light.is_empty():
+			_duat_saved_dir_light = {
+				"color": directional_light.light_color,
+				"energy": directional_light.light_energy,
+				"shadow_enabled": directional_light.shadow_enabled,
+				"rotation_degrees": directional_light.rotation_degrees,
+			}
+		directional_light.light_color = Color(0.36, 0.62, 0.60, 1.0)
+		directional_light.light_energy = 0.42
 		directional_light.shadow_enabled = true
-		directional_light.rotation_degrees = Vector3(-42.0, 28.0, 0.0)
+		directional_light.rotation_degrees = Vector3(-48.0, 28.0, 0.0)
 
 
 func _on_level_selected(index: int) -> void:

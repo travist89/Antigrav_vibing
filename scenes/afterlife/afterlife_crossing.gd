@@ -10,8 +10,10 @@ signal osiris_dialogue_changed(line: String)
 signal crossing_completed()
 signal water_grab_completed()
 signal player_fell_in_water(player_pos: Vector3)
+signal portal_whiteout_progress(ratio: float)
 
 @export var crossing_duration: float = 12.0
+@export var portal_whiteout_duration: float = 2.2
 @export var scroll_speed: float = 4.8
 @export var bank_wrap_z_min: float = -56.0
 @export var bank_wrap_z_max: float = 56.0
@@ -39,6 +41,8 @@ var _scrolling_segments: Array[Dictionary] = []
 var _bank_flame_meshes: Array[MeshInstance3D] = []
 var _underworld_gate: Node3D = null
 var _gate_portal_mat: StandardMaterial3D = null
+var _gate_portal_light: OmniLight3D = null
+var _last_whiteout_ratio: float = 0.0
 var _water_shader_mat: ShaderMaterial = null
 var _underwater_built: bool = false
 var _underwater_root: Node3D = null
@@ -86,6 +90,12 @@ func start_crossing(player: Node3D) -> void:
 
 	if is_instance_valid(_underworld_gate):
 		_underworld_gate.position.z = gate_start_z
+	if _gate_portal_mat != null:
+		_gate_portal_mat.emission_energy_multiplier = 3.5
+	if is_instance_valid(_gate_portal_light):
+		_gate_portal_light.light_energy = 3.2
+	_last_whiteout_ratio = 0.0
+	portal_whiteout_progress.emit(0.0)
 
 	_sync_osiris_to_boat()
 
@@ -124,6 +134,13 @@ func reset_crossing() -> void:
 
 	if is_instance_valid(_underworld_gate):
 		_underworld_gate.position.z = gate_start_z
+	if _gate_portal_mat != null:
+		_gate_portal_mat.emission_energy_multiplier = 3.5
+	if is_instance_valid(_gate_portal_light):
+		_gate_portal_light.light_energy = 3.2
+	if _last_whiteout_ratio > 0.0:
+		_last_whiteout_ratio = 0.0
+		portal_whiteout_progress.emit(0.0)
 
 
 func get_water_swarm() -> Node:
@@ -158,7 +175,20 @@ func _physics_process(delta: float) -> void:
 	if is_instance_valid(_underworld_gate):
 		_underworld_gate.position.z = lerpf(gate_start_z, gate_end_z, progress)
 	if _gate_portal_mat != null:
-		_gate_portal_mat.emission_energy_multiplier = 2.0 + 0.6 * sin(_scroll_time * 3.8)
+		var pulse := 0.45 * sin(_scroll_time * 4.2)
+		_gate_portal_mat.emission_energy_multiplier = lerpf(3.5, 14.0, pow(progress, 1.6)) + pulse
+	if is_instance_valid(_gate_portal_light):
+		_gate_portal_light.light_energy = lerpf(3.2, 16.0, pow(progress, 1.8))
+
+	var whiteout_span := minf(maxf(0.1, portal_whiteout_duration), duration)
+	var remaining := maxf(0.0, duration - _crossing_elapsed)
+	var whiteout_ratio := 0.0
+	if remaining <= whiteout_span:
+		var raw := clampf(1.0 - (remaining / whiteout_span), 0.0, 1.0)
+		whiteout_ratio = raw * raw * (3.0 - 2.0 * raw)
+	if whiteout_ratio > 0.0 or _last_whiteout_ratio > 0.0:
+		_last_whiteout_ratio = whiteout_ratio
+		portal_whiteout_progress.emit(whiteout_ratio)
 
 	# Fallback Torso-only water check (with brief spawn grace so teleporting onto the boat never false-triggers).
 	var torso := _get_player_torso()
@@ -174,6 +204,8 @@ func _physics_process(delta: float) -> void:
 	if _crossing_elapsed >= duration:
 		_crossing_completed = true
 		_crossing_active = false
+		_last_whiteout_ratio = 1.0
+		portal_whiteout_progress.emit(1.0)
 		crossing_completed.emit()
 
 
@@ -193,6 +225,9 @@ func _trigger_water_grab() -> void:
 	if _water_grabbed or _crossing_completed or not _crossing_active:
 		return
 	_water_grabbed = true
+	if _last_whiteout_ratio > 0.0:
+		_last_whiteout_ratio = 0.0
+		portal_whiteout_progress.emit(0.0)
 
 	var torso := _get_player_torso()
 	var fell_pos := torso.global_position if is_instance_valid(torso) else global_position
@@ -384,9 +419,10 @@ func _set_underwater_fog(submerged: bool) -> void:
 		we.environment.fog_density = 0.045
 		we.environment.ambient_light_color = Color(0.10, 0.38, 0.36, 1.0)
 	else:
-		we.environment.fog_light_color = Color(0.06, 0.22, 0.24, 1.0)
-		we.environment.fog_density = 0.0075
-		we.environment.ambient_light_color = Color(0.16, 0.44, 0.40, 1.0)
+		we.environment.fog_light_color = Color(0.03, 0.09, 0.11, 1.0)
+		we.environment.fog_density = 0.011
+		we.environment.fog_sky_affect = 0.0
+		we.environment.ambient_light_color = Color(0.06, 0.16, 0.18, 1.0)
 
 
 func _build_scrolling_river_world() -> void:
@@ -614,30 +650,30 @@ func _build_underworld_gate(gate: Node3D, mats: Dictionary) -> void:
 		_add_mesh(gate, wing_tier_top, mats["gold"], Vector3(side * 4.4, 12.8, 1.48), Vector3(0.0, 0.0, side * -5.0), "GateSunWingTop")
 		_add_mesh(gate, wing_tier_low, mats["lapis"], Vector3(side * 3.9, 12.15, 1.44), Vector3(0.0, 0.0, side * -7.0), "GateSunWingLapis")
 
-	# Shimmering cyan-emerald Duat Portal veil inside the 16.8m-wide archway.
+	# Blinding, radiant pure-white heavenly rebirth portal inside the 16.8m-wide archway.
 	var portal_mat := StandardMaterial3D.new()
-	portal_mat.albedo_color = Color(0.18, 0.94, 0.88, 0.36)
-	portal_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	portal_mat.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
 	portal_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	portal_mat.emission_enabled = true
-	portal_mat.emission = Color(0.16, 0.92, 0.86, 1.0)
-	portal_mat.emission_energy_multiplier = 2.1
+	portal_mat.emission = Color(1.0, 0.99, 0.96, 1.0)
+	portal_mat.emission_energy_multiplier = 3.5
 	_gate_portal_mat = portal_mat
 
 	var portal_plane := BoxMesh.new()
 	portal_plane.size = Vector3(16.8, 11.4, 0.14)
 	_add_mesh(gate, portal_plane, portal_mat, Vector3(0.0, 5.6, 0.0), Vector3.ZERO, "DuatPortalVeil")
 
-	# Shadow-free beacon OmniLight3D illuminating the gate archway.
+	# Radiant white beacon OmniLight3D illuminating the gate archway and brightening on approach.
 	var gate_light := OmniLight3D.new()
 	gate_light.name = "GatePortalLight"
 	gate_light.position = Vector3(0.0, 7.2, 2.5)
-	gate_light.light_color = Color(0.28, 0.96, 0.88, 1.0)
-	gate_light.light_energy = 2.4
-	gate_light.omni_range = 24.0
-	gate_light.omni_attenuation = 1.15
+	gate_light.light_color = Color(1.0, 0.99, 0.96, 1.0)
+	gate_light.light_energy = 3.2
+	gate_light.omni_range = 32.0
+	gate_light.omni_attenuation = 1.0
 	gate_light.shadow_enabled = false
 	gate.add_child(gate_light)
+	_gate_portal_light = gate_light
 
 
 func _reset_scrolling_segments() -> void:

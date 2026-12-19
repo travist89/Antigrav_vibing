@@ -699,30 +699,53 @@ func spawn_slip_zone(z: float, slide_force: float = 26.0) -> Node3D:
 	return slip
 
 
+const SkyboxLoader = preload("res://scenes/scenery/skybox_loader.gd")
+
+
 func apply_sky_environment(world_env: WorldEnvironment, sun: DirectionalLight3D, cfg: Dictionary) -> void:
 	if _level_env == null:
-		var sky_mat := ProceduralSkyMaterial.new()
-		sky_mat.sky_top_color = cfg.get("sky_top", Color(0.18, 0.45, 0.85))
-		sky_mat.sky_horizon_color = cfg.get("sky_horizon", Color(0.68, 0.82, 0.94))
-		sky_mat.ground_bottom_color = cfg.get("ground_bottom", Color(0.18, 0.22, 0.20))
-		sky_mat.ground_horizon_color = cfg.get("ground_horizon", Color(0.48, 0.56, 0.58))
-		sky_mat.sun_angle_max = float(cfg.get("sun_angle_max", 22.0))
-		sky_mat.energy_multiplier = float(cfg.get("sky_energy", 1.1))
+		var sky: Sky = null
+		var skybox_dir: String = str(cfg.get("skybox_dir", ""))
+		if not skybox_dir.is_empty():
+			sky = SkyboxLoader.build_layered_sky(skybox_dir, cfg)
 
-		var sky := Sky.new()
-		sky.sky_material = sky_mat
+		var using_cubemap := sky != null
+		if sky == null:
+			var sky_mat := ProceduralSkyMaterial.new()
+			sky_mat.sky_top_color = cfg.get("sky_top", Color(0.18, 0.45, 0.85))
+			sky_mat.sky_horizon_color = cfg.get("sky_horizon", Color(0.68, 0.82, 0.94))
+			sky_mat.ground_bottom_color = cfg.get("ground_bottom", Color(0.18, 0.22, 0.20))
+			sky_mat.ground_horizon_color = cfg.get("ground_horizon", Color(0.48, 0.56, 0.58))
+			sky_mat.sun_angle_max = float(cfg.get("sun_angle_max", 22.0))
+			sky_mat.energy_multiplier = float(cfg.get("sky_energy", 1.1))
+			sky = Sky.new()
+			sky.sky_material = sky_mat
 
 		var env := Environment.new()
 		env.background_mode = Environment.BG_SKY
 		env.sky = sky
-		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		env.sky_rotation = Vector3(
+			deg_to_rad(float(cfg.get("sky_pitch_deg", 0.0))),
+			deg_to_rad(float(cfg.get("sky_yaw_deg", 0.0))),
+			0.0
+		)
+		if using_cubemap:
+			env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+			env.ambient_light_sky_contribution = float(cfg.get("ambient_sky_contrib", 0.82))
+			env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+		else:
+			env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_color = cfg.get("ambient_color", Color(0.55, 0.62, 0.72))
 		env.ambient_light_energy = float(cfg.get("ambient_energy", 0.65))
 		env.tonemap_mode = Environment.TONE_MAPPER_ACES
 		env.fog_enabled = bool(cfg.get("fog_enabled", true))
+		env.fog_mode = Environment.FOG_MODE_DEPTH if using_cubemap else Environment.FOG_MODE_EXPONENTIAL
 		env.fog_light_color = cfg.get("fog_color", Color(0.66, 0.76, 0.86))
 		env.fog_density = float(cfg.get("fog_density", 0.0022))
-		env.fog_aerial_perspective = float(cfg.get("fog_aerial", 0.45))
+		env.fog_depth_begin = float(cfg.get("fog_depth_begin", 55.0))
+		env.fog_depth_end = float(cfg.get("fog_depth_end", 620.0))
+		env.fog_sky_affect = 0.0 if using_cubemap else 1.0
+		env.fog_aerial_perspective = float(cfg.get("fog_aerial", 0.35))
 		env.glow_enabled = bool(cfg.get("glow_enabled", true))
 		env.glow_intensity = float(cfg.get("glow_intensity", 0.55))
 		env.glow_bloom = float(cfg.get("glow_bloom", 0.16))
@@ -736,6 +759,72 @@ func apply_sky_environment(world_env: WorldEnvironment, sun: DirectionalLight3D,
 		sun.light_energy = float(cfg.get("sun_energy", 1.35))
 		sun.shadow_enabled = true
 		sun.rotation_degrees = cfg.get("sun_rot_deg", Vector3(-38.0, 28.0, 0.0))
+
+	if bool(cfg.get("blur_below_horizon", true)):
+		_ensure_ground_mist_particles(cfg)
+
+
+const GROUND_MIST_SEA_SHADER := preload("res://scenes/scenery/ground_mist_sea.gdshader")
+
+
+func _ensure_ground_mist_particles(cfg: Dictionary) -> void:
+	if get_node_or_null("GroundMistSeaRoot") != null:
+		return
+	var mist_root := Node3D.new()
+	mist_root.name = "GroundMistSeaRoot"
+	add_child(mist_root)
+
+	var mist_col: Color = cfg.get("ground_mist_color", cfg.get("fog_color", Color(0.75, 0.82, 0.88)))
+	var lit_col: Color = mist_col.lerp(Color(1.0, 0.98, 0.95), 0.32)
+	var shadow_col: Color = mist_col.darkened(0.36)
+
+	# 1. Upper 4-slice parallax volumetric cloud-mist deck at y = -7.2 (zero JPEG cutouts, soft proximity fade!).
+	var upper_mesh := PlaneMesh.new()
+	upper_mesh.size = Vector2(1200.0, 1200.0)
+	upper_mesh.subdivide_width = 56
+	upper_mesh.subdivide_depth = 56
+	var upper_mat := ShaderMaterial.new()
+	upper_mat.shader = GROUND_MIST_SEA_SHADER
+	upper_mat.set_shader_parameter("mist_color_lit", lit_col)
+	upper_mat.set_shader_parameter("mist_color_shadow", shadow_col)
+	upper_mat.set_shader_parameter("mist_opacity", 0.82)
+	upper_mat.set_shader_parameter("mist_scale", 0.012)
+	upper_mat.set_shader_parameter("mist_speed", 0.018)
+	upper_mat.set_shader_parameter("wave_height", 1.15)
+	upper_mat.set_shader_parameter("parallax_depth", 7.0)
+	upper_mat.set_shader_parameter("proximity_fade_distance", 20.0)
+	upper_mat.set_shader_parameter("start_clear_radius", 14.0)
+	var upper_sea := MeshInstance3D.new()
+	upper_sea.name = "GroundMistUpperDeck"
+	upper_sea.mesh = upper_mesh
+	upper_sea.material_override = upper_mat
+	upper_sea.position = Vector3(0.0, -7.2, -220.0)
+	upper_sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mist_root.add_child(upper_sea)
+
+	# 2. Deeper counter-flowing volumetric mist sea at y = -15.5 for rich abyssal depth.
+	var lower_mesh := PlaneMesh.new()
+	lower_mesh.size = Vector2(1240.0, 1240.0)
+	lower_mesh.subdivide_width = 36
+	lower_mesh.subdivide_depth = 36
+	var lower_mat := ShaderMaterial.new()
+	lower_mat.shader = GROUND_MIST_SEA_SHADER
+	lower_mat.set_shader_parameter("mist_color_lit", mist_col)
+	lower_mat.set_shader_parameter("mist_color_shadow", shadow_col.darkened(0.26))
+	lower_mat.set_shader_parameter("mist_opacity", 0.94)
+	lower_mat.set_shader_parameter("mist_scale", 0.008)
+	lower_mat.set_shader_parameter("mist_speed", -0.011)
+	lower_mat.set_shader_parameter("wave_height", 1.55)
+	lower_mat.set_shader_parameter("parallax_depth", 9.0)
+	lower_mat.set_shader_parameter("proximity_fade_distance", 16.0)
+	lower_mat.set_shader_parameter("start_clear_radius", 6.0)
+	var lower_sea := MeshInstance3D.new()
+	lower_sea.name = "GroundMistLowerDeck"
+	lower_sea.mesh = lower_mesh
+	lower_sea.material_override = lower_mat
+	lower_sea.position = Vector3(0.0, -15.5, -220.0)
+	lower_sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mist_root.add_child(lower_sea)
 
 
 func make_mat(
