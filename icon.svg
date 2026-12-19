@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <rect width="128" height="128" rx="22" fill="#23293a"/>
+  <path d="M 8 118 L 118 42 L 118 118 Z" fill="#4b6b43"/>
+  <!-- Stubby body -->
+  <circle cx="42" cy="48" r="13" fill="#ffb88c"/>
+  <rect x="31" y="59" width="22" height="22" rx="10" fill="#e86f3d"/>
+  <!-- Tiny normal left leg -->
+  <rect x="33" y="79" width="7" height="13" rx="3" fill="#3a4c6e"/>
+  <!-- Absurdly huge broken cast leg -->
+  <g transform="rotate(24 52 76)">
+    <rect x="48" y="62" width="38" height="22" rx="10" fill="#f2d3c2"/>
+    <rect x="74" y="54" width="44" height="30" rx="10" fill="#f5f3ea" stroke="#d94f4f" stroke-width="4"/>
+  </g>
+</svg>

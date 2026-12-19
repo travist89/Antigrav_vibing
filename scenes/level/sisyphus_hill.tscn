@@ -1,0 +1,225 @@
+[gd_scene load_steps=22 format=3]
+
+[ext_resource type="Script" path="res://scenes/level/sisyphus_hill.gd" id="1_hill"]
+
+[sub_resource type="PhysicsMaterial" id="PhysicsMaterial_ground"]
+friction = 0.85
+
+[sub_resource type="StandardMaterial3D" id="Mat_grass"]
+albedo_color = Color(0.32, 0.56, 0.28, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="Mat_dirt"]
+albedo_color = Color(0.56, 0.44, 0.31, 1)
+roughness = 0.95
+
+[sub_resource type="StandardMaterial3D" id="Mat_rock"]
+albedo_color = Color(0.44, 0.45, 0.48, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="Mat_gold"]
+albedo_color = Color(0.95, 0.78, 0.2, 1)
+metallic = 0.35
+roughness = 0.35
+
+[sub_resource type="StandardMaterial3D" id="Mat_flag"]
+albedo_color = Color(0.92, 0.2, 0.22, 1)
+roughness = 0.6
+
+[sub_resource type="BoxShape3D" id="Shape_pad"]
+size = Vector3(14, 2, 12)
+
+[sub_resource type="BoxMesh" id="Mesh_pad"]
+material = SubResource("Mat_grass")
+size = Vector3(14, 2, 12)
+
+[sub_resource type="BoxShape3D" id="Shape_ramp1"]
+size = Vector3(11, 2, 18)
+
+[sub_resource type="BoxMesh" id="Mesh_ramp1"]
+material = SubResource("Mat_dirt")
+size = Vector3(11, 2, 18)
+
+[sub_resource type="BoxShape3D" id="Shape_step"]
+size = Vector3(10, 0.75, 2.2)
+
+[sub_resource type="BoxMesh" id="Mesh_step"]
+material = SubResource("Mat_rock")
+size = Vector3(10, 0.75, 2.2)
+
+[sub_resource type="BoxShape3D" id="Shape_ramp2"]
+size = Vector3(9.5, 2, 22)
+
+[sub_resource type="BoxMesh" id="Mesh_ramp2"]
+material = SubResource("Mat_dirt")
+size = Vector3(9.5, 2, 22)
+
+[sub_resource type="BoxShape3D" id="Shape_shelf"]
+size = Vector3(10, 2, 8)
+
+[sub_resource type="BoxMesh" id="Mesh_shelf"]
+material = SubResource("Mat_grass")
+size = Vector3(10, 2, 8)
+
+[sub_resource type="BoxShape3D" id="Shape_ramp3"]
+size = Vector3(8.5, 2, 22)
+
+[sub_resource type="BoxMesh" id="Mesh_ramp3"]
+material = SubResource("Mat_rock")
+size = Vector3(8.5, 2, 22)
+
+[sub_resource type="SphereShape3D" id="Shape_boulder"]
+radius = 0.95
+
+[sub_resource type="SphereMesh" id="Mesh_boulder"]
+material = SubResource("Mat_rock")
+radius = 0.95
+height = 1.9
+
+[sub_resource type="BoxShape3D" id="Shape_summit"]
+size = Vector3(11, 2, 10)
+
+[sub_resource type="BoxMesh" id="Mesh_summit"]
+material = SubResource("Mat_gold")
+size = Vector3(11, 2, 10)
+
+[sub_resource type="CylinderMesh" id="Mesh_pole"]
+material = SubResource("Mat_rock")
+top_radius = 0.08
+bottom_radius = 0.08
+height = 4.5
+
+[sub_resource type="BoxMesh" id="Mesh_banner"]
+material = SubResource("Mat_flag")
+size = Vector3(1.8, 0.9, 0.08)
+
+[sub_resource type="BoxShape3D" id="Shape_summit_trigger"]
+size = Vector3(9, 4, 8)
+
+[node name="SisyphusHill" type="Node3D"]
+script = ExtResource("1_hill")
+
+[node name="StartPad" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1, 1)
+physics_material_override = SubResource("PhysicsMaterial_ground")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="StartPad"]
+shape = SubResource("Shape_pad")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="StartPad"]
+mesh = SubResource("Mesh_pad")
+
+[node name="Ramp1_Warmup" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.970296, -0.241922, 0, 0.241922, 0.970296, 0, 1.15, -13.5)
+physics_material_override = SubResource("PhysicsMaterial_ground")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Ramp1_Warmup"]
+shape = SubResource("Shape_ramp1")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Ramp1_Warmup"]
+mesh = SubResource("Mesh_ramp1")
+
+[node name="LedgeStep1" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.275, -22.8)
+physics_material_override = SubResource("PhysicsMaterial_ground")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="LedgeStep1"]
+shape = SubResource("Shape_step")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="LedgeStep1"]
+mesh = SubResource("Mesh_step")
+
+[node name="LedgeStep2" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4.775, -25.0)
+physics_material_override = SubResource("PhysicsMaterial_ground")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="LedgeStep2"]
+shape = SubResource("Shape_step")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="LedgeStep2"]
+mesh = SubResource("Mesh_step")
+
+[node name="Ramp2_Struggle" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.939693, -0.34202, 0, 0.34202, 0.939693, 0, 7.92, -36.48)
+physics_material_override = SubResource("PhysicsMaterial_ground")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Ramp2_Struggle"]
+shape = SubResource("Shape_ramp2")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Ramp2_Struggle"]
+mesh = SubResource("Mesh_ramp2")
+
+[node name="Boulder1" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.1, 7.65, -32.0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Boulder1"]
+shape = SubResource("Shape_boulder")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Boulder1"]
+mesh = SubResource("Mesh_boulder")
+
+[node name="Boulder2" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.0, 10.55, -40.0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Boulder2"]
+shape = SubResource("Shape_boulder")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Boulder2"]
+mesh = SubResource("Mesh_boulder")
+
+[node name="HalfwayShelf" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 11.6, -50.2)
+physics_material_override = SubResource("PhysicsMaterial_ground")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HalfwayShelf"]
+shape = SubResource("Shape_shelf")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="HalfwayShelf"]
+mesh = SubResource("Mesh_shelf")
+
+[node name="Ramp3_SisyphusWall" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.906308, -0.422618, 0, 0.422618, 0.906308, 0, 16.29, -64.19)
+physics_material_override = SubResource("PhysicsMaterial_ground")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Ramp3_SisyphusWall"]
+shape = SubResource("Shape_ramp3")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Ramp3_SisyphusWall"]
+mesh = SubResource("Mesh_ramp3")
+
+[node name="Boulder3" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.5, 17.6, -64.0)
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Boulder3"]
+shape = SubResource("Shape_boulder")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Boulder3"]
+mesh = SubResource("Mesh_boulder")
+
+[node name="SummitPad" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 20.85, -78.4)
+physics_material_override = SubResource("PhysicsMaterial_ground")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="SummitPad"]
+shape = SubResource("Shape_summit")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="SummitPad"]
+mesh = SubResource("Mesh_summit")
+
+[node name="FlagPole" type="MeshInstance3D" parent="SummitPad"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.25, -2.5)
+mesh = SubResource("Mesh_pole")
+
+[node name="FlagBanner" type="MeshInstance3D" parent="SummitPad/FlagPole"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.95, 1.65, 0)
+mesh = SubResource("Mesh_banner")
+
+[node name="SummitArea" type="Area3D" parent="SummitPad"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.5, 0)
+collision_layer = 0
+collision_mask = 2
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="SummitPad/SummitArea"]
+shape = SubResource("Shape_summit_trigger")
+
+[connection signal="body_entered" from="SummitPad/SummitArea" to="." method="_on_summit_area_body_entered"]
