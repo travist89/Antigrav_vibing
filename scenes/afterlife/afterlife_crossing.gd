@@ -160,9 +160,9 @@ func _physics_process(delta: float) -> void:
 	if _gate_portal_mat != null:
 		_gate_portal_mat.emission_energy_multiplier = 2.0 + 0.6 * sin(_scroll_time * 3.8)
 
-	# Fallback Torso-only water check (never triggers from dangling third leg while Torso is on deck).
+	# Fallback Torso-only water check (with brief spawn grace so teleporting onto the boat never false-triggers).
 	var torso := _get_player_torso()
-	if is_instance_valid(torso):
+	if _crossing_elapsed >= 0.75 and is_instance_valid(torso):
 		var water_world_y := global_position.y
 		var over_deck := false
 		if is_instance_valid(boat) and boat.has_method("is_point_over_deck"):
@@ -178,7 +178,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _on_water_hazard_body_entered(body: Node3D) -> void:
-	if not _crossing_active or _water_grabbed or _crossing_completed:
+	if not _crossing_active or _water_grabbed or _crossing_completed or _crossing_elapsed < 0.75:
 		return
 	var torso := _get_player_torso()
 	# CRITICAL: Trigger ONLY on player.torso, never from a dangling GiantThigh/BrokenShin/GiantFoot.
