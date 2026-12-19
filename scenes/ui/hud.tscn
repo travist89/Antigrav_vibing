@@ -42,12 +42,21 @@ anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -180.0
-offset_top = -92.0
-offset_right = 180.0
-offset_bottom = -20.0
+offset_left = -280.0
+offset_top = -124.0
+offset_right = 280.0
+offset_bottom = -18.0
 grow_horizontal = 2
 grow_vertical = 0
+
+[node name="AlertLabel" type="Label" parent="HeaveContainer"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.45, 0.22, 1)
+theme_override_font_sizes/font_size = 18
+horizontal_alignment = 1
+text = ""
 
 [node name="BraceLabel" type="Label" parent="HeaveContainer"]
 unique_name_in_owner = true
@@ -59,6 +68,7 @@ text = "BRACING (ANCHORED + EXTRA PULL)"
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.42, 0.95, 0.48, 1)
+theme_override_font_sizes/font_size = 15
 horizontal_alignment = 1
 text = "THIRD LEG CRADLED IN WHEELBARROW!"
 
@@ -80,17 +90,18 @@ anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 18.0
-offset_top = -152.0
-offset_right = 335.0
+offset_top = -170.0
+offset_right = 345.0
 offset_bottom = -18.0
 grow_vertical = 0
 
 [node name="ControlsLabel" type="Label" parent="ControlsPanel"]
 layout_mode = 2
-text = "LMB Click & Drag: Grab Third Leg OR Wheelbarrow
-WASD: Crawl Stubby Body / Push Wheelbarrow
-SHIFT: Brace / Anchor (Stronger Pull!)
-SPACE: Quick Heave  |  Q / E: Whip Leg
+text = "LMB Click & Drag: Grab Third Leg OR Tool
+F: Load / Unload Wheelbarrow Power-Up!
+WASD: Crawl / Drive Powered Wheelbarrow
+SPACE: Turbo Surge (Docked) / Quick Heave
+SHIFT: Brace  |  Q / E: Whip Leg
 RMB Drag + Scroll: Orbit & Zoom Camera
 R: Respawn Player & Wheelbarrows"
 
