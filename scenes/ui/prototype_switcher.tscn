@@ -1,0 +1,113 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scenes/ui/prototype_switcher.gd" id="1_switcher"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
+content_margin_left = 12.0
+content_margin_top = 10.0
+content_margin_right = 12.0
+content_margin_bottom = 12.0
+bg_color = Color(0.08, 0.09, 0.12, 0.84)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.88, 0.72, 0.28, 0.85)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[node name="PrototypeSwitcher" type="CanvasLayer"]
+layer = 10
+script = ExtResource("1_switcher")
+
+[node name="PrototypePanel" type="PanelContainer" parent="."]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -286.0
+offset_top = 18.0
+offset_right = -18.0
+offset_bottom = 326.0
+grow_horizontal = 0
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="VBox" type="VBoxContainer" parent="PrototypePanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="TitleLabel" type="Label" parent="PrototypePanel/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.85, 0.35, 1)
+theme_override_font_sizes/font_size = 14
+horizontal_alignment = 1
+text = "GREEK PROTOTYPES [Keys 1-5]"
+
+[node name="HintLabel" type="Label" parent="PrototypePanel/VBox"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.75, 0.78, 0.84, 0.9)
+theme_override_font_sizes/font_size = 11
+horizontal_alignment = 1
+text = "Hot-swap live: [0-5] or [TAB] next"
+
+[node name="ButtonsBox" type="VBoxContainer" parent="PrototypePanel/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Btn0" type="Button" parent="PrototypePanel/VBox/ButtonsBox"]
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 13
+alignment = 0
+text = "0: Original Stubby"
+
+[node name="Btn1" type="Button" parent="PrototypePanel/VBox/ButtonsBox"]
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 13
+alignment = 0
+text = "1: Marble Greek + Pisa"
+
+[node name="Btn2" type="Button" parent="PrototypePanel/VBox/ButtonsBox"]
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 13
+alignment = 0
+text = "2: Veiny Olympian"
+
+[node name="Btn3" type="Button" parent="PrototypePanel/VBox/ButtonsBox"]
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 13
+alignment = 0
+text = "3: Spartan 300 + Pisa"
+
+[node name="Btn4" type="Button" parent="PrototypePanel/VBox/ButtonsBox"]
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 13
+alignment = 0
+text = "4: Sculpted Colossus"
+
+[node name="Btn5" type="Button" parent="PrototypePanel/VBox/ButtonsBox"]
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 13
+alignment = 0
+text = "5: Golden Demigod"
+
+[node name="Divider" type="HSeparator" parent="PrototypePanel/VBox"]
+layout_mode = 2
+
+[node name="TaglineLabel" type="Label" parent="PrototypePanel/VBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(240, 44)
+layout_mode = 2
+theme_override_colors/font_color = Color(0.88, 0.92, 0.98, 1)
+theme_override_font_sizes/font_size = 11
+autowrap_mode = 3
+text = "0. Original Stubby
+Classic stubby Sisyphus with swollen third leg."
