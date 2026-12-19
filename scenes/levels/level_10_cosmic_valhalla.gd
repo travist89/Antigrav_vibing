@@ -198,8 +198,8 @@ func _create_mascot_visual(milestone_idx: int) -> Node3D:
 	var mat_claw := make_mat(Color(0.86, 0.62, 0.18), 0.48, 0.25)
 
 	# Feet & legs resting cleanly at y = 0.0
-	add_box(root, Vector3(-0.22, 0.05, 0.12), Vector3(0.20, 0.08, 0.36), mat_claw)
-	add_box(root, Vector3(0.22, 0.05, 0.12), Vector3(0.20, 0.08, 0.36), mat_claw)
+	add_beveled_box(root, Vector3(-0.22, 0.05, 0.12), Vector3(0.20, 0.08, 0.36), mat_claw, Vector3.ZERO, 0.025, "organic")
+	add_beveled_box(root, Vector3(0.22, 0.05, 0.12), Vector3(0.20, 0.08, 0.36), mat_claw, Vector3.ZERO, 0.025, "organic")
 	add_cylinder(root, Vector3(-0.22, 0.24, 0.04), 0.06, 0.07, 0.36, mat_claw)
 	add_cylinder(root, Vector3(0.22, 0.24, 0.04), 0.06, 0.07, 0.36, mat_claw)
 
@@ -210,13 +210,13 @@ func _create_mascot_visual(milestone_idx: int) -> Node3D:
 	# Expressive raised raven wings on left & right with glowing cyan feather tips
 	add_capsule(root, Vector3(-0.62, 0.94, -0.02), 0.20, 0.76, mat_wing_sheen, Vector3(12.0, 0.0, 32.0))
 	add_capsule(root, Vector3(0.62, 0.94, -0.02), 0.20, 0.76, mat_wing_sheen, Vector3(12.0, 0.0, -32.0))
-	add_box(root, Vector3(-0.82, 0.74, -0.10), Vector3(0.08, 0.28, 0.16), mat_cyan_rune, Vector3(12.0, 0.0, 34.0))
-	add_box(root, Vector3(0.82, 0.74, -0.10), Vector3(0.08, 0.28, 0.16), mat_cyan_rune, Vector3(12.0, 0.0, -34.0))
+	add_beveled_box(root, Vector3(-0.82, 0.74, -0.10), Vector3(0.08, 0.28, 0.16), mat_cyan_rune, Vector3(12.0, 0.0, 34.0), 0.02, "rune")
+	add_beveled_box(root, Vector3(0.82, 0.74, -0.10), Vector3(0.08, 0.28, 0.16), mat_cyan_rune, Vector3(12.0, 0.0, -34.0), 0.02, "rune")
 
 	# Fanned raven tail feathers extending backward (-Z)
-	add_box(root, Vector3(0.0, 0.56, -0.72), Vector3(0.26, 0.07, 0.62), mat_obsidian, Vector3(18.0, 0.0, 0.0))
-	add_box(root, Vector3(-0.24, 0.58, -0.68), Vector3(0.22, 0.07, 0.56), mat_wing_sheen, Vector3(16.0, 22.0, -8.0))
-	add_box(root, Vector3(0.24, 0.58, -0.68), Vector3(0.22, 0.07, 0.56), mat_wing_sheen, Vector3(16.0, -22.0, 8.0))
+	add_beveled_box(root, Vector3(0.0, 0.56, -0.72), Vector3(0.26, 0.07, 0.62), mat_obsidian, Vector3(18.0, 0.0, 0.0), 0.02, "organic")
+	add_beveled_box(root, Vector3(-0.24, 0.58, -0.68), Vector3(0.22, 0.07, 0.56), mat_wing_sheen, Vector3(16.0, 22.0, -8.0), 0.02, "organic")
+	add_beveled_box(root, Vector3(0.24, 0.58, -0.68), Vector3(0.22, 0.07, 0.56), mat_wing_sheen, Vector3(16.0, -22.0, 8.0), 0.02, "organic")
 
 	# Sleek raven head (y = 1.66) + golden beak (+Z) + glowing cyan rune-bright eyes
 	add_sphere(root, Vector3(0.0, 1.64, 0.10), 0.36, mat_obsidian, Vector3(0.98, 0.95, 1.02))
@@ -224,21 +224,22 @@ func _create_mascot_visual(milestone_idx: int) -> Node3D:
 	add_sphere(root, Vector3(-0.18, 1.68, 0.38), 0.09, mat_cyan_rune)
 	add_sphere(root, Vector3(0.18, 1.68, 0.38), 0.09, mat_cyan_rune)
 
-	# Cute Viking horned iron helmet atop Huginn's head
+	# Cute Viking horned iron helmet atop Huginn's head with curved Viking horns
 	add_sphere(root, Vector3(0.0, 1.90, 0.08), 0.34, mat_iron, Vector3(1.06, 0.74, 1.08))
-	add_cylinder(root, Vector3(0.0, 1.84, 0.08), 0.38, 0.38, 0.10, mat_gold)
-	add_cylinder(root, Vector3(-0.42, 2.04, 0.08), 0.03, 0.09, 0.38, mat_horn, Vector3(0.0, 0.0, 42.0))
-	add_cylinder(root, Vector3(0.42, 2.04, 0.08), 0.03, 0.09, 0.38, mat_horn, Vector3(0.0, 0.0, -42.0))
+	add_torus(root, Vector3(0.0, 1.84, 0.08), 0.35, 0.055, mat_gold, Vector3.ZERO, "metal")
+	add_horn(root, Vector3(-0.28, 1.90, 0.08), 0.085, 0.42, mat_horn, 0.42, Vector3(0.0, 0.0, 48.0), "organic")
+	add_horn(root, Vector3(0.28, 1.90, 0.08), 0.085, 0.42, mat_horn, 0.42, Vector3(0.0, 0.0, -48.0), "organic")
 
-	# Glowing mini golden Viking round shield strapped to Huginn's back (-Z)
-	add_cylinder(root, Vector3(0.0, 1.00, -0.58), 0.36, 0.36, 0.09, mat_gold, Vector3(90.0, 0.0, 0.0))
+	# Glowing mini golden Viking round shield with torus rim strapped to Huginn's back (-Z)
+	add_cylinder(root, Vector3(0.0, 1.00, -0.58), 0.34, 0.34, 0.09, mat_gold, Vector3(90.0, 0.0, 0.0))
+	add_torus(root, Vector3(0.0, 1.00, -0.58), 0.35, 0.045, mat_iron, Vector3(90.0, 0.0, 0.0), "metal")
 	add_sphere(root, Vector3(0.0, 1.00, -0.65), 0.13, mat_cyan_rune, Vector3(1.0, 1.0, 0.55))
 
-	# Milestone progression flair: glowing rune gem / summit golden halo crest!
+	# Milestone progression flair: glowing rune gem / summit golden torus halo crest!
 	if milestone_idx >= 3:
 		add_prism(root, Vector3(0.0, 2.22, 0.10), Vector3(0.16, 0.24, 0.16), mat_cyan_rune)
 	if milestone_idx >= 6:
-		add_cylinder(root, Vector3(0.0, 2.42, 0.08), 0.44, 0.44, 0.06, mat_gold)
+		add_torus(root, Vector3(0.0, 2.42, 0.08), 0.42, 0.05, mat_gold, Vector3.ZERO, "metal")
 
 	return root
 
@@ -261,48 +262,51 @@ func _build_milestone_landmark(milestone_idx: int, _title: String, pos: Vector3,
 	var px := path_half_width + 2.0  # 8.4m from center
 
 	if milestone_idx == 1:
-		# MIDGARD GATE: Grounded carved obsidian runestone gate with glowing cyan rune lintel
+		# MIDGARD GATE: Fluted Asgardian obsidian pillars + curved runic arch + glowing torus rune rings
 		for s: float in [-1.0, 1.0]:
 			var gy := _local_ground_y(pos, s * px, 0.0)
 			var col_bot := gy - 0.8
-			var col_top := 9.0
+			var col_top := 8.8
 			var col_h := maxf(5.0, col_top - col_bot)
 			var col_mid := (col_bot + col_top) * 0.5
-			add_box(root, Vector3(s * px, col_mid, 0.0), Vector3(1.8, col_h, 1.8), mat_obsidian)
-			add_box(root, Vector3(s * px, col_mid, 0.95), Vector3(0.45, col_h * 0.78, 0.16), mat_cyan)
-			add_box(root, Vector3(s * px, 9.4, 0.0), Vector3(2.3, 0.8, 2.3), mat_gold)
-			# Outer rune crystal seated on a grounded obsidian pedestal (zero floating!)
-			var outer_x := s * (px + 2.6)
+			add_fluted_column(root, Vector3(s * px, col_mid, 0.0), 1.05, col_h, mat_obsidian, 12, Vector3.ZERO, "stone")
+			add_beveled_box(root, Vector3(s * px, col_mid, 0.98), Vector3(0.42, col_h * 0.72, 0.18), mat_cyan, Vector3.ZERO, 0.05, "rune")
+			add_beveled_box(root, Vector3(s * px, 9.1, 0.0), Vector3(2.35, 0.85, 2.35), mat_gold, Vector3.ZERO, 0.16, "metal")
+			# Outer rune crystal seated on a sculpted cosmic asteroid pedestal + glowing rune ring
+			var outer_x := s * (px + 2.7)
 			var outer_gy := _local_ground_y(pos, outer_x, 0.0)
-			add_box(root, Vector3(outer_x, outer_gy + 1.4, 0.0), Vector3(1.6, 3.8, 1.6), mat_obsidian)
+			add_sculpted_rock(root, Vector3(outer_x, outer_gy + 1.1, 0.0), 1.45, mat_obsidian, 1 + int(s > 0.0), Vector3(1.1, 1.35, 1.1), Vector3.ZERO, "rock")
+			add_torus(root, Vector3(outer_x, outer_gy + 3.2, 0.0), 1.05, 0.14, mat_cyan, Vector3.ZERO, "rune")
 			add_prism(root, Vector3(outer_x, outer_gy + 4.8, 0.0), Vector3(1.4, 3.2, 1.4), mat_cyan)
-		# Rune capstone arch at y = 9.0m (clear height >= 8.2m)
-		add_box(root, Vector3(0.0, 9.2, 0.0), Vector3(px * 2.0 + 3.2, 1.3, 2.0), mat_obsidian)
-		add_box(root, Vector3(0.0, 9.2, 1.06), Vector3(px * 1.8, 0.38, 0.16), mat_gold)
-		add_prism(root, Vector3(0.0, 11.2, 0.0), Vector3(2.2, 2.6, 1.8), mat_cyan)
+		# Grand curved obsidian & gold runestone arch (springing at y = 8.4m, clear height >= 8.2m)
+		add_curved_arch(root, Vector3(0.0, 8.4, 0.0), px * 2.0, 3.4, 1.25, 2.0, mat_obsidian, Vector3.ZERO, "stone")
+		add_curved_arch(root, Vector3(0.0, 8.5, 0.0), px * 1.94, 3.25, 0.38, 2.22, mat_gold, Vector3.ZERO, "metal")
+		add_torus(root, Vector3(0.0, 12.1, 0.0), 1.65, 0.18, mat_cyan, Vector3(90.0, 0.0, 0.0), "rune")
+		add_prism(root, Vector3(0.0, 12.1, 0.0), Vector3(1.6, 2.2, 1.4), mat_gold)
 
 	elif milestone_idx == 2:
-		# RUNESTONE ARCH: Giant Crossed Golden Battle-Axe Arch overhead (100% clear below y = 7.2m!)
+		# RUNESTONE ARCH: Fluted Obsidian Pillars + Giant Crossed Golden Battle-Axe Arch + Glowing Rune Halo
 		for s: float in [-1.0, 1.0]:
 			var gy := _local_ground_y(pos, s * px, 0.0)
 			var col_bot := gy - 0.8
 			var col_top := 7.6
 			var col_h := maxf(4.5, col_top - col_bot)
 			var col_mid := (col_bot + col_top) * 0.5
-			add_box(root, Vector3(s * px, col_mid, 0.0), Vector3(2.0, col_h, 2.0), mat_obsidian)
-			add_box(root, Vector3(s * px, col_mid, 1.04), Vector3(0.42, col_h * 0.80, 0.14), mat_cyan)
-			add_cylinder(root, Vector3(s * px, 7.8, 0.0), 1.3, 1.4, 0.5, mat_gold)
+			add_fluted_column(root, Vector3(s * px, col_mid, 0.0), 1.12, col_h, mat_obsidian, 12, Vector3.ZERO, "stone")
+			add_beveled_box(root, Vector3(s * px, col_mid, 1.06), Vector3(0.42, col_h * 0.78, 0.16), mat_cyan, Vector3.ZERO, 0.05, "rune")
+			add_torus(root, Vector3(s * px, 7.8, 0.0), 1.32, 0.22, mat_gold, Vector3.ZERO, "metal")
 			# Giant golden battle-axe shafts springing from y = 7.8m at x = +/-8.4m and crossing at y = 11.2m
 			add_cylinder(root, Vector3(s * 3.0, 10.6, 0.0), 0.34, 0.40, 12.6, mat_gold, Vector3(0.0, 0.0, s * 62.0))
 			# Double-headed crescent axe blades crowning the arch high above (y = 12.0m..13.8m)
 			add_prism(root, Vector3(-s * 1.9, 12.8, 0.0), Vector3(3.4, 2.6, 0.45), mat_steel, Vector3(0.0, 0.0, s * 28.0))
-			add_box(root, Vector3(-s * 1.9, 12.8, 0.0), Vector3(2.2, 0.35, 0.62), mat_cyan, Vector3(0.0, 0.0, s * 28.0))
-		# Radiant rune medallion at the axe crossing (y = 12.1m)
-		add_cylinder(root, Vector3(0.0, 12.1, 0.0), 1.45, 1.45, 0.45, mat_gold, Vector3(90.0, 0.0, 0.0))
+			add_beveled_box(root, Vector3(-s * 1.9, 12.8, 0.0), Vector3(2.2, 0.35, 0.62), mat_cyan, Vector3(0.0, 0.0, s * 28.0), 0.06, "rune")
+		# Radiant rune torus halo & medallion at the axe crossing (y = 12.1m)
+		add_torus(root, Vector3(0.0, 12.1, 0.0), 1.75, 0.22, mat_gold, Vector3(90.0, 0.0, 0.0), "metal")
+		add_torus(root, Vector3(0.0, 12.1, 0.0), 1.25, 0.12, mat_cyan, Vector3(90.0, 0.0, 0.0), "rune")
 		add_sphere(root, Vector3(0.0, 12.1, 0.0), 0.72, mat_cyan)
 
 	elif milestone_idx == 3:
-		# STARLIGHT HALFWAY: Radiant 5-band Prismatic Bifrost Rainbow Arch!
+		# STARLIGHT HALFWAY: Braided 5-Band Curved Prismatic Bifrost Rainbow Arch + Fluted Asgardian Pillars!
 		var band_colors: Array[Color] = [
 			Color(0.98, 0.30, 0.44),
 			Color(0.98, 0.76, 0.22),
@@ -313,20 +317,22 @@ func _build_milestone_landmark(milestone_idx: int, _title: String, pos: Vector3,
 		for s: float in [-1.0, 1.0]:
 			var gy := _local_ground_y(pos, s * px, 0.0)
 			var col_bot := gy - 0.8
-			var col_top := 9.2
+			var col_top := 9.0
 			var col_h := maxf(5.0, col_top - col_bot)
-			add_cylinder(root, Vector3(s * px, (col_bot + col_top) * 0.5, 0.0), 0.95, 1.40, col_h, mat_obsidian)
-			add_cylinder(root, Vector3(s * px, 9.4, 0.0), 1.45, 1.15, 0.9, mat_gold)
-			add_sphere(root, Vector3(s * px, 10.6, 0.0), 0.95, mat_cyan)
-		# Five luminous Bifrost rainbow bridge bands arching cleanly at y = 8.4m..11.2m
+			add_fluted_column(root, Vector3(s * px, (col_bot + col_top) * 0.5, 0.0), 1.18, col_h, mat_gold, 14, Vector3.ZERO, "metal")
+			add_torus(root, Vector3(s * px, 9.2, 0.0), 1.38, 0.22, mat_obsidian, Vector3.ZERO, "stone")
+			add_sphere(root, Vector3(s * px, 10.4, 0.0), 0.92, mat_cyan)
+		# Five braided curved Bifrost rainbow spans arching gracefully at y = 8.0m..13.8m
 		for bi in range(band_colors.size()):
 			var bmat := make_mat(band_colors[bi], 0.16, 0.15, band_colors[bi], 1.35, 0.86)
-			var arch_y := 8.5 + float(bi) * 0.62
-			add_box(root, Vector3(0.0, arch_y, 0.0), Vector3(px * 2.0 + 1.2, 0.42, 1.4), bmat)
-		add_prism(root, Vector3(0.0, 12.6, 0.0), Vector3(2.4, 2.2, 1.6), mat_gold)
+			var arch_rise := 2.8 + float(bi) * 0.68
+			var z_braid := (float(bi) - 2.0) * 0.42
+			add_curved_arch(root, Vector3(0.0, 8.0, z_braid), px * 2.0, arch_rise, 0.42, 0.78, bmat, Vector3.ZERO, "rune")
+		add_torus(root, Vector3(0.0, 14.1, 0.0), 1.85, 0.18, mat_gold, Vector3(90.0, 0.0, 0.0), "metal")
+		add_prism(root, Vector3(0.0, 14.1, 0.0), Vector3(1.8, 2.2, 1.4), mat_gold)
 
 	elif milestone_idx == 4:
-		# LONGSHIP OVERLOOK: Twin gilded Viking Longship Prow Monuments grounded on stone cradles
+		# LONGSHIP OVERLOOK: Twin Gilded Viking Longships with Beveled Hulls & Sweeping Dragon-Prow Horns
 		var ship_x := path_half_width + 3.4  # 9.8m out on both sides
 		for s: float in [-1.0, 1.0]:
 			var sx := s * ship_x
@@ -334,47 +340,53 @@ func _build_milestone_landmark(milestone_idx: int, _title: String, pos: Vector3,
 			var cradle_bot := gy - 1.4
 			var cradle_top := 2.0
 			var cradle_h := maxf(2.0, cradle_top - cradle_bot)
-			# Solid grounded obsidian cradle & wooden hull
-			add_box(root, Vector3(sx, (cradle_bot + cradle_top) * 0.5, 0.0), Vector3(2.9, cradle_h, 8.8), mat_obsidian)
-			add_box(root, Vector3(sx, 2.6, 0.0), Vector3(3.2, 1.6, 9.2), mat_wood)
-			# Sweeping dragon prow curving upward at front (+Z) & stern (-Z)
-			add_box(root, Vector3(sx, 4.6, 5.2), Vector3(1.1, 3.8, 1.4), mat_gold, Vector3(26.0, 0.0, 0.0))
-			add_prism(root, Vector3(sx, 6.9, 6.2), Vector3(1.5, 1.8, 2.2), mat_gold, Vector3(72.0, 0.0, 0.0))
-			add_sphere(root, Vector3(sx, 7.2, 6.8), 0.36, mat_cyan)
-			# Golden shields mounted along the longship gunwale
+			# Solid grounded beveled obsidian cradle & layered beveled Viking longship hull
+			add_beveled_box(root, Vector3(sx, (cradle_bot + cradle_top) * 0.5, 0.0), Vector3(2.9, cradle_h, 8.8), mat_obsidian, Vector3.ZERO, 0.24, "stone")
+			add_beveled_box(root, Vector3(sx, 2.55, 0.0), Vector3(3.2, 1.45, 9.4), mat_wood, Vector3.ZERO, 0.34, "wood")
+			add_beveled_box(root, Vector3(sx, 3.25, 0.0), Vector3(3.45, 0.32, 9.6), mat_gold, Vector3.ZERO, 0.08, "metal")
+			# Sweeping curved dragon-prow horn rising at front (+Z) & curled stern horn at back (-Z)
+			add_horn(root, Vector3(sx, 2.8, 4.4), 0.72, 4.8, mat_gold, 0.42, Vector3(-22.0, 180.0, 0.0), "metal")
+			add_horn(root, Vector3(sx - 0.36, 6.2, 6.0), 0.16, 1.45, mat_cyan, 0.48, Vector3(-18.0, 165.0, 28.0), "rune")
+			add_horn(root, Vector3(sx + 0.36, 6.2, 6.0), 0.16, 1.45, mat_cyan, 0.48, Vector3(-18.0, 195.0, -28.0), "rune")
+			add_sphere(root, Vector3(sx, 6.9, 6.4), 0.38, mat_cyan)
+			add_horn(root, Vector3(sx, 2.8, -4.4), 0.56, 3.8, mat_gold, 0.45, Vector3(-18.0, 0.0, 0.0), "metal")
+			# Golden shields with torus rims mounted along the longship gunwale
 			for sh_z: float in [-2.6, 0.0, 2.6]:
-				add_cylinder(root, Vector3(s * (ship_x - 1.65), 3.1, sh_z), 0.72, 0.72, 0.18, mat_gold, Vector3(0.0, 0.0, 90.0))
-			# Mast rising to support high overhead celestial banner beam
-			add_cylinder(root, Vector3(sx, 6.4, 0.0), 0.24, 0.32, 9.6, mat_gold)
-		# High overhead starlight banner beam at y = 9.4m
-		add_box(root, Vector3(0.0, 9.4, 0.0), Vector3(ship_x * 2.0 + 1.2, 0.75, 0.9), mat_gold)
-		add_box(root, Vector3(0.0, 8.5, 0.0), Vector3(9.5, 1.1, 0.20), mat_magenta)
+				add_cylinder(root, Vector3(s * (ship_x - 1.65), 3.1, sh_z), 0.70, 0.70, 0.16, mat_gold, Vector3(0.0, 0.0, 90.0))
+				add_torus(root, Vector3(s * (ship_x - 1.68), 3.1, sh_z), 0.72, 0.08, mat_obsidian, Vector3(0.0, 0.0, 90.0), "metal")
+			# Fluted gilded mast rising to support high overhead celestial arch
+			add_fluted_column(root, Vector3(sx, 6.4, 0.0), 0.30, 9.6, mat_gold, 10, Vector3.ZERO, "metal")
+		# High overhead curved golden Bifrost banner arch (springing at y = 8.4m)
+		add_curved_arch(root, Vector3(0.0, 8.4, 0.0), ship_x * 2.0, 3.2, 0.75, 1.0, mat_gold, Vector3.ZERO, "metal")
+		add_curved_arch(root, Vector3(0.0, 8.5, 0.0), ship_x * 1.88, 2.85, 0.32, 0.35, mat_magenta, Vector3.ZERO, "rune")
 
 	else:
-		# ASGARDIAN GATES (Milestone 5): Grand Golden Hall of Valhalla Peaked Gateway
+		# ASGARDIAN GATES (Milestone 5): Fluted Gilded Pillars + Upturned Viking Hall Eaves + Rune Ring
 		for s: float in [-1.0, 1.0]:
 			var gy := _local_ground_y(pos, s * px, 0.0)
 			var col_bot := gy - 0.8
-			var col_top := 9.6
+			var col_top := 9.4
 			var col_h := maxf(5.5, col_top - col_bot)
 			var col_mid := (col_bot + col_top) * 0.5
-			add_box(root, Vector3(s * px, col_mid, 0.0), Vector3(2.4, col_h, 2.6), mat_obsidian)
-			add_box(root, Vector3(s * px, col_mid, 1.35), Vector3(0.75, col_h * 0.85, 0.22), mat_gold)
-			# Grounded outer brazier pillar
-			var br_x := s * (px + 2.2)
+			add_fluted_column(root, Vector3(s * px, col_mid, 0.0), 1.32, col_h, mat_gold, 14, Vector3.ZERO, "metal")
+			add_beveled_box(root, Vector3(s * px, col_mid, -0.5), Vector3(2.2, col_h * 0.92, 1.6), mat_obsidian, Vector3.ZERO, 0.22, "stone")
+			add_torus(root, Vector3(s * px, 9.3, 0.0), 1.48, 0.22, mat_gold, Vector3.ZERO, "metal")
+			# Grounded fluted outer brazier pillar + torus brazier bowl
+			var br_x := s * (px + 2.4)
 			var br_gy := _local_ground_y(pos, br_x, 1.2)
 			var br_bot := br_gy - 0.8
 			var br_top := 7.2
-			add_cylinder(root, Vector3(br_x, (br_bot + br_top) * 0.5, 1.2), 0.52, 0.68, maxf(4.0, br_top - br_bot), mat_gold)
+			add_fluted_column(root, Vector3(br_x, (br_bot + br_top) * 0.5, 1.2), 0.62, maxf(4.0, br_top - br_bot), mat_gold, 12, Vector3.ZERO, "metal")
+			add_torus(root, Vector3(br_x, 7.35, 1.2), 0.92, 0.16, mat_gold, Vector3.ZERO, "metal")
 			# Blazing cosmic brazier atop outer pillar
-			add_sphere(root, Vector3(br_x, 7.8, 1.2), 0.92, mat_cyan)
-		# Soaring peaked Viking Valhalla gable roof high above the road (y >= 8.8m)
-		add_box(root, Vector3(0.0, 9.2, 0.0), Vector3(px * 2.0 + 4.4, 1.1, 2.8), mat_gold)
-		add_prism(root, Vector3(0.0, 12.0, 0.0), Vector3(px * 2.0 + 3.6, 4.4, 3.0), mat_gold)
-		add_prism(root, Vector3(0.0, 12.1, 1.56), Vector3(px * 1.4, 2.8, 0.24), mat_cyan)
-		# Crossed golden spears crowning the Valhalla gable apex
-		add_cylinder(root, Vector3(-1.4, 15.0, 0.0), 0.14, 0.18, 5.2, mat_gold, Vector3(0.0, 0.0, -34.0))
-		add_cylinder(root, Vector3(1.4, 15.0, 0.0), 0.14, 0.18, 5.2, mat_gold, Vector3(0.0, 0.0, 34.0))
+			add_sphere(root, Vector3(br_x, 7.85, 1.2), 0.88, mat_cyan)
+		# Soaring curved arch & upturned Viking Valhalla hall eaves high above the road (y >= 8.6m)
+		add_curved_arch(root, Vector3(0.0, 8.6, 0.0), px * 2.0, 2.6, 0.95, 2.4, mat_obsidian, Vector3.ZERO, "stone")
+		add_curved_eave(root, Vector3(0.0, 9.2, 0.0), px * 2.0 + 6.2, 4.8, 4.8, mat_gold, 1.15, Vector3.ZERO, "roof")
+		add_torus(root, Vector3(0.0, 12.0, 1.65), 1.85, 0.20, mat_cyan, Vector3(90.0, 0.0, 0.0), "rune")
+		# Crossed golden dragon-horns crowning the Valhalla gable apex
+		add_horn(root, Vector3(-0.6, 13.6, 0.0), 0.28, 3.8, mat_gold, 0.42, Vector3(0.0, 0.0, -34.0), "metal")
+		add_horn(root, Vector3(0.6, 13.6, 0.0), 0.28, 3.8, mat_gold, 0.42, Vector3(0.0, 0.0, 34.0), "metal")
 
 
 func _populate_level_scenery(parent: Node3D) -> void:
@@ -417,19 +429,20 @@ func _populate_level_scenery(parent: Node3D) -> void:
 		var cy := float(sp["y"])
 		var side_sign := 1.0 if (cluster_idx % 2 == 0) else -1.0
 
-		# 1. Golden Viking round shields mounted along both Bifrost outer edges (strictly grounded!)
+		# 1. Golden Viking round shields with torus rims mounted along both Bifrost outer edges (strictly grounded!)
 		var shield_x := path_half_width + 2.35  # 8.75m from centerline
 		for s: float in [-1.0, 1.0]:
 			var sh_wx := cx + s * shield_x
 			var sh_gy := sample_surface_y(sh_wx, z)
 			var post_pos := Vector3(sh_wx, sh_gy + 1.0, z)
-			add_cylinder(scenery, post_pos, 0.14, 0.20, 2.8, mat_obsidian)
-			add_cylinder(scenery, Vector3(sh_wx, sh_gy + 1.85, z), 0.82, 0.82, 0.16, mat_gold, Vector3(0.0, 0.0, 90.0))
+			add_fluted_column(scenery, post_pos, 0.18, 2.8, mat_obsidian, 8, Vector3.ZERO, "stone")
+			add_cylinder(scenery, Vector3(sh_wx, sh_gy + 1.85, z), 0.80, 0.80, 0.14, mat_gold, Vector3(0.0, 0.0, 90.0))
+			add_torus(scenery, Vector3(sh_wx, sh_gy + 1.85, z), 0.82, 0.08, mat_obsidian, Vector3(0.0, 0.0, 90.0), "metal")
 			var s_idx := 1 if s > 0.0 else 0
 			var boss_mat := mat_cyan if ((cluster_idx + s_idx) % 2 == 0) else mat_magenta
 			add_sphere(scenery, Vector3(sh_wx - s * 0.12, sh_gy + 1.85, z), 0.24, boss_mat)
 
-		# 2. Grounded carved obsidian rune monoliths planted solidly into both flanks (zero floating!)
+		# 2. Grounded sculpted cosmic runestones & craggy asteroid bases planted solidly into both flanks!
 		for s: float in [-1.0, 1.0]:
 			var mono_dist := path_half_width + 6.4 + float((cluster_idx * 7 + (2 if s > 0.0 else 0)) % 5) * 1.4
 			var mono_h := 5.8 + float((cluster_idx + (1 if s > 0.0 else 0)) % 3) * 2.1
@@ -438,17 +451,20 @@ func _populate_level_scenery(parent: Node3D) -> void:
 			var mono_gy := sample_surface_y(mono_wx, mono_wz)
 			var mono_pos := Vector3(mono_wx, mono_gy + mono_h * 0.42, mono_wz)
 			var tilt := Vector3(sin(float(cluster_idx) * 0.9) * 4.0, s * 16.0, -s * 5.0)
-			add_box(scenery, mono_pos, Vector3(1.5, mono_h, 1.2), mat_obsidian, tilt)
+			add_sculpted_rock(scenery, Vector3(mono_wx, mono_gy + 0.5, mono_wz), 1.65, mat_obsidian, cluster_idx + (1 if s > 0.0 else 5), Vector3(1.15, 0.72, 1.08), Vector3(0.0, float(cluster_idx * 31 % 360), 0.0), "rock")
+			add_beveled_box(scenery, mono_pos, Vector3(1.5, mono_h, 1.2), mat_obsidian, tilt, 0.24, "stone")
 			var rune_mat := mat_cyan if (cluster_idx % 2 == 0) else mat_gold
-			add_box(scenery, mono_pos + Vector3(-s * 0.78, 0.0, 0.0), Vector3(0.14, mono_h * 0.72, 0.34), rune_mat, tilt)
+			add_beveled_box(scenery, mono_pos + Vector3(-s * 0.78, 0.0, 0.0), Vector3(0.14, mono_h * 0.72, 0.34), rune_mat, tilt, 0.03, "rune")
+			add_torus(scenery, mono_pos + Vector3(0.0, mono_h * 0.36, 0.0), 1.15, 0.11, rune_mat, Vector3(12.0, 0.0, -s * 14.0), "rune")
 			add_prism(scenery, mono_pos + Vector3(0.0, mono_h * 0.56, 0.0), Vector3(1.1, 1.3, 1.0), rune_mat, tilt)
 
-		# 3. Giant shimmering star-crystal clusters sprouting solidly from terrain on alternating flanks
+		# 3. Giant shimmering star-crystal clusters sprouting from sculpted cosmic asteroid outcrops
 		var crys_dist := path_half_width + 4.2 + float(cluster_idx % 3) * 1.1
 		var c1_x := cx + side_sign * crys_dist
 		var c1_z := z + 3.2
 		var c1_y := sample_surface_y(c1_x, c1_z)
 		var crys_mat := mat_violet if (cluster_idx % 3 == 0) else (mat_cyan if (cluster_idx % 3 == 1) else mat_magenta)
+		add_sculpted_rock(scenery, Vector3(c1_x, c1_y + 0.2, c1_z), 1.8, mat_obsidian, cluster_idx + 3, Vector3(1.25, 0.55, 1.15), Vector3.ZERO, "rock")
 		add_prism(scenery, Vector3(c1_x, c1_y + 2.1, c1_z), Vector3(1.7, 5.2, 1.7), crys_mat, Vector3(6.0, 18.0, -side_sign * 14.0))
 		var c2_x := c1_x + side_sign * 1.3
 		var c2_z := c1_z - 1.1
@@ -459,15 +475,15 @@ func _populate_level_scenery(parent: Node3D) -> void:
 		var c3_y := sample_surface_y(c3_x, c3_z)
 		add_prism(scenery, Vector3(c3_x, c3_y + 1.0, c3_z), Vector3(0.95, 2.8, 0.95), mat_cyan, Vector3(14.0, 32.0, side_sign * 12.0))
 
-		# 4. Glowing aurora ribbons arching HIGH overhead (clearance >= 10.5m!)
+		# 4. Braided curved aurora ribbons arching HIGH overhead (clearance >= 10.5m!)
 		if cluster_idx % 3 == 1:
-			var aurora_y := cy + 12.2 + sin(float(cluster_idx) * 0.7) * 2.2
-			var aurora_yaw := sin(float(cluster_idx) * 1.1) * 22.0
-			add_box(scenery, Vector3(cx, aurora_y, z), Vector3(34.0, 0.32, 3.2), mat_aurora_cyan, Vector3(10.0, aurora_yaw, 6.0))
-			add_box(scenery, Vector3(cx + side_sign * 3.0, aurora_y + 1.8, z - 2.4), Vector3(30.0, 0.28, 2.6), mat_aurora_mag, Vector3(-8.0, aurora_yaw + 10.0, -5.0))
-			add_box(scenery, Vector3(cx - side_sign * 2.5, aurora_y + 3.3, z + 1.8), Vector3(26.0, 0.24, 2.0), mat_aurora_gold, Vector3(6.0, aurora_yaw - 8.0, 4.0))
+			var aurora_y := cy + 10.8 + sin(float(cluster_idx) * 0.7) * 2.0
+			var aurora_yaw := sin(float(cluster_idx) * 1.1) * 18.0
+			add_curved_arch(scenery, Vector3(cx, aurora_y, z), 34.0, 5.2, 0.42, 2.4, mat_aurora_cyan, Vector3(0.0, aurora_yaw, 0.0), "rune")
+			add_curved_arch(scenery, Vector3(cx + side_sign * 2.4, aurora_y + 1.2, z - 2.2), 30.0, 5.8, 0.36, 2.0, mat_aurora_mag, Vector3(0.0, aurora_yaw + 8.0, 0.0), "rune")
+			add_curved_arch(scenery, Vector3(cx - side_sign * 2.0, aurora_y + 2.2, z + 1.8), 26.0, 6.4, 0.30, 1.6, mat_aurora_gold, Vector3(0.0, aurora_yaw - 8.0, 0.0), "rune")
 
-		# 5. Distant cosmic planetoids & ringed nebula vistas in the deep starry sky
+		# 5. Distant cosmic planetoids, golden torus rings & craggy floating asteroids in the deep starry sky
 		if cluster_idx % 4 == 2:
 			var p_side := 1.0 if (((cluster_idx >> 2) % 2) == 0) else -1.0
 			var p_dist := 36.0 + float((cluster_idx * 5) % 24)
@@ -476,10 +492,10 @@ func _populate_level_scenery(parent: Node3D) -> void:
 			var p_rad := 5.0 + float(cluster_idx % 4) * 1.8
 			var p_mat := mat_planet_indigo if (cluster_idx % 8 == 2) else mat_planet_rose
 			add_sphere(scenery, p_pos, p_rad, p_mat)
-			# Planetary golden nebula ring
-			add_cylinder(scenery, p_pos, p_rad * 1.85, p_rad * 1.85, 0.28, mat_ring_gold, Vector3(22.0, 12.0, p_side * 18.0))
-			# Orbiting starlight moonlet
-			add_sphere(scenery, p_pos + Vector3(-p_side * (p_rad + 4.5), 3.6, 2.0), 1.35, mat_star_gold)
+			# True planetary golden torus nebula ring
+			add_torus(scenery, p_pos, p_rad * 1.75, p_rad * 0.16, mat_ring_gold, Vector3(22.0, 12.0, p_side * 18.0), "rune")
+			# Orbiting craggy cosmic asteroid moonlet
+			add_sculpted_rock(scenery, p_pos + Vector3(-p_side * (p_rad + 4.5), 3.6, 2.0), 1.55, mat_obsidian, cluster_idx + 7, Vector3(1.22, 0.85, 1.05), Vector3(18.0, 42.0, -12.0), "rock")
 
 		# 6. Sparkling sky starlight motes high above the Bifrost
 		var mote_x := cx + side_sign * (path_half_width + 11.0 + float(cluster_idx % 5) * 2.5)
@@ -488,7 +504,7 @@ func _populate_level_scenery(parent: Node3D) -> void:
 		z -= 19.0
 		cluster_idx += 1
 
-	# Grand Hall of Valhalla Monumental Backdrop behind the Summit Pad (grounded on stepped Asgardian plinth)
+	# Grand Hall of Valhalla Monumental Backdrop behind the Summit Pad (grounded on beveled Asgardian plinth)
 	var sum_sp := sample_spine(Z_START - total_length)
 	var sx := float(sum_sp["x"])
 	var sy := float(sum_sp["y"])
@@ -498,21 +514,30 @@ func _populate_level_scenery(parent: Node3D) -> void:
 	hall.position = Vector3(sx, sy, sz)
 	scenery.add_child(hall)
 
-	# Deep stepped Asgardian foundation plinth so the Great Hall & obelisks never float from any angle
-	add_box(hall, Vector3(0.0, -9.0, -2.5), Vector3(32.0, 18.0, 11.0), mat_obsidian)
-	add_box(hall, Vector3(0.0, -0.4, -2.5), Vector3(33.2, 0.9, 11.8), mat_gold)
+	# Deep beveled Asgardian foundation plinth so the Great Hall & obelisks never float from any angle
+	add_beveled_box(hall, Vector3(0.0, -9.0, -2.5), Vector3(32.0, 18.0, 11.0), mat_obsidian, Vector3.ZERO, 0.45, "stone")
+	add_beveled_box(hall, Vector3(0.0, -0.4, -2.5), Vector3(33.2, 0.9, 11.8), mat_gold, Vector3.ZERO, 0.18, "metal")
 
-	# Towering golden Mead-Hall sanctuary silhouette & twin Asgardian obelisks
-	add_box(hall, Vector3(0.0, 6.0, -4.0), Vector3(22.0, 12.0, 6.0), mat_obsidian)
-	add_prism(hall, Vector3(0.0, 16.5, -4.0), Vector3(26.0, 9.5, 7.2), mat_gold)
-	add_box(hall, Vector3(0.0, 5.5, -0.8), Vector3(5.6, 10.5, 0.5), mat_cyan)
-	add_box(hall, Vector3(0.0, 15.8, -0.2), Vector3(11.0, 1.4, 0.6), mat_cyan)
+	# Towering golden Mead-Hall sanctuary with fluted Asgardian colonnade & upturned Viking hall eaves
+	add_beveled_box(hall, Vector3(0.0, 6.0, -4.0), Vector3(22.0, 12.0, 6.0), mat_obsidian, Vector3.ZERO, 0.35, "stone")
+	for col_x: float in [-9.6, -5.8, 5.8, 9.6]:
+		add_fluted_column(hall, Vector3(col_x, 6.0, -0.8), 0.88, 12.0, mat_gold, 14, Vector3.ZERO, "metal")
+	# Layered sweeping upturned Viking hall eaves
+	add_curved_eave(hall, Vector3(0.0, 11.6, -4.0), 28.0, 10.5, 6.2, mat_gold, 1.55, Vector3.ZERO, "roof")
+	add_curved_eave(hall, Vector3(0.0, 16.4, -4.0), 19.0, 7.6, 4.8, mat_gold, 1.25, Vector3.ZERO, "roof")
+	# Grand curved portal archway & glowing cyan rune doorway
+	add_beveled_box(hall, Vector3(0.0, 5.2, -0.85), Vector3(5.6, 10.2, 0.45), mat_cyan, Vector3.ZERO, 0.10, "rune")
+	add_curved_arch(hall, Vector3(0.0, 7.2, -0.65), 6.4, 3.6, 0.85, 0.95, mat_gold, Vector3.ZERO, "metal")
+	add_torus(hall, Vector3(0.0, 15.2, -0.4), 2.4, 0.24, mat_cyan, Vector3(90.0, 0.0, 0.0), "rune")
 	for s: float in [-1.0, 1.0]:
-		add_cylinder(hall, Vector3(s * 13.5, 11.0, 0.0), 1.1, 1.6, 22.0, mat_gold)
-		add_prism(hall, Vector3(s * 13.5, 24.0, 0.0), Vector3(2.8, 4.4, 2.8), mat_cyan)
-	# Radiant Bifrost sky-beam soaring into the cosmic zenith above Valhalla
+		add_fluted_column(hall, Vector3(s * 13.5, 11.0, 0.0), 1.35, 22.0, mat_gold, 16, Vector3.ZERO, "metal")
+		add_torus(hall, Vector3(s * 13.5, 22.4, 0.0), 1.85, 0.22, mat_cyan, Vector3.ZERO, "rune")
+		add_prism(hall, Vector3(s * 13.5, 24.4, 0.0), Vector3(2.8, 4.4, 2.8), mat_cyan)
+	# Radiant Bifrost sky-beam soaring into the cosmic zenith with orbiting glowing rune rings
 	add_cylinder(hall, Vector3(0.0, 42.0, -4.0), 1.2, 2.2, 52.0, mat_aurora_cyan)
 	add_cylinder(hall, Vector3(0.0, 42.0, -4.0), 0.55, 0.95, 52.0, mat_star_gold)
+	add_torus(hall, Vector3(0.0, 26.5, -4.0), 4.2, 0.28, mat_gold, Vector3(12.0, 0.0, 16.0), "metal")
+	add_torus(hall, Vector3(0.0, 32.0, -4.0), 3.1, 0.22, mat_cyan, Vector3(-16.0, 0.0, -12.0), "rune")
 
 
 func _resolve_spaced_z(target_z: float, placed_zs: Array[float], min_gap: float) -> float:
@@ -636,17 +661,17 @@ func _create_star_skull_visual() -> Node3D:
 
 	# Grounded astral wisp tail rising into skull
 	add_cylinder(root, Vector3(0.0, 0.34, -0.06), 0.28, 0.08, 0.68, wisp_mat)
-	# Cranium & jaw facing +Z
+	# Cranium & beveled jaw facing +Z
 	add_sphere(root, Vector3(0.0, 0.82, 0.0), 0.36, cranium_mat, Vector3(1.0, 1.08, 1.05))
-	add_box(root, Vector3(0.0, 0.54, 0.14), Vector3(0.34, 0.16, 0.28), jaw_mat)
+	add_beveled_box(root, Vector3(0.0, 0.54, 0.14), Vector3(0.34, 0.16, 0.28), jaw_mat, Vector3.ZERO, 0.04, "organic")
 	# Glowing cyan eyes + fangs
 	add_sphere(root, Vector3(-0.14, 0.86, 0.31), 0.095, cyan_eye_mat)
 	add_sphere(root, Vector3(0.14, 0.86, 0.31), 0.095, cyan_eye_mat)
 	add_prism(root, Vector3(-0.09, 0.50, 0.28), Vector3(0.06, 0.12, 0.06), cyan_eye_mat, Vector3(180.0, 0.0, 0.0))
 	add_prism(root, Vector3(0.09, 0.50, 0.28), Vector3(0.06, 0.12, 0.06), cyan_eye_mat, Vector3(180.0, 0.0, 0.0))
 	# Twin curved cosmic violet horns
-	add_cylinder(root, Vector3(-0.34, 1.14, -0.04), 0.03, 0.10, 0.46, horn_mat, Vector3(-14.0, 0.0, 34.0))
-	add_cylinder(root, Vector3(0.34, 1.14, -0.04), 0.03, 0.10, 0.46, horn_mat, Vector3(-14.0, 0.0, -34.0))
+	add_horn(root, Vector3(-0.24, 1.02, -0.04), 0.095, 0.50, horn_mat, 0.44, Vector3(-14.0, 0.0, 38.0), "organic")
+	add_horn(root, Vector3(0.24, 1.02, -0.04), 0.095, 0.50, horn_mat, 0.44, Vector3(-14.0, 0.0, -38.0), "organic")
 	return root
 
 
@@ -664,22 +689,23 @@ func _create_draugr_knight_visual() -> Node3D:
 	add_cylinder(root, Vector3(-0.28, 0.45, 0.0), 0.18, 0.22, 0.90, armor_mat)
 	add_cylinder(root, Vector3(0.28, 0.45, 0.0), 0.18, 0.22, 0.90, armor_mat)
 
-	# Broad Viking breastplate & shoulder pauldrons
-	add_box(root, Vector3(0.0, 1.32, 0.0), Vector3(0.96, 0.92, 0.56), armor_mat)
-	add_box(root, Vector3(0.0, 1.34, 0.30), Vector3(0.30, 0.52, 0.06), rune_cyan)
+	# Broad beveled Viking breastplate & shoulder pauldrons
+	add_beveled_box(root, Vector3(0.0, 1.32, 0.0), Vector3(0.96, 0.92, 0.56), armor_mat, Vector3.ZERO, 0.10, "metal")
+	add_beveled_box(root, Vector3(0.0, 1.34, 0.30), Vector3(0.30, 0.52, 0.06), rune_cyan, Vector3.ZERO, 0.02, "rune")
 	add_sphere(root, Vector3(-0.62, 1.62, 0.0), 0.28, gold_mat)
 	add_sphere(root, Vector3(0.62, 1.62, 0.0), 0.28, gold_mat)
 
 	# Frost-giant head + horned iron Viking helmet + blazing cyan eyes
 	add_sphere(root, Vector3(0.0, 2.02, 0.02), 0.30, frost_skin)
 	add_sphere(root, Vector3(0.0, 2.18, 0.02), 0.32, armor_mat, Vector3(1.06, 0.78, 1.08))
-	add_cylinder(root, Vector3(-0.42, 2.34, 0.02), 0.03, 0.09, 0.44, horn_mat, Vector3(0.0, 0.0, 44.0))
-	add_cylinder(root, Vector3(0.42, 2.34, 0.02), 0.03, 0.09, 0.44, horn_mat, Vector3(0.0, 0.0, -44.0))
+	add_horn(root, Vector3(-0.28, 2.20, 0.02), 0.085, 0.48, horn_mat, 0.44, Vector3(0.0, 0.0, 48.0), "organic")
+	add_horn(root, Vector3(0.28, 2.20, 0.02), 0.085, 0.48, horn_mat, 0.44, Vector3(0.0, 0.0, -48.0), "organic")
 	add_sphere(root, Vector3(-0.11, 2.04, 0.28), 0.065, rune_cyan)
 	add_sphere(root, Vector3(0.11, 2.04, 0.28), 0.065, rune_cyan)
 
-	# Round golden Viking shield on left arm
-	add_cylinder(root, Vector3(-0.78, 1.24, 0.22), 0.52, 0.52, 0.12, gold_mat, Vector3(0.0, 0.0, 90.0))
+	# Round golden Viking shield with torus rim on left arm
+	add_cylinder(root, Vector3(-0.78, 1.24, 0.22), 0.50, 0.50, 0.12, gold_mat, Vector3(0.0, 0.0, 90.0))
+	add_torus(root, Vector3(-0.78, 1.24, 0.22), 0.52, 0.06, armor_mat, Vector3(0.0, 0.0, 90.0), "metal")
 	add_sphere(root, Vector3(-0.86, 1.24, 0.22), 0.16, rune_cyan)
 
 	# Towering glowing rune battle-axe in right hand
@@ -689,28 +715,28 @@ func _create_draugr_knight_visual() -> Node3D:
 
 
 func _create_bifrost_blade_visual() -> Node3D:
-	# Sweeping Bifrost Rune-Blade pylon with glowing gold-cyan energy beams
+	# Sweeping Bifrost Rune-Blade pylon with fluted spindle, torus collar & beveled energy blades
 	var root := Node3D.new()
 	root.name = "BifrostRuneBlade"
 	var obsidian_mat := make_mat(Color(0.09, 0.08, 0.16), 0.34, 0.45)
 	var gold_mat := make_mat(Color(0.98, 0.78, 0.22), 0.20, 0.85, Color(0.96, 0.74, 0.18), 0.55)
 	var cyan_blade := make_mat(Color(0.32, 0.96, 1.0), 0.12, 0.20, Color(0.28, 0.94, 1.0), 2.1, 0.86)
 
-	# Grounded central rune spindle
-	add_cylinder(root, Vector3(0.0, 0.55, 0.0), 0.42, 0.62, 1.35, obsidian_mat)
-	add_cylinder(root, Vector3(0.0, 1.25, 0.0), 0.50, 0.50, 0.24, gold_mat)
+	# Grounded central fluted rune spindle
+	add_fluted_column(root, Vector3(0.0, 0.55, 0.0), 0.52, 1.35, obsidian_mat, 10, Vector3.ZERO, "stone")
+	add_torus(root, Vector3(0.0, 1.25, 0.0), 0.52, 0.10, gold_mat, Vector3.ZERO, "metal")
 	add_sphere(root, Vector3(0.0, 1.56, 0.0), 0.30, cyan_blade)
 
-	# Twin sweeping gold-cyan Bifrost rune blades extending across the bridge
-	add_box(root, Vector3(0.0, 1.05, 0.0), Vector3(6.2, 0.26, 0.42), gold_mat)
-	add_box(root, Vector3(0.0, 1.05, 0.0), Vector3(6.6, 0.16, 0.58), cyan_blade)
+	# Twin sweeping beveled gold-cyan Bifrost rune blades extending across the bridge
+	add_beveled_box(root, Vector3(0.0, 1.05, 0.0), Vector3(6.2, 0.26, 0.42), gold_mat, Vector3.ZERO, 0.06, "metal")
+	add_beveled_box(root, Vector3(0.0, 1.05, 0.0), Vector3(6.6, 0.16, 0.58), cyan_blade, Vector3.ZERO, 0.04, "rune")
 	add_prism(root, Vector3(-3.35, 1.05, 0.0), Vector3(0.65, 0.72, 0.26), cyan_blade, Vector3(0.0, 0.0, 90.0))
 	add_prism(root, Vector3(3.35, 1.05, 0.0), Vector3(0.65, 0.72, 0.26), cyan_blade, Vector3(0.0, 0.0, -90.0))
 	return root
 
 
 func _create_gravity_pulse_pad_visual() -> Node3D:
-	# Cosmic Gravity-Pulse Pad with glowing rainbow-gold energy rings & central pulse column
+	# Cosmic Gravity-Pulse Pad with glowing rainbow-gold torus rune rings & central pulse column
 	var root := Node3D.new()
 	root.name = "CosmicGravityPulsePad"
 	var base_mat := make_mat(Color(0.14, 0.11, 0.24), 0.32, 0.58)
@@ -719,9 +745,9 @@ func _create_gravity_pulse_pad_visual() -> Node3D:
 	var magenta_ring := make_mat(Color(0.94, 0.32, 1.0), 0.14, 0.15, Color(0.90, 0.26, 0.98), 1.65, 0.68)
 
 	add_cylinder(root, Vector3(0.0, 0.10, 0.0), 1.45, 1.62, 0.24, base_mat)
-	add_cylinder(root, Vector3(0.0, 0.24, 0.0), 1.32, 1.32, 0.12, gold_ring)
-	add_cylinder(root, Vector3(0.0, 0.58, 0.0), 1.04, 1.04, 0.10, cyan_ring)
-	add_cylinder(root, Vector3(0.0, 0.96, 0.0), 0.76, 0.76, 0.10, magenta_ring)
+	add_torus(root, Vector3(0.0, 0.26, 0.0), 1.30, 0.10, gold_ring, Vector3.ZERO, "rune")
+	add_torus(root, Vector3(0.0, 0.62, 0.0), 1.02, 0.085, cyan_ring, Vector3.ZERO, "rune")
+	add_torus(root, Vector3(0.0, 1.02, 0.0), 0.74, 0.075, magenta_ring, Vector3.ZERO, "rune")
 	add_cylinder(root, Vector3(0.0, 1.05, 0.0), 0.42, 0.22, 1.9, cyan_ring)
 	return root
 

@@ -318,6 +318,22 @@ func _eval_height_curve(t: float) -> float:
 	return lerpf(t, pow(t, 1.16), 0.68)
 
 
+func _add_imperial_lantern(
+	parent: Node3D,
+	pos: Vector3,
+	radius: float,
+	lantern_mat: Material,
+	gold_mat: Material
+) -> void:
+	# Ornate ribbed imperial silk lantern (upper ribbed dome + lower inverted dome + golden torus rims)
+	add_ornate_dome(parent, pos, radius, radius * 1.12, lantern_mat, 10, "emissive")
+	var bot_dome := add_ornate_dome(parent, pos, radius, radius * 1.12, lantern_mat, 10, "emissive")
+	bot_dome.rotation_degrees = Vector3(180.0, 0.0, 0.0)
+	add_torus(parent, pos, radius * 0.98, radius * 0.09, gold_mat, Vector3.ZERO, "metal")
+	add_torus(parent, pos + Vector3(0.0, radius * 1.02, 0.0), radius * 0.48, radius * 0.12, gold_mat, Vector3.ZERO, "metal")
+	add_torus(parent, pos - Vector3(0.0, radius * 1.02, 0.0), radius * 0.44, radius * 0.12, gold_mat, Vector3.ZERO, "metal")
+
+
 func _create_mascot_visual(milestone_idx: int) -> Node3D:
 	var root := Node3D.new()
 	root.name = "MasterBaoVisual"
@@ -343,10 +359,10 @@ func _create_mascot_visual(milestone_idx: int) -> Node3D:
 	# 4. Iconic black panda shoulder band
 	add_sphere(root, Vector3(0.0, 1.15, 0.0), 0.46, fur_black, Vector3(1.16, 0.44, 0.98))
 
-	# 5-6. Traditional crimson martial-arts belt with jade buckle & hanging sash
-	add_cylinder(root, Vector3(0.0, 0.66, 0.0), 0.56, 0.58, 0.18, sash_red)
-	add_box(root, Vector3(0.0, 0.66, 0.54), Vector3(0.20, 0.20, 0.09), jade_mat)
-	add_box(root, Vector3(-0.14, 0.44, 0.51), Vector3(0.11, 0.36, 0.05), sash_red, Vector3(8.0, 0.0, 10.0))
+	# 5-6. Traditional crimson martial-arts torus belt with carved jade buckle & beveled hanging sash
+	add_torus(root, Vector3(0.0, 0.66, 0.0), 0.52, 0.095, sash_red, Vector3.ZERO, "fabric")
+	add_beveled_box(root, Vector3(0.0, 0.66, 0.55), Vector3(0.22, 0.22, 0.10), jade_mat, Vector3.ZERO, 0.035, "stone")
+	add_beveled_box(root, Vector3(-0.14, 0.44, 0.52), Vector3(0.11, 0.36, 0.06), sash_red, Vector3(8.0, 0.0, 10.0), 0.02, "fabric")
 
 	# 7-8. Left kung-fu balance arm & right lantern-bearing arm
 	add_capsule(root, Vector3(-0.56, 0.98, 0.12), 0.14, 0.58, fur_black, Vector3(24.0, 0.0, 38.0))
@@ -367,21 +383,22 @@ func _create_mascot_visual(milestone_idx: int) -> Node3D:
 	add_sphere(root, Vector3(-0.33, 1.97, 0.01), 0.13, fur_black)
 	add_sphere(root, Vector3(0.33, 1.97, 0.01), 0.13, fur_black)
 
-	# 18-19. Wide traditional bamboo conical hat & finial (golden crown on summit!)
-	add_cylinder(root, Vector3(0.0, 2.15, 0.02), 0.05, 0.92, 0.36, bamboo_mat)
+	# 18-19. Wide ribbed woven bamboo hat (ornate dome + woven rim + jade/gold finial)
+	add_ornate_dome(root, Vector3(0.0, 1.98, 0.02), 0.94, 0.38, bamboo_mat, 16, "wood")
+	var rim_mat := gold_mat if milestone_idx >= 6 else bamboo_mat
+	add_torus(root, Vector3(0.0, 2.00, 0.02), 0.92, 0.045, rim_mat, Vector3.ZERO, "wood")
 	var finial_mat := gold_mat if milestone_idx >= 6 else jade_mat
-	add_sphere(root, Vector3(0.0, 2.36, 0.02), 0.09, finial_mat)
+	add_sphere(root, Vector3(0.0, 2.40, 0.02), 0.095, finial_mat)
 
-	# 20-22. Bamboo staff + glowing red paper lantern held aloft on the right
-	add_cylinder(root, Vector3(0.68, 1.48, 0.24), 0.035, 0.04, 1.58, bamboo_mat, Vector3(6.0, 0.0, -5.0))
-	add_box(root, Vector3(0.80, 2.22, 0.28), Vector3(0.34, 0.04, 0.04), bamboo_mat)
-	add_sphere(root, Vector3(0.92, 1.98, 0.28), 0.20, lantern_mat, Vector3(0.92, 1.16, 0.92))
-	add_cylinder(root, Vector3(0.92, 2.18, 0.28), 0.10, 0.12, 0.06, gold_mat)
-	add_cylinder(root, Vector3(0.92, 1.76, 0.28), 0.11, 0.08, 0.07, gold_mat)
+	# 20-22. Fluted bamboo staff + curved dragon-horn hook + ornate ribbed red lantern
+	add_fluted_column(root, Vector3(0.68, 1.48, 0.24), 0.04, 1.58, bamboo_mat, 8, Vector3(6.0, 0.0, -5.0), "wood")
+	add_horn(root, Vector3(0.66, 2.20, 0.28), 0.045, 0.36, gold_mat, 0.48, Vector3(0.0, 90.0, -78.0), "metal")
+	_add_imperial_lantern(root, Vector3(0.92, 1.96, 0.28), 0.19, lantern_mat, gold_mat)
 
 	if milestone_idx >= 6:
-		# Grandmaster summit accent: golden trim ring crowning Master Bao's bamboo hat
-		add_cylinder(root, Vector3(0.0, 2.02, 0.02), 0.92, 0.94, 0.05, gold_mat)
+		# Grandmaster summit accent: twin golden dragon-crest horns crowning Master Bao's hat
+		add_horn(root, Vector3(-0.22, 2.28, 0.08), 0.055, 0.34, gold_mat, 0.44, Vector3(0.0, 90.0, 24.0), "metal")
+		add_horn(root, Vector3(0.22, 2.28, 0.08), 0.055, 0.34, gold_mat, 0.44, Vector3(0.0, -90.0, -24.0), "metal")
 
 	return root
 
@@ -404,71 +421,67 @@ func _build_milestone_landmark(milestone_idx: int, _title: String, pos: Vector3,
 	var tower_x := path_half_width + 2.7
 	var inner_pillar_x := path_half_width + 1.65
 
-	# Left & right stone fortress watchtower bastions flanking the terrace (grounded via sample_surface_y!)
+	# Left & right beveled ashlar stone watchtower bastions flanking the terrace (grounded via sample_surface_y!)
 	for side_i in [-1, 1]:
 		var sx := float(side_i) * tower_x
 		var px := float(side_i) * inner_pillar_x
 		var bastion_dy := sample_surface_y(pos.x + sx, pos.z) - pos.y
 		var b_bot := minf(-1.8, bastion_dy - 1.5)
 		var b_top := 3.4
-		# Deep stone bastion base anchored into mountainside
-		add_box(landmark, Vector3(sx, (b_bot + b_top) * 0.5, 0.0), Vector3(3.4, b_top - b_bot, 4.4), stone_mat)
-		add_box(landmark, Vector3(sx, 3.5, 0.0), Vector3(3.7, 0.45, 4.7), stone_dark)
+		# Deep beveled ashlar stone bastion base anchored into mountainside
+		add_beveled_box(landmark, Vector3(sx, (b_bot + b_top) * 0.5, 0.0), Vector3(3.4, b_top - b_bot, 4.4), stone_mat, Vector3.ZERO, 0.16, "stone")
+		add_beveled_box(landmark, Vector3(sx, 3.5, 0.0), Vector3(3.75, 0.48, 4.75), stone_dark, Vector3.ZERO, 0.10, "stone")
 
-		# Crenelations on top of each stone bastion
+		# Beveled ashlar crenelations on top of each stone bastion
 		for mz in [-1.6, 0.0, 1.6]:
-			add_box(landmark, Vector3(sx + float(side_i) * 1.45, 4.1, mz), Vector3(0.55, 0.8, 0.85), stone_mat)
+			add_beveled_box(landmark, Vector3(sx + float(side_i) * 1.45, 4.1, mz), Vector3(0.58, 0.82, 0.88), stone_mat, Vector3.ZERO, 0.08, "stone")
 
-		# Twin crimson lacquered ceremonial paifang pillars rising from each bastion with grounded stone plinths
-		add_cylinder(landmark, Vector3(px, 4.2, -0.85), 0.34, 0.40, 8.4, crimson_mat)
-		add_cylinder(landmark, Vector3(px, 4.2, 0.85), 0.34, 0.40, 8.4, crimson_mat)
+		# Twin fluted crimson lacquered ceremonial paifang pillars with carved stone plinths & gold collars
+		add_fluted_column(landmark, Vector3(px, 4.2, -0.85), 0.38, 8.4, crimson_mat, 12, Vector3.ZERO, "wood")
+		add_fluted_column(landmark, Vector3(px, 4.2, 0.85), 0.38, 8.4, crimson_mat, 12, Vector3.ZERO, "wood")
 		for pz: float in [-0.85, 0.85]:
 			var p_dy := sample_surface_y(pos.x + px, pos.z + pz) - pos.y
 			var p_bot := minf(-0.2, p_dy - 1.0)
-			var p_top := 0.75
-			add_cylinder(landmark, Vector3(px, (p_bot + p_top) * 0.5, pz), 0.54, 0.62, p_top - p_bot, stone_dark)
+			var p_top := 0.78
+			add_beveled_box(landmark, Vector3(px, (p_bot + p_top) * 0.5, pz), Vector3(1.18, p_top - p_bot, 1.18), stone_dark, Vector3.ZERO, 0.12, "stone")
+			add_torus(landmark, Vector3(px, 0.86, pz), 0.46, 0.08, gold_mat, Vector3.ZERO, "metal")
+			add_torus(landmark, Vector3(px, 7.55, pz), 0.44, 0.075, gold_mat, Vector3.ZERO, "metal")
 
-		# Outer watchtower turret corner posts
-		add_cylinder(landmark, Vector3(sx + float(side_i) * 0.8, 5.6, -1.2), 0.24, 0.28, 4.2, crimson_mat)
-		add_cylinder(landmark, Vector3(sx + float(side_i) * 0.8, 5.6, 1.2), 0.24, 0.28, 4.2, crimson_mat)
+		# Outer watchtower turret fluted corner posts
+		add_fluted_column(landmark, Vector3(sx + float(side_i) * 0.8, 5.6, -1.2), 0.26, 4.2, crimson_mat, 10, Vector3.ZERO, "wood")
+		add_fluted_column(landmark, Vector3(sx + float(side_i) * 0.8, 5.6, 1.2), 0.26, 4.2, crimson_mat, 10, Vector3.ZERO, "wood")
 
-		# Hanging glowing crimson imperial lanterns outside the playable lane
+		# Hanging ornate ribbed imperial lanterns outside the playable lane
 		var lx := float(side_i) * (path_half_width + 1.15)
-		add_cylinder(landmark, Vector3(lx, 7.15, 0.0), 0.03, 0.03, 0.75, gold_mat)
-		add_sphere(landmark, Vector3(lx, 6.62, 0.0), 0.42, lantern_mat, Vector3(0.9, 1.18, 0.9))
-		add_cylinder(landmark, Vector3(lx, 7.04, 0.0), 0.20, 0.24, 0.12, gold_mat)
-		add_cylinder(landmark, Vector3(lx, 6.14, 0.0), 0.22, 0.14, 0.14, gold_mat)
+		add_cylinder(landmark, Vector3(lx, 7.22, 0.0), 0.03, 0.03, 0.72, gold_mat)
+		_add_imperial_lantern(landmark, Vector3(lx, 6.58, 0.0), 0.40, lantern_mat, gold_mat)
 
-	# Overhead crimson & gold paifang arch lintels (clearance y >= 7.5m!)
+	# Overhead crimson & gold curved paifang archway + beveled lintels (clearance y >= 7.5m!)
 	var span_w := (inner_pillar_x * 2.0) + 2.6
-	add_box(landmark, Vector3(0.0, 7.85, 0.0), Vector3(span_w, 0.72, 2.2), crimson_mat)
-	add_box(landmark, Vector3(0.0, 8.42, 0.0), Vector3(span_w + 1.0, 0.36, 2.5), gold_mat)
+	add_curved_arch(landmark, Vector3(0.0, 6.65, 0.0), inner_pillar_x * 2.0, 1.35, 0.48, 1.75, crimson_mat, Vector3.ZERO, "wood")
+	add_beveled_box(landmark, Vector3(0.0, 7.95, 0.0), Vector3(span_w, 0.72, 2.2), crimson_mat, Vector3.ZERO, 0.09, "wood")
+	add_beveled_box(landmark, Vector3(0.0, 8.52, 0.0), Vector3(span_w + 1.0, 0.36, 2.5), gold_mat, Vector3.ZERO, 0.06, "metal")
 
 	# Central glowing jade imperial plaque
-	add_box(landmark, Vector3(0.0, 8.15, 1.16), Vector3(3.4, 1.1, 0.24), gold_mat)
-	add_box(landmark, Vector3(0.0, 8.15, 1.24), Vector3(2.9, 0.74, 0.18), jade_glow_mat)
+	add_beveled_box(landmark, Vector3(0.0, 8.22, 1.18), Vector3(3.4, 1.1, 0.24), gold_mat, Vector3.ZERO, 0.05, "metal")
+	add_beveled_box(landmark, Vector3(0.0, 8.22, 1.26), Vector3(2.9, 0.74, 0.18), jade_glow_mat, Vector3.ZERO, 0.04, "emissive")
 
-	# Two-tier curved-roof imperial watchtower pavilion crowning the arch
-	# Tier 1 sweeping eave roof
-	add_box(landmark, Vector3(0.0, 9.1, 0.0), Vector3(span_w + 2.2, 0.45, 3.6), roof_jade)
-	add_prism(landmark, Vector3(0.0, 9.85, 0.0), Vector3(span_w + 1.4, 1.15, 3.3), roof_jade)
-	# Upturned curved eave tips (left & right)
-	add_box(landmark, Vector3(-span_w * 0.5 - 1.25, 9.48, 0.0), Vector3(1.8, 0.34, 3.5), roof_jade, Vector3(0.0, 0.0, -20.0))
-	add_box(landmark, Vector3(span_w * 0.5 + 1.25, 9.48, 0.0), Vector3(1.8, 0.34, 3.5), roof_jade, Vector3(0.0, 0.0, 20.0))
-	add_box(landmark, Vector3(-span_w * 0.5 - 1.9, 9.82, 0.0), Vector3(0.45, 0.35, 3.6), gold_mat, Vector3(0.0, 0.0, -24.0))
-	add_box(landmark, Vector3(span_w * 0.5 + 1.9, 9.82, 0.0), Vector3(0.45, 0.35, 3.6), gold_mat, Vector3(0.0, 0.0, 24.0))
+	# Two-tier sweeping curved-eave imperial watchtower pavilion crowning the arch
+	add_curved_eave(landmark, Vector3(0.0, 8.75, 0.0), span_w + 4.4, 4.6, 1.85, roof_jade, 0.78, Vector3.ZERO, "roof")
+	add_horn(landmark, Vector3(-span_w * 0.5 - 1.85, 9.52, 0.0), 0.20, 1.15, gold_mat, 0.42, Vector3(0.0, 90.0, 32.0), "metal")
+	add_horn(landmark, Vector3(span_w * 0.5 + 1.85, 9.52, 0.0), 0.20, 1.15, gold_mat, 0.42, Vector3(0.0, -90.0, -32.0), "metal")
 
-	# Tier 2 upper watchtower pavilion chamber & sweeping imperial roof
+	# Tier 2 upper watchtower pavilion chamber & sweeping upturned imperial roof
 	var upper_w := 9.2 + (1.4 if milestone_idx == 3 or milestone_idx == 5 else 0.0)
-	add_box(landmark, Vector3(0.0, 10.75, 0.0), Vector3(upper_w, 1.65, 2.5), crimson_mat)
-	add_box(landmark, Vector3(0.0, 10.8, 1.28), Vector3(upper_w * 0.62, 0.72, 0.14), jade_glow_mat)
-	add_box(landmark, Vector3(0.0, 11.78, 0.0), Vector3(upper_w + 2.4, 0.42, 3.5), roof_jade)
-	add_prism(landmark, Vector3(0.0, 12.6, 0.0), Vector3(upper_w + 1.8, 1.3, 3.2), roof_jade)
-	add_box(landmark, Vector3(-upper_w * 0.5 - 1.35, 12.14, 0.0), Vector3(1.5, 0.3, 3.4), roof_jade, Vector3(0.0, 0.0, -22.0))
-	add_box(landmark, Vector3(upper_w * 0.5 + 1.35, 12.14, 0.0), Vector3(1.5, 0.3, 3.4), roof_jade, Vector3(0.0, 0.0, 22.0))
-	# Imperial golden ridge beam & jade dragon pearl spire
-	add_box(landmark, Vector3(0.0, 13.32, 0.0), Vector3(upper_w * 0.72, 0.32, 0.42), gold_mat)
-	add_sphere(landmark, Vector3(0.0, 13.85, 0.0), 0.44, jade_glow_mat)
+	add_beveled_box(landmark, Vector3(0.0, 10.95, 0.0), Vector3(upper_w, 1.75, 2.6), crimson_mat, Vector3.ZERO, 0.10, "wood")
+	add_beveled_box(landmark, Vector3(0.0, 11.0, 1.32), Vector3(upper_w * 0.62, 0.72, 0.16), jade_glow_mat, Vector3.ZERO, 0.03, "emissive")
+	add_curved_eave(landmark, Vector3(0.0, 11.75, 0.0), upper_w + 4.2, 4.4, 1.95, roof_jade, 0.72, Vector3.ZERO, "roof")
+	# Imperial golden ridge beam, dragon-tail ridge finials & jade dragon pearl spire
+	add_beveled_box(landmark, Vector3(0.0, 13.72, 0.0), Vector3(upper_w * 0.48, 0.32, 0.42), gold_mat, Vector3.ZERO, 0.06, "metal")
+	add_horn(landmark, Vector3(-upper_w * 0.26, 13.85, 0.0), 0.18, 1.05, gold_mat, 0.44, Vector3(0.0, 90.0, 22.0), "metal")
+	add_horn(landmark, Vector3(upper_w * 0.26, 13.85, 0.0), 0.18, 1.05, gold_mat, 0.44, Vector3(0.0, -90.0, -22.0), "metal")
+	add_torus(landmark, Vector3(0.0, 14.25, 0.0), 0.56, 0.085, gold_mat, Vector3(90.0, 0.0, 0.0), "metal")
+	add_sphere(landmark, Vector3(0.0, 14.25, 0.0), 0.40, jade_glow_mat)
 
 
 func _populate_level_scenery(parent: Node3D) -> void:
@@ -519,25 +532,25 @@ func _populate_level_scenery(parent: Node3D) -> void:
 				near_milestone = true
 				break
 
-		# A. Crenelated stone parapet battlements along BOTH road edges (grounded via sample_surface_y!)
+		# A. Beveled ashlar crenelated stone parapet battlements along BOTH road edges (grounded via sample_surface_y!)
 		var wall_offset := path_half_width + 2.45
 		for side_i in [-1, 1]:
 			var wx := cx + float(side_i) * wall_offset
 			var wall_gy := sample_surface_y(wx, z_cur)
 			var wall_bot := minf(cy - 1.85, wall_gy - 1.5)
 			var wall_top := cy + 0.75
-			# Sloped stone parapet wall anchored deep into the mountain shoulder
-			add_box(parent, Vector3(wx, (wall_bot + wall_top) * 0.5, z_cur), Vector3(1.15, wall_top - wall_bot, 17.6), stone_wall, Vector3(slope_deg, 0.0, 0.0))
-			add_box(parent, Vector3(wx, cy + 0.80, z_cur), Vector3(1.30, 0.24, 17.7), stone_cap, Vector3(slope_deg, 0.0, 0.0))
-			# Crenelated merlons along the battlement top
+			# Sloped beveled ashlar parapet wall anchored deep into the mountain shoulder
+			add_beveled_box(parent, Vector3(wx, (wall_bot + wall_top) * 0.5, z_cur), Vector3(1.18, wall_top - wall_bot, 17.6), stone_wall, Vector3(slope_deg, 0.0, 0.0), 0.10, "stone")
+			add_beveled_box(parent, Vector3(wx, cy + 0.80, z_cur), Vector3(1.34, 0.26, 17.7), stone_cap, Vector3(slope_deg, 0.0, 0.0), 0.06, "stone")
+			# Beveled ashlar merlons along the battlement top
 			for m_off: float in [-6.0, -2.0, 2.0, 6.0]:
 				var mz := z_cur + m_off
 				var msp := sample_spine(mz)
 				var mx := float(msp["x"]) + float(side_i) * wall_offset
 				var my := float(msp["y"]) + 1.24
-				add_box(parent, Vector3(mx, my, mz), Vector3(1.1, 0.72, 1.85), stone_wall)
+				add_beveled_box(parent, Vector3(mx, my, mz), Vector3(1.12, 0.74, 1.85), stone_wall, Vector3.ZERO, 0.09, "stone")
 
-		# B. Glowing red hanging lanterns on curved wooden posts (grounded via sample_surface_y!)
+		# B. Ornate ribbed red hanging lanterns on fluted timber posts & curved brackets (grounded via sample_surface_y!)
 		if not near_milestone:
 			var lantern_sides: Array = [-1, 1] if (cluster_idx % 2 == 0) else [1 if (cluster_idx % 4 == 1) else -1]
 			for side_i in lantern_sides:
@@ -546,14 +559,12 @@ func _populate_level_scenery(parent: Node3D) -> void:
 				var post_gy := sample_surface_y(post_x, z_cur)
 				var post_bot := minf(cy - 0.2, post_gy - 0.8)
 				var post_top := cy + 4.6
-				add_cylinder(parent, Vector3(post_x, (post_bot + post_top) * 0.5, z_cur), 0.11, 0.15, post_top - post_bot, dark_timber)
-				# Curved wooden bracket arm extending slightly toward the wall edge (stays >= path_half_width + 2.23)
-				add_box(parent, Vector3(post_x - s_f * 0.45, cy + 4.45, z_cur), Vector3(1.15, 0.12, 0.12), crimson_wood, Vector3(0.0, 0.0, s_f * 14.0))
+				add_fluted_column(parent, Vector3(post_x, (post_bot + post_top) * 0.5, z_cur), 0.14, post_top - post_bot, dark_timber, 8, Vector3.ZERO, "wood")
+				# Curved crimson dragon-horn bracket arm extending slightly toward wall edge (stays >= path_half_width + 2.23)
+				add_horn(parent, Vector3(post_x, cy + 4.35, z_cur), 0.085, 0.92, crimson_wood, 0.34, Vector3(0.0, -s_f * 90.0, s_f * 76.0), "wood")
 				var lan_x := post_x - s_f * 0.62
-				add_cylinder(parent, Vector3(lan_x, cy + 4.15, z_cur), 0.025, 0.025, 0.55, gold_trim)
-				add_sphere(parent, Vector3(lan_x, cy + 3.68, z_cur), 0.34, lantern_glow, Vector3(0.92, 1.18, 0.92))
-				add_cylinder(parent, Vector3(lan_x, cy + 4.02, z_cur), 0.16, 0.19, 0.09, gold_trim)
-				add_cylinder(parent, Vector3(lan_x, cy + 3.30, z_cur), 0.17, 0.11, 0.10, gold_trim)
+				add_cylinder(parent, Vector3(lan_x, cy + 4.18, z_cur), 0.025, 0.025, 0.48, gold_trim)
+				_add_imperial_lantern(parent, Vector3(lan_x, cy + 3.66, z_cur), 0.32, lantern_glow, gold_trim)
 
 		# C. Windswept mountain pines clinging to the jade ridges on both sides (grounded via sample_surface_y!)
 		for side_i in [-1, 1]:
@@ -621,14 +632,18 @@ func _build_start_gate(
 	var px := path_half_width + 2.4
 	for side_i in [-1, 1]:
 		var s_f := float(side_i)
-		add_box(gate, Vector3(s_f * px, 1.4, 0.0), Vector3(2.2, 3.2, 2.4), stone_mat)
-		add_cylinder(gate, Vector3(s_f * px, 4.4, 0.0), 0.34, 0.42, 7.2, crimson_mat)
-		add_sphere(gate, Vector3(s_f * (px - 0.9), 6.95, 0.0), 0.38, lantern_mat, Vector3(0.92, 1.18, 0.92))
+		add_beveled_box(gate, Vector3(s_f * px, 1.4, 0.0), Vector3(2.3, 3.2, 2.5), stone_mat, Vector3.ZERO, 0.14, "stone")
+		add_fluted_column(gate, Vector3(s_f * px, 4.4, 0.0), 0.38, 7.2, crimson_mat, 12, Vector3.ZERO, "wood")
+		add_torus(gate, Vector3(s_f * px, 3.05, 0.0), 0.48, 0.08, gold_mat, Vector3.ZERO, "metal")
+		_add_imperial_lantern(gate, Vector3(s_f * (px - 0.95), 6.85, 0.0), 0.36, lantern_mat, gold_mat)
 
 	var span := px * 2.0 + 2.6
-	add_box(gate, Vector3(0.0, 7.85, 0.0), Vector3(span, 0.65, 1.4), crimson_mat)
-	add_box(gate, Vector3(0.0, 8.38, 0.0), Vector3(span + 1.2, 0.32, 1.8), gold_mat)
-	add_prism(gate, Vector3(0.0, 9.25, 0.0), Vector3(span + 2.2, 1.45, 2.5), roof_mat)
+	add_curved_arch(gate, Vector3(0.0, 6.75, 0.0), px * 2.0, 1.3, 0.45, 1.25, crimson_mat, Vector3.ZERO, "wood")
+	add_beveled_box(gate, Vector3(0.0, 7.95, 0.0), Vector3(span, 0.65, 1.4), crimson_mat, Vector3.ZERO, 0.08, "wood")
+	add_beveled_box(gate, Vector3(0.0, 8.48, 0.0), Vector3(span + 1.2, 0.32, 1.8), gold_mat, Vector3.ZERO, 0.05, "metal")
+	add_curved_eave(gate, Vector3(0.0, 8.65, 0.0), span + 3.6, 3.6, 1.75, roof_mat, 0.72, Vector3.ZERO, "roof")
+	add_horn(gate, Vector3(-span * 0.5 - 1.4, 9.35, 0.0), 0.16, 0.95, gold_mat, 0.42, Vector3(0.0, 90.0, 30.0), "metal")
+	add_horn(gate, Vector3(span * 0.5 + 1.4, 9.35, 0.0), 0.16, 0.95, gold_mat, 0.42, Vector3(0.0, -90.0, -30.0), "metal")
 
 
 func _add_ceremonial_paifang(
@@ -650,17 +665,19 @@ func _add_ceremonial_paifang(
 		var p_dy := sample_surface_y(pos.x + s_f * px, pos.z) - pos.y
 		var b_bot := minf(-0.35, p_dy - 1.2)
 		var b_top := 1.25
-		add_box(arch, Vector3(s_f * px, (b_bot + b_top) * 0.5, 0.0), Vector3(1.5, b_top - b_bot, 1.5), stone_mat)
-		add_cylinder(arch, Vector3(s_f * px, 4.2, 0.0), 0.32, 0.38, 8.2, crimson_mat)
-		# Lanterns suspended high at y = 7.25m (clear of road)
-		add_sphere(arch, Vector3(s_f * (px - 1.15), 7.25, 0.0), 0.36, lantern_mat, Vector3(0.92, 1.18, 0.92))
+		add_beveled_box(arch, Vector3(s_f * px, (b_bot + b_top) * 0.5, 0.0), Vector3(1.55, b_top - b_bot, 1.55), stone_mat, Vector3.ZERO, 0.12, "stone")
+		add_fluted_column(arch, Vector3(s_f * px, 4.2, 0.0), 0.36, 8.2, crimson_mat, 12, Vector3.ZERO, "wood")
+		add_torus(arch, Vector3(s_f * px, 1.32, 0.0), 0.45, 0.08, gold_mat, Vector3.ZERO, "metal")
+		# Ornate ribbed lanterns suspended high at y = 7.20m (clear of road)
+		_add_imperial_lantern(arch, Vector3(s_f * (px - 1.15), 7.20, 0.0), 0.34, lantern_mat, gold_mat)
 
 	var span := px * 2.0 + 2.2
-	add_box(arch, Vector3(0.0, 8.15, 0.0), Vector3(span, 0.62, 1.15), crimson_mat)
-	add_box(arch, Vector3(0.0, 8.68, 0.0), Vector3(span + 0.9, 0.28, 1.45), gold_mat)
-	add_prism(arch, Vector3(0.0, 9.48, 0.0), Vector3(span + 1.9, 1.32, 2.2), roof_mat)
-	add_box(arch, Vector3(-span * 0.5 - 1.0, 9.18, 0.0), Vector3(1.3, 0.26, 2.1), roof_mat, Vector3(0.0, 0.0, -20.0))
-	add_box(arch, Vector3(span * 0.5 + 1.0, 9.18, 0.0), Vector3(1.3, 0.26, 2.1), roof_mat, Vector3(0.0, 0.0, 20.0))
+	add_curved_arch(arch, Vector3(0.0, 6.95, 0.0), px * 2.0, 1.35, 0.42, 1.05, crimson_mat, Vector3.ZERO, "wood")
+	add_beveled_box(arch, Vector3(0.0, 8.22, 0.0), Vector3(span, 0.62, 1.15), crimson_mat, Vector3.ZERO, 0.08, "wood")
+	add_beveled_box(arch, Vector3(0.0, 8.72, 0.0), Vector3(span + 0.9, 0.28, 1.45), gold_mat, Vector3.ZERO, 0.05, "metal")
+	add_curved_eave(arch, Vector3(0.0, 8.85, 0.0), span + 3.4, 3.2, 1.65, roof_mat, 0.70, Vector3.ZERO, "roof")
+	add_horn(arch, Vector3(-span * 0.5 - 1.35, 9.52, 0.0), 0.15, 0.90, gold_mat, 0.40, Vector3(0.0, 90.0, 28.0), "metal")
+	add_horn(arch, Vector3(span * 0.5 + 1.35, 9.52, 0.0), 0.15, 0.90, gold_mat, 0.40, Vector3(0.0, -90.0, -28.0), "metal")
 
 
 func _add_mountain_pine(
@@ -677,10 +694,11 @@ func _add_mountain_pine(
 	tree.rotation_degrees = Vector3(0.0, lean_deg * 4.0, lean_deg)
 	parent.add_child(tree)
 
-	add_cylinder(tree, Vector3(0.0, 2.4 * sc, 0.0), 0.24 * sc, 0.42 * sc, 5.2 * sc, trunk_mat)
-	add_sphere(tree, Vector3(0.45 * sc, 4.2 * sc, 0.2 * sc), 1.9 * sc, leaf_a, Vector3(1.25, 0.42, 1.1))
-	add_sphere(tree, Vector3(-0.35 * sc, 5.1 * sc, -0.25 * sc), 1.55 * sc, leaf_b, Vector3(1.2, 0.44, 1.05))
-	add_sphere(tree, Vector3(0.15 * sc, 5.85 * sc, 0.05 * sc), 1.15 * sc, leaf_a, Vector3(1.15, 0.46, 1.0))
+	var seed_v := int(absf(pos.x * 3.1 + pos.z * 1.7)) % 9
+	add_fluted_column(tree, Vector3(0.0, 2.4 * sc, 0.0), 0.34 * sc, 5.2 * sc, trunk_mat, 8, Vector3.ZERO, "wood")
+	add_sculpted_canopy(tree, Vector3(0.45 * sc, 4.15 * sc, 0.2 * sc), 1.95 * sc, leaf_a, seed_v + 1, Vector3(1.28, 0.42, 1.12), "foliage")
+	add_sculpted_canopy(tree, Vector3(-0.35 * sc, 5.05 * sc, -0.25 * sc), 1.58 * sc, leaf_b, seed_v + 3, Vector3(1.22, 0.44, 1.06), "foliage")
+	add_sculpted_canopy(tree, Vector3(0.15 * sc, 5.82 * sc, 0.05 * sc), 1.18 * sc, leaf_a, seed_v + 5, Vector3(1.16, 0.46, 1.02), "foliage")
 
 
 func _add_flanking_pagoda_tower(
@@ -696,23 +714,26 @@ func _add_flanking_pagoda_tower(
 	tower.position = pos
 	parent.add_child(tower)
 
-	# Terraced stone foundation (extended deeply into hillside so steep lateral slopes never expose a gap)
-	add_box(tower, Vector3(0.0, 1.9, 0.0), Vector3(6.6, 9.0, 6.6), stone_mat)
-	add_box(tower, Vector3(0.0, 6.6, 0.0), Vector3(7.1, 0.5, 7.1), stone_mat)
+	# Beveled ashlar stone foundation (extended deeply into hillside so steep lateral slopes never expose a gap)
+	add_beveled_box(tower, Vector3(0.0, 1.9, 0.0), Vector3(6.6, 9.0, 6.6), stone_mat, Vector3.ZERO, 0.22, "stone")
+	add_beveled_box(tower, Vector3(0.0, 6.6, 0.0), Vector3(7.2, 0.55, 7.2), stone_mat, Vector3.ZERO, 0.12, "stone")
 
-	# Tier 1 crimson pavilion
-	add_box(tower, Vector3(0.0, 8.6, 0.0), Vector3(5.2, 3.6, 5.2), crimson_mat)
-	add_box(tower, Vector3(0.0, 10.65, 0.0), Vector3(7.6, 0.45, 7.6), roof_mat)
-	add_cylinder(tower, Vector3(0.0, 11.6, 0.0), 2.4, 5.3, 1.6, roof_mat)
+	# Tier 1 crimson pavilion with fluted corner columns & sweeping curved-eave pagoda roof
+	add_beveled_box(tower, Vector3(0.0, 8.6, 0.0), Vector3(5.0, 3.6, 5.0), crimson_mat, Vector3.ZERO, 0.12, "wood")
+	for cx_off: float in [-2.4, 2.4]:
+		for cz_off: float in [-2.4, 2.4]:
+			add_fluted_column(tower, Vector3(cx_off, 8.6, cz_off), 0.24, 3.8, crimson_mat, 10, Vector3.ZERO, "wood")
+	add_curved_eave(tower, Vector3(0.0, 10.45, 0.0), 8.8, 8.8, 2.05, roof_mat, 0.78, Vector3.ZERO, "roof")
 
-	# Tier 2 upper lookout pavilion
-	add_box(tower, Vector3(0.0, 13.1, 0.0), Vector3(3.6, 2.6, 3.6), crimson_mat)
-	add_cylinder(tower, Vector3(0.0, 15.1, 0.0), 0.35, 3.8, 1.9, roof_mat)
-	add_cylinder(tower, Vector3(0.0, 16.5, 0.0), 0.14, 0.24, 1.4, gold_mat)
+	# Tier 2 upper lookout pavilion & sweeping curved-eave roof + ornate golden finial dome
+	add_beveled_box(tower, Vector3(0.0, 13.1, 0.0), Vector3(3.5, 2.5, 3.5), crimson_mat, Vector3.ZERO, 0.10, "wood")
+	add_curved_eave(tower, Vector3(0.0, 14.3, 0.0), 6.6, 6.6, 2.15, roof_mat, 0.72, Vector3.ZERO, "roof")
+	add_ornate_dome(tower, Vector3(0.0, 16.35, 0.0), 0.55, 0.68, gold_mat, 10, "metal")
+	add_horn(tower, Vector3(0.0, 16.95, 0.0), 0.14, 1.1, gold_mat, 0.06, Vector3.ZERO, "metal")
 
-	# Glowing corner beacon lanterns
-	add_sphere(tower, Vector3(2.9, 10.1, 2.9), 0.38, lantern_mat, Vector3(0.92, 1.15, 0.92))
-	add_sphere(tower, Vector3(-2.9, 10.1, 2.9), 0.38, lantern_mat, Vector3(0.92, 1.15, 0.92))
+	# Ornate ribbed corner beacon lanterns
+	_add_imperial_lantern(tower, Vector3(3.1, 10.1, 3.1), 0.36, lantern_mat, gold_mat)
+	_add_imperial_lantern(tower, Vector3(-3.1, 10.1, 3.1), 0.36, lantern_mat, gold_mat)
 
 
 func _add_karst_spire(
@@ -727,11 +748,12 @@ func _add_karst_spire(
 	spire.position = pos
 	parent.add_child(spire)
 
-	# Tall tapered Guilin-style karst limestone peak with emerald moss cap
-	add_cylinder(spire, Vector3(0.0, 0.0, 0.0), base_r * 0.42, base_r, height, rock_mat)
-	add_sphere(spire, Vector3(0.0, height * 0.48, 0.0), base_r * 0.48, cap_mat, Vector3(1.0, 1.35, 1.0))
-	add_cylinder(spire, Vector3(base_r * 0.58, -height * 0.16, base_r * 0.24), base_r * 0.28, base_r * 0.65, height * 0.68, rock_mat)
-	add_sphere(spire, Vector3(base_r * 0.58, height * 0.18, base_r * 0.24), base_r * 0.32, cap_mat, Vector3(1.0, 1.25, 1.0))
+	# Sculpted towering Guilin-style karst limestone peak with organic emerald moss canopy cap
+	var seed_v := int(absf(pos.x * 0.7 + pos.z * 0.5)) % 11
+	add_sculpted_rock(spire, Vector3(0.0, 0.0, 0.0), base_r, rock_mat, seed_v + 1, Vector3(0.88, height / maxf(1.0, base_r * 2.0), 0.88), Vector3.ZERO, "rock")
+	add_sculpted_canopy(spire, Vector3(0.0, height * 0.44, 0.0), base_r * 0.52, cap_mat, seed_v + 2, Vector3(1.08, 1.18, 1.08), "foliage")
+	add_sculpted_rock(spire, Vector3(base_r * 0.58, -height * 0.16, base_r * 0.24), base_r * 0.62, rock_mat, seed_v + 4, Vector3(0.85, (height * 0.68) / maxf(1.0, base_r * 1.24), 0.85), Vector3.ZERO, "rock")
+	add_sculpted_canopy(spire, Vector3(base_r * 0.58, height * 0.16, base_r * 0.24), base_r * 0.36, cap_mat, seed_v + 5, Vector3(1.05, 1.15, 1.05), "foliage")
 
 
 func _build_summit_jade_temple(
@@ -750,42 +772,49 @@ func _build_summit_jade_temple(
 	temple.position = summit_pos + Vector3(0.0, 0.0, -21.0)
 	parent.add_child(temple)
 
-	# Stepped Imperial Stone Dais (extended deep downward so rear cliffside never floats)
-	add_box(temple, Vector3(0.0, -5.5, 0.0), Vector3(22.0, 12.6, 14.0), stone_mat)
-	add_box(temple, Vector3(0.0, 1.2, 0.0), Vector3(18.0, 1.2, 11.5), stone_mat)
+	# Stepped beveled ashlar Imperial Stone Dais (extended deep downward so rear cliffside never floats)
+	add_beveled_box(temple, Vector3(0.0, -5.5, 0.0), Vector3(22.4, 12.6, 14.4), stone_mat, Vector3.ZERO, 0.28, "stone")
+	add_beveled_box(temple, Vector3(0.0, 1.2, 0.0), Vector3(18.4, 1.25, 11.8), stone_mat, Vector3.ZERO, 0.18, "stone")
 
-	# Tier 1 Crimson Sanctuary Hall with glowing jade lattice doors
-	add_box(temple, Vector3(0.0, 4.4, 0.0), Vector3(14.0, 5.4, 9.0), crimson_mat)
-	add_box(temple, Vector3(0.0, 4.4, 4.58), Vector3(5.6, 3.8, 0.25), jade_glow_mat)
-	add_box(temple, Vector3(0.0, 7.35, 0.0), Vector3(18.6, 0.65, 12.6), roof_mat)
-	add_prism(temple, Vector3(0.0, 8.75, 0.0), Vector3(17.8, 2.2, 11.8), roof_mat)
-	add_box(temple, Vector3(-9.8, 7.9, 0.0), Vector3(2.4, 0.42, 12.2), roof_mat, Vector3(0.0, 0.0, -22.0))
-	add_box(temple, Vector3(9.8, 7.9, 0.0), Vector3(2.4, 0.42, 12.2), roof_mat, Vector3(0.0, 0.0, 22.0))
+	# Tier 1 Crimson Sanctuary Hall with fluted colonnade, curved entrance arch & sweeping curved-eave roof
+	add_beveled_box(temple, Vector3(0.0, 4.4, 0.0), Vector3(13.6, 5.4, 8.8), crimson_mat, Vector3.ZERO, 0.16, "wood")
+	add_curved_arch(temple, Vector3(0.0, 1.8, 4.65), 6.2, 4.2, 0.62, 0.72, gold_mat, Vector3.ZERO, "metal")
+	add_beveled_box(temple, Vector3(0.0, 4.2, 4.52), Vector3(5.2, 3.6, 0.24), jade_glow_mat, Vector3.ZERO, 0.06, "emissive")
+	for px_off: float in [-6.4, -3.4, 3.4, 6.4]:
+		add_fluted_column(temple, Vector3(px_off, 4.5, 4.9), 0.36, 5.6, crimson_mat, 12, Vector3.ZERO, "wood")
+		add_torus(temple, Vector3(px_off, 1.9, 4.9), 0.44, 0.08, gold_mat, Vector3.ZERO, "metal")
+	add_curved_eave(temple, Vector3(0.0, 7.15, 0.0), 21.8, 14.8, 2.75, roof_mat, 1.10, Vector3.ZERO, "roof")
+	add_horn(temple, Vector3(-9.8, 8.2, 6.4), 0.24, 1.5, gold_mat, 0.44, Vector3(0.0, 90.0, 32.0), "metal")
+	add_horn(temple, Vector3(9.8, 8.2, 6.4), 0.24, 1.5, gold_mat, 0.44, Vector3(0.0, -90.0, -32.0), "metal")
 
-	# Tier 2 Jade Dragon Sanctum
-	add_box(temple, Vector3(0.0, 11.0, 0.0), Vector3(10.2, 3.8, 6.8), crimson_mat)
-	add_box(temple, Vector3(0.0, 11.0, 3.48), Vector3(4.2, 2.2, 0.24), jade_glow_mat)
-	add_box(temple, Vector3(0.0, 13.15, 0.0), Vector3(14.0, 0.55, 9.6), roof_mat)
-	add_prism(temple, Vector3(0.0, 14.4, 0.0), Vector3(13.2, 2.0, 9.0), roof_mat)
+	# Tier 2 Jade Dragon Sanctum & sweeping curved-eave roof
+	add_beveled_box(temple, Vector3(0.0, 11.1, 0.0), Vector3(10.0, 3.8, 6.6), crimson_mat, Vector3.ZERO, 0.14, "wood")
+	add_beveled_box(temple, Vector3(0.0, 11.1, 3.42), Vector3(4.2, 2.2, 0.22), jade_glow_mat, Vector3.ZERO, 0.05, "emissive")
+	add_curved_eave(temple, Vector3(0.0, 12.95, 0.0), 16.4, 11.4, 2.45, roof_mat, 0.92, Vector3.ZERO, "roof")
 
-	# Tier 3 Celestial Spire & Floating Jade Dragon Pearl
-	add_box(temple, Vector3(0.0, 16.3, 0.0), Vector3(6.4, 2.8, 4.8), crimson_mat)
-	add_prism(temple, Vector3(0.0, 18.8, 0.0), Vector3(9.4, 2.4, 7.2), roof_mat)
-	add_box(temple, Vector3(0.0, 20.1, 0.0), Vector3(5.8, 0.45, 0.55), gold_mat)
-	add_cylinder(temple, Vector3(0.0, 21.5, 0.0), 0.16, 0.34, 2.6, gold_mat)
+	# Tier 3 Celestial Spire, sweeping curved-eave roof, ornate golden dome & Floating Jade Dragon Pearl
+	add_beveled_box(temple, Vector3(0.0, 16.4, 0.0), Vector3(6.2, 2.8, 4.6), crimson_mat, Vector3.ZERO, 0.12, "wood")
+	add_curved_eave(temple, Vector3(0.0, 17.7, 0.0), 11.4, 8.8, 2.45, roof_mat, 0.85, Vector3.ZERO, "roof")
+	add_beveled_box(temple, Vector3(0.0, 20.15, 0.0), Vector3(4.4, 0.42, 0.52), gold_mat, Vector3.ZERO, 0.07, "metal")
+	add_horn(temple, Vector3(-2.3, 20.3, 0.0), 0.20, 1.35, gold_mat, 0.46, Vector3(0.0, 90.0, 24.0), "metal")
+	add_horn(temple, Vector3(2.3, 20.3, 0.0), 0.20, 1.35, gold_mat, 0.46, Vector3(0.0, -90.0, -24.0), "metal")
+	add_ornate_dome(temple, Vector3(0.0, 20.35, 0.0), 1.15, 1.35, gold_mat, 12, "metal")
+	add_torus(temple, Vector3(0.0, 23.3, 0.0), 1.55, 0.14, gold_mat, Vector3(25.0, 0.0, 18.0), "metal")
 	add_sphere(temple, Vector3(0.0, 23.3, 0.0), 1.05, jade_glow_mat)
 
 	# Twin flanking glowing jade dragon guardian pillars along the sides of the SummitPad
 	for side_i in [-1, 1]:
 		var s_f := float(side_i)
 		var gx := s_f * (path_half_width + 3.4)
-		add_box(temple, Vector3(gx, -0.9, 12.0), Vector3(2.2, 7.2, 2.2), stone_mat)
-		add_cylinder(temple, Vector3(gx, 5.2, 12.0), 0.45, 0.55, 6.0, crimson_mat)
-		# Stylized jade dragon orb + golden crest atop each summit guardian pillar
-		add_sphere(temple, Vector3(gx, 8.8, 12.0), 0.85, jade_glow_mat)
-		add_cylinder(temple, Vector3(gx, 8.0, 12.0), 0.72, 0.58, 0.35, gold_mat)
-		# Temple porch hanging lanterns
-		add_sphere(temple, Vector3(s_f * 7.8, 6.4, 5.6), 0.52, lantern_mat, Vector3(0.92, 1.18, 0.92))
+		add_beveled_box(temple, Vector3(gx, -0.9, 12.0), Vector3(2.3, 7.2, 2.3), stone_mat, Vector3.ZERO, 0.15, "stone")
+		add_fluted_column(temple, Vector3(gx, 5.2, 12.0), 0.50, 6.0, crimson_mat, 12, Vector3.ZERO, "wood")
+		# Stylized jade dragon orb + golden torus crest & dragon horns atop each summit guardian pillar
+		add_torus(temple, Vector3(gx, 8.05, 12.0), 0.68, 0.14, gold_mat, Vector3.ZERO, "metal")
+		add_horn(temple, Vector3(gx - 0.52, 8.15, 12.0), 0.16, 1.35, gold_mat, 0.45, Vector3(0.0, 90.0, 22.0), "metal")
+		add_horn(temple, Vector3(gx + 0.52, 8.15, 12.0), 0.16, 1.35, gold_mat, 0.45, Vector3(0.0, -90.0, -22.0), "metal")
+		add_sphere(temple, Vector3(gx, 8.85, 12.0), 0.85, jade_glow_mat)
+		# Temple porch ornate hanging lanterns
+		_add_imperial_lantern(temple, Vector3(s_f * 7.8, 6.4, 5.6), 0.50, lantern_mat, gold_mat)
 
 
 func _resolve_spaced_z(target_z: float, placed_zs: Array[float], min_gap: float) -> float:
@@ -914,22 +943,22 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 
 func _create_jade_foo_pup_visual(jade_mat: Material, gold_mat: Material, amber_eye_mat: Material) -> Node3D:
 	var root := Node3D.new()
-	# Stocky guardian lion paws resting on y = 0
+	# Stocky sculpted guardian lion paws resting on y = 0
 	for sx: float in [-0.26, 0.26]:
 		for sz: float in [-0.28, 0.28]:
-			add_cylinder(root, Vector3(sx, 0.18, sz), 0.10, 0.12, 0.36, jade_mat)
-	# Compact emerald-jade lion torso & curled imperial tail
+			add_fluted_column(root, Vector3(sx, 0.18, sz), 0.11, 0.36, jade_mat, 8, Vector3.ZERO, "stone")
+	# Compact emerald-jade lion torso & curved golden imperial tail
 	add_sphere(root, Vector3(0.0, 0.46, 0.0), 0.36, jade_mat, Vector3(0.95, 0.88, 1.25))
-	add_sphere(root, Vector3(0.0, 0.72, -0.42), 0.18, gold_mat, Vector3(0.9, 1.2, 0.9))
-	# Lion head, curly golden mane ruff & fierce snout facing +Z
-	add_sphere(root, Vector3(0.0, 0.64, 0.34), 0.34, gold_mat, Vector3(1.12, 1.05, 0.78))
+	add_horn(root, Vector3(0.0, 0.46, -0.34), 0.11, 0.48, gold_mat, 0.52, Vector3(-28.0, 0.0, 0.0), "metal")
+	# Lion head, sculpted curly golden mane ruff & beveled fierce snout facing +Z
+	add_sculpted_canopy(root, Vector3(0.0, 0.64, 0.32), 0.36, gold_mat, 6, Vector3(1.12, 1.05, 0.78), "metal")
 	add_sphere(root, Vector3(0.0, 0.66, 0.46), 0.26, jade_mat)
-	add_box(root, Vector3(0.0, 0.58, 0.68), Vector3(0.28, 0.18, 0.22), jade_mat)
-	# Glowing amber eyes & sculpted ears
+	add_beveled_box(root, Vector3(0.0, 0.58, 0.68), Vector3(0.28, 0.18, 0.22), jade_mat, Vector3.ZERO, 0.04, "stone")
+	# Glowing amber eyes & curved sculpted ears
 	add_sphere(root, Vector3(-0.12, 0.72, 0.67), 0.075, amber_eye_mat)
 	add_sphere(root, Vector3(0.12, 0.72, 0.67), 0.075, amber_eye_mat)
-	add_prism(root, Vector3(-0.20, 0.92, 0.42), Vector3(0.12, 0.18, 0.12), jade_mat)
-	add_prism(root, Vector3(0.20, 0.92, 0.42), Vector3(0.12, 0.18, 0.12), jade_mat)
+	add_horn(root, Vector3(-0.20, 0.84, 0.42), 0.065, 0.22, jade_mat, 0.28, Vector3(0.0, 0.0, 16.0), "stone")
+	add_horn(root, Vector3(0.20, 0.84, 0.42), 0.065, 0.22, jade_mat, 0.28, Vector3(0.0, 0.0, -16.0), "stone")
 	return root
 
 
@@ -941,39 +970,40 @@ func _create_terracotta_warrior_visual(
 	wood_dark_mat: Material
 ) -> Node3D:
 	var root := Node3D.new()
-	# Grounded armored boots & greaves
-	add_box(root, Vector3(-0.24, 0.46, 0.0), Vector3(0.28, 0.92, 0.32), clay_mat)
-	add_box(root, Vector3(0.24, 0.46, 0.0), Vector3(0.28, 0.92, 0.32), clay_mat)
-	# Layered terracotta lamellar armor torso & crimson waist sash
-	add_box(root, Vector3(0.0, 1.38, 0.0), Vector3(0.92, 1.02, 0.56), armor_mat)
-	add_box(root, Vector3(0.0, 1.02, 0.0), Vector3(0.98, 0.22, 0.62), crimson_mat)
+	# Grounded beveled armored boots & greaves
+	add_beveled_box(root, Vector3(-0.24, 0.46, 0.0), Vector3(0.29, 0.92, 0.33), clay_mat, Vector3.ZERO, 0.05, "stone")
+	add_beveled_box(root, Vector3(0.24, 0.46, 0.0), Vector3(0.29, 0.92, 0.33), clay_mat, Vector3.ZERO, 0.05, "stone")
+	# Layered beveled terracotta lamellar armor torso & crimson torus waist belt
+	add_beveled_box(root, Vector3(0.0, 1.38, 0.0), Vector3(0.92, 1.02, 0.56), armor_mat, Vector3.ZERO, 0.08, "stone")
+	add_torus(root, Vector3(0.0, 1.02, 0.0), 0.46, 0.095, crimson_mat, Vector3.ZERO, "fabric")
 	# Pauldrons & armored arms
-	add_sphere(root, Vector3(-0.56, 1.72, 0.0), 0.24, armor_mat, Vector3(1.1, 0.85, 1.0))
-	add_sphere(root, Vector3(0.56, 1.72, 0.0), 0.24, armor_mat, Vector3(1.1, 0.85, 1.0))
+	add_ornate_dome(root, Vector3(-0.56, 1.62, 0.0), 0.25, 0.22, armor_mat, 8, "stone")
+	add_ornate_dome(root, Vector3(0.56, 1.62, 0.0), 0.25, 0.22, armor_mat, 8, "stone")
 	add_capsule(root, Vector3(-0.56, 1.30, 0.08), 0.14, 0.68, clay_mat, Vector3(14.0, 0.0, 8.0))
 	add_capsule(root, Vector3(0.56, 1.36, 0.22), 0.14, 0.68, clay_mat, Vector3(-38.0, 0.0, -8.0))
-	# Sculpted terracotta head, topknot & crimson tassel
+	# Sculpted terracotta head, ribbed helmet cap & brow ridge
 	add_sphere(root, Vector3(0.0, 2.16, 0.02), 0.30, clay_mat, Vector3(0.95, 1.08, 0.98))
-	add_cylinder(root, Vector3(0.0, 2.52, -0.04), 0.11, 0.13, 0.22, armor_mat)
-	add_box(root, Vector3(0.0, 2.22, 0.28), Vector3(0.32, 0.07, 0.06), armor_mat)
-	# Imperial bronze spear / halberd held upright & forward
-	add_cylinder(root, Vector3(0.68, 1.55, 0.42), 0.04, 0.045, 2.95, wood_dark_mat, Vector3(16.0, 0.0, 0.0))
-	add_prism(root, Vector3(0.68, 3.06, 0.84), Vector3(0.22, 0.56, 0.10), bronze_mat, Vector3(16.0, 0.0, 0.0))
-	add_box(root, Vector3(0.68, 2.66, 0.72), Vector3(0.28, 0.18, 0.08), crimson_mat, Vector3(16.0, 0.0, 0.0))
+	add_ornate_dome(root, Vector3(0.0, 2.34, -0.02), 0.24, 0.24, armor_mat, 8, "stone")
+	add_beveled_box(root, Vector3(0.0, 2.22, 0.28), Vector3(0.32, 0.07, 0.06), armor_mat, Vector3.ZERO, 0.015, "stone")
+	# Imperial bronze spear / curved halberd held upright & forward
+	add_fluted_column(root, Vector3(0.68, 1.55, 0.42), 0.044, 2.95, wood_dark_mat, 8, Vector3(16.0, 0.0, 0.0), "wood")
+	add_horn(root, Vector3(0.68, 2.78, 0.76), 0.09, 0.68, bronze_mat, 0.24, Vector3(16.0, 0.0, 0.0), "metal")
+	add_torus(root, Vector3(0.68, 2.66, 0.72), 0.12, 0.045, crimson_mat, Vector3(16.0, 0.0, 0.0), "fabric")
 	return root
 
 
 func _create_lacquer_gate_bar_visual(stone_mat: Material, crimson_mat: Material, gold_mat: Material) -> Node3D:
 	var root := Node3D.new()
-	# Ornate grounded stone & gold pivot pedestal
-	add_cylinder(root, Vector3(0.0, 0.48, 0.0), 0.46, 0.62, 1.0, stone_mat)
-	add_cylinder(root, Vector3(0.0, 1.12, 0.0), 0.32, 0.36, 0.42, gold_mat)
-	add_sphere(root, Vector3(0.0, 1.50, 0.0), 0.28, crimson_mat)
-	# Long sweeping crimson-lacquer imperial gate bar with gold bands
-	add_cylinder(root, Vector3(0.0, 1.15, 0.0), 0.18, 0.18, 8.6, crimson_mat, Vector3(0.0, 0.0, 90.0))
+	# Ornate grounded fluted stone & gold pivot pedestal
+	add_fluted_column(root, Vector3(0.0, 0.48, 0.0), 0.56, 1.0, stone_mat, 10, Vector3.ZERO, "stone")
+	add_torus(root, Vector3(0.0, 0.96, 0.0), 0.52, 0.10, gold_mat, Vector3.ZERO, "metal")
+	add_fluted_column(root, Vector3(0.0, 1.12, 0.0), 0.34, 0.42, gold_mat, 10, Vector3.ZERO, "metal")
+	add_ornate_dome(root, Vector3(0.0, 1.32, 0.0), 0.30, 0.34, crimson_mat, 10, "wood")
+	# Long sweeping fluted crimson-lacquer imperial gate bar with gold torus bands
+	add_fluted_column(root, Vector3(0.0, 1.15, 0.0), 0.18, 8.6, crimson_mat, 10, Vector3(0.0, 0.0, 90.0), "wood")
 	for gx: float in [-4.1, -2.1, 2.1, 4.1]:
-		add_cylinder(root, Vector3(gx, 1.15, 0.0), 0.23, 0.23, 0.34, gold_mat, Vector3(0.0, 0.0, 90.0))
-		add_box(root, Vector3(gx, 0.80, 0.0), Vector3(0.14, 0.42, 0.14), crimson_mat)
+		add_torus(root, Vector3(gx, 1.15, 0.0), 0.22, 0.065, gold_mat, Vector3(0.0, 0.0, 90.0), "metal")
+		add_beveled_box(root, Vector3(gx, 0.80, 0.0), Vector3(0.14, 0.42, 0.14), crimson_mat, Vector3.ZERO, 0.03, "wood")
 	return root
 
 
@@ -984,15 +1014,15 @@ func _create_war_drum_crosser_visual(
 	wood_dark_mat: Material
 ) -> Node3D:
 	var root := Node3D.new()
-	# Rolling wooden carriage wheels grounded at y = 0
+	# Rolling wooden carriage wheels with gold hub rims grounded at y = 0
 	for wx: float in [-0.72, 0.72]:
 		for wz: float in [-0.72, 0.72]:
-			add_cylinder(root, Vector3(wx, 0.34, wz), 0.34, 0.34, 0.18, wood_dark_mat, Vector3(90.0, 0.0, 0.0))
-			add_cylinder(root, Vector3(wx, 0.34, wz), 0.12, 0.12, 0.22, gold_mat, Vector3(90.0, 0.0, 0.0))
-	add_box(root, Vector3(0.0, 0.56, 0.0), Vector3(1.75, 0.24, 1.55), wood_dark_mat)
-	# Massive imperial crimson war-drum with parchment drumheads & gold rim studs
-	add_cylinder(root, Vector3(0.0, 1.55, 0.0), 0.92, 0.92, 1.55, crimson_mat, Vector3(0.0, 0.0, 90.0))
+			add_torus(root, Vector3(wx, 0.34, wz), 0.28, 0.085, wood_dark_mat, Vector3(90.0, 0.0, 0.0), "wood")
+			add_cylinder(root, Vector3(wx, 0.34, wz), 0.14, 0.14, 0.22, gold_mat, Vector3(90.0, 0.0, 0.0))
+	add_beveled_box(root, Vector3(0.0, 0.56, 0.0), Vector3(1.78, 0.26, 1.58), wood_dark_mat, Vector3.ZERO, 0.05, "wood")
+	# Massive imperial fluted crimson war-drum with parchment drumheads & gold torus rim hoops
+	add_fluted_column(root, Vector3(0.0, 1.55, 0.0), 0.92, 1.55, crimson_mat, 16, Vector3(0.0, 0.0, 90.0), "wood")
 	add_cylinder(root, Vector3(0.0, 1.55, 0.0), 0.84, 0.84, 1.62, parchment_mat, Vector3(0.0, 0.0, 90.0))
-	add_cylinder(root, Vector3(-0.74, 1.55, 0.0), 0.96, 0.96, 0.12, gold_mat, Vector3(0.0, 0.0, 90.0))
-	add_cylinder(root, Vector3(0.74, 1.55, 0.0), 0.96, 0.96, 0.12, gold_mat, Vector3(0.0, 0.0, 90.0))
+	add_torus(root, Vector3(-0.74, 1.55, 0.0), 0.93, 0.08, gold_mat, Vector3(0.0, 0.0, 90.0), "metal")
+	add_torus(root, Vector3(0.74, 1.55, 0.0), 0.93, 0.08, gold_mat, Vector3(0.0, 0.0, 90.0), "metal")
 	return root

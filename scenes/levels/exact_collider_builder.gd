@@ -40,6 +40,7 @@ static func populate_exact_colliders(
 		var scl := rel_xform.basis.get_scale()
 		var mesh := mi.mesh
 		var shape: Shape3D = null
+		var local_center_offset := Vector3.ZERO
 
 		if mesh is BoxMesh:
 			var bm := mesh as BoxMesh
@@ -92,6 +93,25 @@ static func populate_exact_colliders(
 			var pbs := BoxShape3D.new()
 			pbs.size = Vector3(maxf(psz.x * 0.85, 0.1), maxf(psz.y * 0.85, 0.1), maxf(psz.z * 0.85, 0.1))
 			shape = pbs
+		elif mesh is TorusMesh:
+			var tm := mesh as TorusMesh
+			var tr := tm.outer_radius * maxf(absf(scl.x), absf(scl.z))
+			var th := maxf(0.12, (tm.outer_radius - tm.inner_radius) * absf(scl.y))
+			if tr * 2.0 < min_part_size:
+				continue
+			var tcs := CylinderShape3D.new()
+			tcs.radius = maxf(0.08, tr)
+			tcs.height = th
+			shape = tcs
+		elif mesh is ArrayMesh:
+			var aabb := mesh.get_aabb()
+			var asz := Vector3(aabb.size.x * absf(scl.x), aabb.size.y * absf(scl.y), aabb.size.z * absf(scl.z))
+			if maxf(asz.x, maxf(asz.y, asz.z)) < min_part_size:
+				continue
+			var abs_box := BoxShape3D.new()
+			abs_box.size = Vector3(maxf(asz.x * 0.90, 0.08), maxf(asz.y * 0.90, 0.08), maxf(asz.z * 0.90, 0.08))
+			shape = abs_box
+			local_center_offset = Vector3(aabb.get_center().x * scl.x, aabb.get_center().y * scl.y, aabb.get_center().z * scl.z)
 
 		if shape == null:
 			continue
@@ -100,7 +120,7 @@ static func populate_exact_colliders(
 		col.shape = shape
 		# Strip scale from basis since shape dimensions already incorporate scale cleanly.
 		var clean_basis := rel_xform.basis.orthonormalized()
-		col.transform = Transform3D(clean_basis, rel_xform.origin)
+		col.transform = Transform3D(clean_basis, rel_xform.origin + clean_basis * local_center_offset)
 		body.add_child(col)
 		added += 1
 

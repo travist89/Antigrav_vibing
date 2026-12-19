@@ -210,11 +210,12 @@ func _create_mascot_visual(milestone_idx: int) -> Node3D:
 	add_sphere(root, Vector3(-0.74, 1.24, 0.24), 0.11, cream_fur)
 	add_sphere(root, Vector3(0.74, 1.24, 0.24), 0.11, cream_fur)
 
-	# Crisp salaryman shirt collar & neat red necktie
-	add_cylinder(root, Vector3(0.0, 1.38, 0.02), 0.29, 0.34, 0.13, collar_white)
-	add_box(root, Vector3(0.0, 1.31, 0.34), Vector3(0.14, 0.13, 0.10), tie_red)
-	add_box(root, Vector3(0.0, 1.00, 0.44), Vector3(0.15, 0.52, 0.06), tie_red, Vector3(-11.0, 0.0, 0.0))
-	add_prism(root, Vector3(0.0, 0.70, 0.48), Vector3(0.15, 0.14, 0.06), tie_red, Vector3(169.0, 0.0, 0.0))
+	# Crisp salaryman shirt collar & sculpted red necktie
+	add_torus(root, Vector3(0.0, 1.38, 0.02), 0.30, 0.075, collar_white, Vector3.ZERO, "fabric")
+	add_torus(root, Vector3(0.0, 1.34, 0.02), 0.32, 0.025, visor_cyan, Vector3.ZERO, "neon")
+	add_beveled_box(root, Vector3(0.0, 1.31, 0.34), Vector3(0.15, 0.14, 0.10), tie_red, Vector3.ZERO, 0.025, "fabric")
+	add_beveled_box(root, Vector3(0.0, 1.00, 0.44), Vector3(0.16, 0.52, 0.065), tie_red, Vector3(-11.0, 0.0, 0.0), 0.018, "fabric")
+	add_horn(root, Vector3(0.0, 0.78, 0.48), 0.08, 0.18, tie_red, 0.06, Vector3(172.0, 0.0, 0.0), "fabric")
 
 	# Plump Shiba head, puffy cream cheeks, snout, and glossy black nose
 	add_sphere(root, Vector3(0.0, 1.74, 0.04), 0.45, gold_fur, Vector3(1.08, 0.96, 1.02))
@@ -223,42 +224,45 @@ func _create_mascot_visual(milestone_idx: int) -> Node3D:
 	add_sphere(root, Vector3(0.0, 1.64, 0.43), 0.18, cream_fur, Vector3(1.05, 0.80, 1.18))
 	add_sphere(root, Vector3(0.0, 1.69, 0.60), 0.065, nose_mat, Vector3(1.15, 0.85, 0.90))
 
-	# Perky triangular Shiba ears (outer golden + inner cream/pink)
-	add_prism(root, Vector3(-0.28, 2.18, 0.02), Vector3(0.24, 0.34, 0.16), gold_fur, Vector3(8.0, 0.0, 18.0))
-	add_prism(root, Vector3(0.28, 2.18, 0.02), Vector3(0.24, 0.34, 0.16), gold_fur, Vector3(8.0, 0.0, -18.0))
-	add_prism(root, Vector3(-0.28, 2.15, 0.08), Vector3(0.13, 0.21, 0.06), inner_ear, Vector3(8.0, 0.0, 18.0))
-	add_prism(root, Vector3(0.28, 2.15, 0.08), Vector3(0.13, 0.21, 0.06), inner_ear, Vector3(8.0, 0.0, -18.0))
+	# Sculpted perky curved Shiba ears (outer golden + inner pink)
+	add_horn(root, Vector3(-0.26, 2.02, 0.02), 0.14, 0.36, gold_fur, 0.14, Vector3(10.0, 12.0, 18.0), "organic")
+	add_horn(root, Vector3(0.26, 2.02, 0.02), 0.14, 0.36, gold_fur, 0.14, Vector3(10.0, -12.0, -18.0), "organic")
+	add_horn(root, Vector3(-0.26, 2.04, 0.08), 0.08, 0.23, inner_ear, 0.12, Vector3(10.0, 12.0, 18.0), "organic")
+	add_horn(root, Vector3(0.26, 2.04, 0.08), 0.08, 0.23, inner_ear, 0.12, Vector3(10.0, -12.0, -18.0), "organic")
 
-	# Sleek glowing cyan cyberpunk visor shades
-	add_box(root, Vector3(0.0, 1.80, 0.42), Vector3(0.76, 0.18, 0.14), visor_cyan)
-	add_box(root, Vector3(0.0, 1.89, 0.42), Vector3(0.80, 0.04, 0.16), chrome_mat)
-	add_box(root, Vector3(-0.42, 1.80, 0.20), Vector3(0.05, 0.08, 0.46), chrome_mat)
-	add_box(root, Vector3(0.42, 1.80, 0.20), Vector3(0.05, 0.08, 0.46), chrome_mat)
+	# Sleek curved glowing cyan cyberpunk visor shades
+	add_beveled_box(root, Vector3(0.0, 1.80, 0.42), Vector3(0.76, 0.18, 0.14), visor_cyan, Vector3.ZERO, 0.035, "neon")
+	add_curved_arch(root, Vector3(0.0, 1.85, 0.42), 0.82, 0.09, 0.045, 0.16, chrome_mat, Vector3.ZERO, "metal")
+	add_beveled_box(root, Vector3(-0.42, 1.80, 0.20), Vector3(0.055, 0.085, 0.46), chrome_mat, Vector3.ZERO, 0.015, "metal")
+	add_beveled_box(root, Vector3(0.42, 1.80, 0.20), Vector3(0.055, 0.085, 0.46), chrome_mat, Vector3.ZERO, 0.015, "metal")
 
-	# Curled fluffy Shiba tail tucked over lower back
-	add_capsule(root, Vector3(0.0, 0.98, -0.48), 0.14, 0.44, gold_fur, Vector3(48.0, 0.0, 0.0))
-	add_sphere(root, Vector3(0.0, 1.24, -0.44), 0.18, cream_fur, Vector3(1.0, 1.1, 1.0))
+	# Sculpted curled fluffy Shiba tail tucked over lower back
+	add_horn(root, Vector3(0.0, 0.82, -0.44), 0.16, 0.56, gold_fur, -0.58, Vector3(24.0, 0.0, 0.0), "organic")
+	add_sculpted_canopy(root, Vector3(0.0, 1.24, -0.42), 0.19, cream_fur, milestone_idx + 3, Vector3(1.0, 1.1, 1.0), "organic")
 
 	# Fun per-milestone bonus accessory
 	if milestone_idx == 2:
 		# Holding a hot canned coffee from the Vending Machine Deck
 		var can_mat := make_mat(Color(0.14, 0.42, 0.92), 0.22, 0.72, Color(0.20, 0.56, 1.0), 0.35)
-		add_cylinder(root, Vector3(0.78, 1.38, 0.28), 0.08, 0.08, 0.24, can_mat)
+		add_fluted_column(root, Vector3(0.78, 1.38, 0.28), 0.085, 0.24, can_mat, 10, Vector3.ZERO, "metal")
+		add_torus(root, Vector3(0.78, 1.49, 0.28), 0.082, 0.018, chrome_mat, Vector3.ZERO, "metal")
 	elif milestone_idx == 3:
 		# Glowing neon ramen headband
 		var band_mat := make_mat(Color(1.0, 0.22, 0.58), 0.4, 0.1, Color(1.0, 0.18, 0.55), 0.9)
-		add_cylinder(root, Vector3(0.0, 1.98, 0.04), 0.43, 0.44, 0.07, band_mat)
+		add_torus(root, Vector3(0.0, 1.98, 0.04), 0.43, 0.045, band_mat, Vector3.ZERO, "neon")
 	elif milestone_idx == 4:
 		# Neon magenta arcade headphones
 		var pink_neon := make_mat(Color(1.0, 0.20, 0.74), 0.25, 0.4, Color(1.0, 0.18, 0.72), 1.0)
-		add_cylinder(root, Vector3(-0.49, 1.76, 0.04), 0.13, 0.13, 0.09, pink_neon, Vector3(0.0, 0.0, 90.0))
-		add_cylinder(root, Vector3(0.49, 1.76, 0.04), 0.13, 0.13, 0.09, pink_neon, Vector3(0.0, 0.0, 90.0))
+		add_curved_arch(root, Vector3(0.0, 1.82, 0.04), 0.96, 0.44, 0.055, 0.09, chrome_mat, Vector3.ZERO, "metal")
+		add_torus(root, Vector3(-0.49, 1.76, 0.04), 0.12, 0.045, pink_neon, Vector3(0.0, 0.0, 90.0), "neon")
+		add_torus(root, Vector3(0.49, 1.76, 0.04), 0.12, 0.045, pink_neon, Vector3(0.0, 0.0, 90.0), "neon")
 	elif milestone_idx >= 5:
-		# Golden Shibuya Sky VIP star/crown badge
+		# Golden Shibuya Sky VIP ornate crown badge
 		var vip_gold := make_mat(Color(1.0, 0.84, 0.18), 0.2, 0.85, Color(1.0, 0.80, 0.12), 0.95)
-		add_cylinder(root, Vector3(0.0, 2.34, 0.04), 0.24, 0.18, 0.16, vip_gold)
+		add_torus(root, Vector3(0.0, 2.26, 0.04), 0.22, 0.045, vip_gold, Vector3.ZERO, "metal")
+		add_ornate_dome(root, Vector3(0.0, 2.28, 0.04), 0.21, 0.22, vip_gold, 8, "metal")
 		if milestone_idx >= 6:
-			add_sphere(root, Vector3(0.0, 2.58, 0.04), 0.11, visor_cyan)
+			add_torus(root, Vector3(0.0, 2.58, 0.04), 0.18, 0.03, visor_cyan, Vector3(12.0, 0.0, 0.0), "neon")
 
 	return root
 
@@ -281,167 +285,179 @@ func _build_milestone_landmark(milestone_idx: int, _title: String, pos: Vector3,
 	var pillar_x := path_half_width + 2.4 # 8.4m from center — wide open road!
 
 	if milestone_idx == 1:
-		# Milestone 1: Yellow "SORRY! BROKEN ESCALATOR" Maintenance Gantry Arch + Subway Gate Kiosk
+		# Milestone 1: Yellow "SORRY! BROKEN ESCALATOR" Curved Maintenance Gantry Arch + Sculpted Subway Gate Kiosk
 		for side: float in [-1.0, 1.0]:
 			var sx := side * pillar_x
 			var base_y := sample_surface_y(pos.x + sx, pos.z) - pos.y
 			var col_bot := base_y - 1.4
-			var col_top := 8.8
+			var col_top := 8.2
 			var col_h := maxf(4.0, col_top - col_bot)
-			add_box(group, Vector3(sx, (col_bot + col_top) * 0.5, 0.0), Vector3(1.1, col_h, 1.1), dark_steel)
-			add_box(group, Vector3(sx, base_y + 0.7, 0.0), Vector3(1.35, 1.6, 1.35), caution_yellow)
-			add_box(group, Vector3(sx, 4.8, 0.62), Vector3(0.28, 6.2, 0.14), caution_yellow)
-			add_box(group, Vector3(sx, 4.8, -0.62), Vector3(0.28, 6.2, 0.14), neon_cyan)
+			add_fluted_column(group, Vector3(sx, (col_bot + col_top) * 0.5, 0.0), 0.58, col_h, dark_steel, 12, Vector3.ZERO, "metal")
+			add_beveled_box(group, Vector3(sx, base_y + 0.7, 0.0), Vector3(1.45, 1.6, 1.45), caution_yellow, Vector3.ZERO, 0.14, "metal")
+			add_torus(group, Vector3(sx, 3.2, 0.0), 0.72, 0.11, caution_yellow, Vector3.ZERO, "neon")
+			add_torus(group, Vector3(sx, 6.2, 0.0), 0.72, 0.11, neon_cyan, Vector3.ZERO, "neon")
 
-		# Overhead maintenance arch (bottom clearance at y = 7.8m)
-		add_box(group, Vector3(0.0, 8.6, 0.0), Vector3(pillar_x * 2.0 + 2.2, 1.6, 1.5), dark_steel)
-		add_box(group, Vector3(0.0, 8.6, 0.80), Vector3(pillar_x * 2.0 - 0.6, 1.1, 0.12), caution_yellow)
-		add_box(group, Vector3(0.0, 8.6, -0.80), Vector3(pillar_x * 2.0 - 0.6, 1.1, 0.12), caution_yellow)
-		# Hazard beacon domes atop gantry
-		for bx in [-5.8, -2.0, 2.0, 5.8]:
-			add_cylinder(group, Vector3(bx, 9.75, 0.0), 0.34, 0.42, 0.70, neon_amber)
+		# Curved overhead maintenance arch (springing at y = 7.6m, apex y = 10.6m)
+		add_curved_arch(group, Vector3(0.0, 7.6, 0.0), pillar_x * 2.0, 3.0, 1.15, 1.55, dark_steel, Vector3.ZERO, "metal")
+		add_curved_arch(group, Vector3(0.0, 7.55, 0.80), pillar_x * 2.0 - 0.3, 2.95, 0.28, 0.16, caution_yellow, Vector3.ZERO, "neon")
+		add_curved_arch(group, Vector3(0.0, 7.55, -0.80), pillar_x * 2.0 - 0.3, 2.95, 0.28, 0.16, neon_cyan, Vector3.ZERO, "neon")
+		# Ornate hazard beacon domes atop gantry arch
+		for bx: float in [-5.4, 0.0, 5.4]:
+			var by_arch := 10.6 if absf(bx) < 0.5 else 9.75
+			add_ornate_dome(group, Vector3(bx, by_arch, 0.0), 0.52, 0.65, neon_amber, 10, "neon")
+			add_torus(group, Vector3(bx, by_arch + 0.05, 0.0), 0.56, 0.08, chrome_mat, Vector3.ZERO, "metal")
 
-		# Subway station ticket kiosk grounded cleanly on left flank
+		# Sculpted subway station ticket kiosk grounded cleanly on left flank
 		var kx := -pillar_x - 3.0
 		var kz := -1.8
 		var ky := sample_surface_y(pos.x + kx, pos.z + kz) - pos.y
 		var k_bot := ky - 1.6
 		var k_top := ky + 4.4
-		add_box(group, Vector3(kx, (k_bot + k_top) * 0.5, kz), Vector3(3.4, k_top - k_bot, 4.8), dark_steel)
-		add_box(group, Vector3(kx + 1.75, ky + 2.5, kz), Vector3(0.14, 1.8, 3.4), holo_cyan)
-		add_box(group, Vector3(kx, k_top + 0.18, kz), Vector3(3.8, 0.36, 5.2), neon_cyan)
+		add_beveled_box(group, Vector3(kx, (k_bot + k_top) * 0.5, kz), Vector3(3.4, k_top - k_bot, 4.8), dark_steel, Vector3.ZERO, 0.22, "metal")
+		add_beveled_box(group, Vector3(kx + 1.72, ky + 2.5, kz), Vector3(0.16, 1.8, 3.4), holo_cyan, Vector3.ZERO, 0.04, "glass")
+		add_curved_eave(group, Vector3(kx, k_top, kz), 4.6, 5.8, 1.15, dark_steel, 0.38, Vector3.ZERO, "roof")
+		add_torus(group, Vector3(kx, k_top + 1.45, kz), 0.85, 0.10, neon_cyan, Vector3(12.0, 0.0, 0.0), "neon")
 
 	elif milestone_idx == 2:
-		# Milestone 2: Glowing Tokyo Vending Machine Deck + Overhead Boss Coffee Hologram Arch
+		# Milestone 2: Glowing Tokyo Vending Machine Deck + Curved Boss Coffee Hologram Arch
 		for side: float in [-1.0, 1.0]:
 			var sx := side * pillar_x
 			var base_y := sample_surface_y(pos.x + sx, pos.z) - pos.y
 			var col_bot := base_y - 1.4
-			var col_top := 9.2
-			add_cylinder(group, Vector3(sx, (col_bot + col_top) * 0.5, 0.0), 0.46, 0.56, col_top - col_bot, chrome_mat)
-			add_box(group, Vector3(sx, 4.4, 0.52), Vector3(0.18, 7.0, 0.14), neon_cyan)
-			# Side vending machine cluster on grounded steel balcony deck
+			var col_top := 8.4
+			add_fluted_column(group, Vector3(sx, (col_bot + col_top) * 0.5, 0.0), 0.54, col_top - col_bot, chrome_mat, 14, Vector3.ZERO, "metal")
+			add_torus(group, Vector3(sx, 4.0, 0.0), 0.68, 0.10, neon_cyan, Vector3.ZERO, "neon")
+			add_torus(group, Vector3(sx, 7.2, 0.0), 0.68, 0.10, neon_pink, Vector3.ZERO, "neon")
+			# Side vending machine cluster on grounded beveled steel balcony deck
 			var vx := side * (pillar_x + 2.8)
 			var vy := sample_surface_y(pos.x + vx, pos.z) - pos.y
 			var deck_top := maxf(0.55, vy + 0.55)
 			var deck_bot := vy - 2.4
-			add_box(group, Vector3(vx, (deck_top + deck_bot) * 0.5, 0.0), Vector3(4.2, deck_top - deck_bot, 9.0), dark_steel)
+			add_beveled_box(group, Vector3(vx, (deck_top + deck_bot) * 0.5, 0.0), Vector3(4.2, deck_top - deck_bot, 9.0), dark_steel, Vector3.ZERO, 0.24, "metal")
+			add_curved_eave(group, Vector3(vx, deck_top + 3.15, 0.0), 4.8, 9.4, 0.95, dark_steel, 0.32, Vector3.ZERO, "roof")
 			var vm_colors := [neon_cyan, neon_pink, neon_amber]
 			for k in range(3):
 				var vz := -2.8 + float(k) * 2.8
 				var front_col: Material = vm_colors[k % vm_colors.size()]
-				add_box(group, Vector3(vx, deck_top + 1.5, vz), Vector3(1.5, 3.0, 2.0), dark_steel)
-				add_box(group, Vector3(vx - side * 0.78, deck_top + 1.85, vz), Vector3(0.12, 1.65, 1.6), front_col)
-				add_box(group, Vector3(vx - side * 0.78, deck_top + 0.55, vz), Vector3(0.14, 0.45, 1.4), chrome_mat)
+				add_beveled_box(group, Vector3(vx, deck_top + 1.5, vz), Vector3(1.5, 3.0, 2.0), dark_steel, Vector3.ZERO, 0.12, "metal")
+				add_beveled_box(group, Vector3(vx - side * 0.78, deck_top + 1.85, vz), Vector3(0.14, 1.65, 1.6), front_col, Vector3.ZERO, 0.03, "neon")
+				add_beveled_box(group, Vector3(vx - side * 0.78, deck_top + 0.55, vz), Vector3(0.16, 0.45, 1.4), chrome_mat, Vector3.ZERO, 0.03, "metal")
 
-		# Overhead neon canopy arch (clearance y >= 8.0m) + Giant Hologram Coffee Can!
-		add_box(group, Vector3(0.0, 8.9, 0.0), Vector3(pillar_x * 2.0 + 2.4, 1.1, 1.6), dark_steel)
-		add_box(group, Vector3(0.0, 8.35, 0.0), Vector3(pillar_x * 2.0 + 1.8, 0.22, 1.7), neon_cyan)
-		add_box(group, Vector3(0.0, 9.50, 0.0), Vector3(pillar_x * 2.0 + 1.8, 0.22, 1.7), neon_pink)
-		add_cylinder(group, Vector3(0.0, 11.4, 0.0), 1.15, 1.15, 3.2, holo_cyan)
-		add_cylinder(group, Vector3(0.0, 13.05, 0.0), 1.18, 1.18, 0.22, chrome_mat)
-		add_cylinder(group, Vector3(0.0, 9.85, 0.0), 1.18, 1.18, 0.22, chrome_mat)
+		# Curved overhead neon canopy arch (springing at y = 7.8m) + Giant Hologram Coffee Can with Holo Rings!
+		add_curved_arch(group, Vector3(0.0, 7.8, 0.0), pillar_x * 2.0, 2.6, 0.95, 1.6, dark_steel, Vector3.ZERO, "metal")
+		add_curved_arch(group, Vector3(0.0, 7.6, 0.84), pillar_x * 2.0 - 0.3, 2.5, 0.24, 0.16, neon_cyan, Vector3.ZERO, "neon")
+		add_curved_arch(group, Vector3(0.0, 7.6, -0.84), pillar_x * 2.0 - 0.3, 2.5, 0.24, 0.16, neon_pink, Vector3.ZERO, "neon")
+		add_fluted_column(group, Vector3(0.0, 12.2, 0.0), 1.15, 3.2, holo_cyan, 16, Vector3.ZERO, "neon")
+		add_torus(group, Vector3(0.0, 13.75, 0.0), 1.18, 0.14, chrome_mat, Vector3.ZERO, "metal")
+		add_torus(group, Vector3(0.0, 10.65, 0.0), 1.18, 0.14, chrome_mat, Vector3.ZERO, "metal")
+		add_torus(group, Vector3(0.0, 12.2, 0.0), 2.15, 0.12, neon_pink, Vector3(24.0, 0.0, 16.0), "neon")
+		add_torus(group, Vector3(0.0, 12.2, 0.0), 2.45, 0.09, neon_cyan, Vector3(-22.0, 0.0, -18.0), "neon")
 
 	elif milestone_idx == 3:
-		# Milestone 3: Iconic Glowing Neon Ramen Plaza + Cyberpunk Torii Arch + Hologram Billboard
+		# Milestone 3: Iconic Glowing Neon Ramen Plaza + Curved Cyber-Torii Arch + Hologram Billboard
 		var wood_dark := make_mat(Color(0.24, 0.13, 0.09), 0.72)
 		var lantern_red := make_mat(Color(1.0, 0.20, 0.14), 0.35, 0.0, Color(1.0, 0.18, 0.10), 1.7)
 		var broth_gold := make_mat(Color(1.0, 0.76, 0.22), 0.25, 0.1, Color(1.0, 0.70, 0.14), 1.35)
 
-		# Cyberpunk Torii-inspired Neon Arch (pillars at ±8.4m, clearance >= 8.0m)
+		# Curved Cyber-Torii Arch (fluted vermilion columns + curved arch tie-beam + sweeping upturned eave!)
 		for side: float in [-1.0, 1.0]:
 			var sx := side * pillar_x
 			var base_y := sample_surface_y(pos.x + sx, pos.z) - pos.y
 			var col_bot := base_y - 1.4
-			var col_top := 9.9
-			add_cylinder(group, Vector3(sx, (col_bot + col_top) * 0.5, 0.0), 0.52, 0.62, col_top - col_bot, lantern_red)
-			add_box(group, Vector3(sx, 4.6, 0.58), Vector3(0.20, 7.6, 0.14), neon_amber)
-		add_box(group, Vector3(0.0, 8.5, 0.0), Vector3(pillar_x * 2.0 + 2.6, 0.85, 1.1), lantern_red)
-		add_box(group, Vector3(0.0, 9.8, 0.0), Vector3(pillar_x * 2.0 + 4.4, 0.95, 1.45), dark_steel)
-		add_box(group, Vector3(0.0, 9.8, 0.78), Vector3(pillar_x * 2.0 + 4.0, 0.32, 0.14), neon_pink)
-		add_box(group, Vector3(0.0, 9.8, -0.78), Vector3(pillar_x * 2.0 + 4.0, 0.32, 0.14), neon_cyan)
+			var col_top := 9.8
+			add_fluted_column(group, Vector3(sx, (col_bot + col_top) * 0.5, 0.0), 0.60, col_top - col_bot, lantern_red, 14, Vector3.ZERO, "wood")
+			add_torus(group, Vector3(sx, 3.6, 0.0), 0.72, 0.10, neon_amber, Vector3.ZERO, "neon")
+			add_torus(group, Vector3(sx, 7.6, 0.0), 0.74, 0.12, neon_cyan, Vector3.ZERO, "neon")
+		add_curved_arch(group, Vector3(0.0, 7.9, 0.0), pillar_x * 2.0, 1.85, 0.78, 1.15, lantern_red, Vector3.ZERO, "wood")
+		add_curved_eave(group, Vector3(0.0, 9.5, 0.0), pillar_x * 2.0 + 5.2, 2.6, 1.35, dark_steel, 0.85, Vector3.ZERO, "roof")
+		add_curved_arch(group, Vector3(0.0, 7.85, 0.64), pillar_x * 2.0 - 0.2, 1.85, 0.22, 0.14, neon_pink, Vector3.ZERO, "neon")
+		add_curved_arch(group, Vector3(0.0, 7.85, -0.64), pillar_x * 2.0 - 0.2, 1.85, 0.22, 0.14, neon_cyan, Vector3.ZERO, "neon")
+		add_torus(group, Vector3(0.0, 11.4, 0.0), 1.65, 0.13, neon_amber, Vector3(90.0, 0.0, 0.0), "neon")
 
-		# Glowing Neon Ramen Kiosk grounded on left platform (x = -11.4m)
+		# Glowing Neon Ramen Kiosk with curved pagoda eave grounded on left platform (x = -11.4m)
 		var kx := -pillar_x - 3.0
 		var ky := sample_surface_y(pos.x + kx, pos.z) - pos.y
 		var plat_top := maxf(0.4, ky + 0.5)
 		var plat_bot := ky - 2.4
-		add_box(group, Vector3(kx, (plat_top + plat_bot) * 0.5, 0.0), Vector3(5.6, plat_top - plat_bot, 9.6), dark_steel)
-		add_box(group, Vector3(kx, plat_top + 1.8, 0.0), Vector3(4.6, 3.6, 7.6), wood_dark)
-		add_box(group, Vector3(kx + 2.35, plat_top + 1.1, 0.0), Vector3(0.6, 1.3, 6.8), chrome_mat)
-		add_box(group, Vector3(kx + 0.2, plat_top + 4.0, 0.0), Vector3(5.6, 0.55, 8.8), dark_steel, Vector3(0.0, 0.0, -8.0))
-		add_box(group, Vector3(kx + 2.7, plat_top + 3.7, 0.0), Vector3(0.18, 0.30, 8.6), neon_amber)
-		# Glowing red paper chochin lanterns under eaves
-		for lz in [-3.0, -1.0, 1.0, 3.0]:
-			add_sphere(group, Vector3(kx + 2.55, plat_top + 2.95, lz), 0.38, lantern_red, Vector3(0.9, 1.35, 0.9))
-		# Giant glowing rooftop ramen bowl sign with chopsticks
-		add_cylinder(group, Vector3(kx, plat_top + 5.4, 0.0), 1.65, 0.95, 1.5, lantern_red)
-		add_cylinder(group, Vector3(kx, plat_top + 6.2, 0.0), 1.55, 1.55, 0.24, broth_gold)
-		add_box(group, Vector3(kx + 0.3, plat_top + 7.2, -0.4), Vector3(0.14, 2.6, 0.14), chrome_mat, Vector3(14.0, 0.0, -24.0))
-		add_box(group, Vector3(kx + 0.5, plat_top + 7.2, 0.2), Vector3(0.14, 2.6, 0.14), chrome_mat, Vector3(-12.0, 0.0, -28.0))
+		add_beveled_box(group, Vector3(kx, (plat_top + plat_bot) * 0.5, 0.0), Vector3(5.6, plat_top - plat_bot, 9.6), dark_steel, Vector3.ZERO, 0.24, "metal")
+		add_beveled_box(group, Vector3(kx, plat_top + 1.8, 0.0), Vector3(4.6, 3.6, 7.6), wood_dark, Vector3.ZERO, 0.18, "wood")
+		add_beveled_box(group, Vector3(kx + 2.35, plat_top + 1.1, 0.0), Vector3(0.6, 1.3, 6.8), chrome_mat, Vector3.ZERO, 0.08, "metal")
+		add_curved_eave(group, Vector3(kx + 0.15, plat_top + 3.6, 0.0), 6.2, 9.4, 1.45, dark_steel, 0.52, Vector3.ZERO, "roof")
+		add_beveled_box(group, Vector3(kx + 2.7, plat_top + 3.55, 0.0), Vector3(0.18, 0.26, 8.6), neon_amber, Vector3.ZERO, 0.04, "neon")
+		# Ribbed glowing red paper chochin lanterns under eaves
+		for lz: float in [-3.0, -1.0, 1.0, 3.0]:
+			add_ornate_dome(group, Vector3(kx + 2.55, plat_top + 2.75, lz), 0.38, 0.56, lantern_red, 10, "neon")
+			add_torus(group, Vector3(kx + 2.55, plat_top + 2.75, lz), 0.34, 0.05, dark_steel, Vector3.ZERO, "metal")
+		# Giant glowing rooftop ramen bowl sign with chopsticks & rising steam wisps
+		add_cylinder(group, Vector3(kx, plat_top + 5.7, 0.0), 1.65, 0.95, 1.5, lantern_red)
+		add_torus(group, Vector3(kx, plat_top + 6.45, 0.0), 1.62, 0.14, neon_amber, Vector3.ZERO, "neon")
+		add_cylinder(group, Vector3(kx, plat_top + 6.4, 0.0), 1.55, 1.55, 0.22, broth_gold)
+		add_horn(group, Vector3(kx + 0.25, plat_top + 6.5, -0.35), 0.10, 2.7, chrome_mat, 0.05, Vector3(14.0, 0.0, -24.0), "metal")
+		add_horn(group, Vector3(kx + 0.45, plat_top + 6.5, 0.20), 0.10, 2.7, chrome_mat, 0.05, Vector3(-12.0, 0.0, -28.0), "metal")
 
-		# Giant hologram billboard grounded on right side (x = +11.4m)
+		# Giant hologram billboard with floating torus rings grounded on right side (x = +11.4m)
 		var bx := pillar_x + 3.0
 		var by := sample_surface_y(pos.x + bx, pos.z) - pos.y
 		var pole_bot := by - 1.8
 		var pole_top := 8.0
-		add_cylinder(group, Vector3(bx, (pole_bot + pole_top) * 0.5, 0.0), 0.42, 0.52, pole_top - pole_bot, dark_steel)
-		add_box(group, Vector3(bx, 7.6, 0.0), Vector3(0.45, 5.2, 7.8), dark_steel)
-		add_box(group, Vector3(bx - 0.30, 7.6, 0.0), Vector3(0.16, 4.6, 7.2), holo_pink)
-		add_box(group, Vector3(bx - 0.34, 10.1, 0.0), Vector3(0.22, 0.26, 7.8), neon_cyan)
+		add_fluted_column(group, Vector3(bx, (pole_bot + pole_top) * 0.5, 0.0), 0.48, pole_top - pole_bot, dark_steel, 12, Vector3.ZERO, "metal")
+		add_beveled_box(group, Vector3(bx, 7.6, 0.0), Vector3(0.48, 5.2, 7.8), dark_steel, Vector3.ZERO, 0.14, "metal")
+		add_beveled_box(group, Vector3(bx - 0.30, 7.6, 0.0), Vector3(0.16, 4.6, 7.2), holo_pink, Vector3.ZERO, 0.04, "neon")
+		add_torus(group, Vector3(bx - 0.55, 7.6, 0.0), 2.8, 0.12, neon_cyan, Vector3(0.0, 0.0, 90.0), "neon")
 
 	elif milestone_idx == 4:
-		# Milestone 4: Arcade Overpass — Twin Giant Hologram Billboards + Double-Deck Neon Arch
+		# Milestone 4: Arcade Overpass — Twin Beveled Hologram Billboards + Double-Deck Curved Neon Arch
 		for side: float in [-1.0, 1.0]:
 			var sx := side * pillar_x
 			var base_y := sample_surface_y(pos.x + sx, pos.z) - pos.y
 			var col_bot := base_y - 1.4
-			var col_top := 10.8
-			add_box(group, Vector3(sx, (col_bot + col_top) * 0.5, 0.0), Vector3(1.2, col_top - col_bot, 1.6), dark_steel)
-			add_box(group, Vector3(sx, 5.2, 0.86), Vector3(0.24, 8.6, 0.14), neon_pink if side < 0.0 else neon_cyan)
-			add_box(group, Vector3(sx, 5.2, -0.86), Vector3(0.24, 8.6, 0.14), neon_cyan if side < 0.0 else neon_pink)
+			var col_top := 10.6
+			add_fluted_column(group, Vector3(sx, (col_bot + col_top) * 0.5, 0.0), 0.68, col_top - col_bot, dark_steel, 14, Vector3.ZERO, "metal")
+			add_torus(group, Vector3(sx, 4.4, 0.0), 0.84, 0.12, neon_pink if side < 0.0 else neon_cyan, Vector3.ZERO, "neon")
+			add_torus(group, Vector3(sx, 7.8, 0.0), 0.84, 0.12, neon_cyan if side < 0.0 else neon_pink, Vector3.ZERO, "neon")
+			add_ornate_dome(group, Vector3(sx, 10.6, 0.0), 0.95, 1.15, dark_steel, 12, "metal")
 
-			# Giant angled hologram billboard tower grounded outside each pillar
+			# Giant beveled hologram billboard tower grounded outside each pillar
 			var bx := side * (pillar_x + 3.4)
 			var by := sample_surface_y(pos.x + bx, pos.z - 0.8) - pos.y
 			var b_bot := by - 2.0
 			var b_top := 9.8
-			add_box(group, Vector3(bx, (b_bot + b_top) * 0.5, -0.8), Vector3(1.1, b_top - b_bot, 1.1), dark_steel)
-			add_box(group, Vector3(bx, 8.6, -0.8), Vector3(0.45, 6.2, 8.2), dark_steel)
-			add_box(group, Vector3(bx - side * 0.32, 8.6, -0.8), Vector3(0.18, 5.5, 7.5), holo_cyan if side < 0.0 else holo_pink)
-			add_box(group, Vector3(bx - side * 0.36, 11.6, -0.8), Vector3(0.24, 0.30, 8.2), neon_pink if side < 0.0 else neon_cyan)
-			add_box(group, Vector3(bx - side * 0.36, 5.6, -0.8), Vector3(0.24, 0.30, 8.2), caution_yellow)
+			add_fluted_column(group, Vector3(bx, (b_bot + b_top) * 0.5, -0.8), 0.56, b_top - b_bot, dark_steel, 10, Vector3.ZERO, "metal")
+			add_beveled_box(group, Vector3(bx, 8.6, -0.8), Vector3(0.48, 6.2, 8.2), dark_steel, Vector3.ZERO, 0.15, "metal")
+			add_beveled_box(group, Vector3(bx - side * 0.32, 8.6, -0.8), Vector3(0.18, 5.5, 7.5), holo_cyan if side < 0.0 else holo_pink, Vector3.ZERO, 0.04, "neon")
+			add_torus(group, Vector3(bx - side * 0.52, 8.6, -0.8), 3.1, 0.13, neon_pink if side < 0.0 else neon_cyan, Vector3(0.0, 0.0, 90.0), "neon")
 
-		# Double-deck neon arcade overpass arch (bottom beam at y = 8.4m)
-		add_box(group, Vector3(0.0, 8.8, 0.0), Vector3(pillar_x * 2.0 + 2.4, 0.85, 1.8), dark_steel)
-		add_box(group, Vector3(0.0, 10.5, 0.0), Vector3(pillar_x * 2.0 + 3.0, 0.85, 1.8), dark_steel)
-		add_box(group, Vector3(0.0, 9.65, 0.92), Vector3(pillar_x * 2.0 - 1.2, 1.25, 0.14), holo_pink)
-		add_box(group, Vector3(0.0, 9.65, -0.92), Vector3(pillar_x * 2.0 - 1.2, 1.25, 0.14), holo_cyan)
-		for cx_off in [-6.0, -3.0, 0.0, 3.0, 6.0]:
-			add_box(group, Vector3(cx_off, 11.4, 0.0), Vector3(0.35, 1.2, 0.35), neon_cyan if int(absf(cx_off)) % 2 == 0 else neon_pink)
+		# Double-deck curved neon arcade overpass arch (springing at y = 8.0m)
+		add_curved_arch(group, Vector3(0.0, 8.0, 0.0), pillar_x * 2.0, 2.4, 0.85, 1.8, dark_steel, Vector3.ZERO, "metal")
+		add_curved_arch(group, Vector3(0.0, 9.6, 0.0), pillar_x * 2.0 + 0.6, 2.6, 0.78, 1.6, dark_steel, Vector3.ZERO, "metal")
+		add_curved_arch(group, Vector3(0.0, 8.8, 0.92), pillar_x * 2.0 - 0.5, 2.45, 0.34, 0.16, holo_pink, Vector3.ZERO, "neon")
+		add_curved_arch(group, Vector3(0.0, 8.8, -0.92), pillar_x * 2.0 - 0.5, 2.45, 0.34, 0.16, holo_cyan, Vector3.ZERO, "neon")
+		add_torus(group, Vector3(0.0, 12.6, 0.0), 1.9, 0.14, caution_yellow, Vector3(90.0, 0.0, 0.0), "neon")
 
 	else:
-		# Milestone 5: Penthouse Skybridge — Glass-and-Chrome Spire Towers & Rooftop Approach Portal
+		# Milestone 5: Penthouse Skybridge — Beveled Glass-and-Chrome Spire Towers & Ornate Comms Domes
 		var glass_panel := make_mat(Color(0.32, 0.72, 0.96), 0.12, 0.35, Color(0.12, 0.56, 0.86), 0.45, 0.45)
 		for side: float in [-1.0, 1.0]:
 			var sx := side * (pillar_x + 0.4)
 			var base_y := sample_surface_y(pos.x + sx, pos.z) - pos.y
 			var col_bot := base_y - 2.0
-			var col_top := 12.85
-			add_box(group, Vector3(sx, (col_bot + col_top) * 0.5, 0.0), Vector3(1.6, col_top - col_bot, 2.2), dark_steel)
-			add_box(group, Vector3(sx, 6.0, 0.0), Vector3(1.85, 11.2, 1.2), glass_panel)
-			add_box(group, Vector3(sx, 6.4, 1.18), Vector3(0.28, 12.0, 0.16), neon_cyan)
-			add_box(group, Vector3(sx, 6.4, -1.18), Vector3(0.28, 12.0, 0.16), neon_pink)
-			# Skyscraper antenna spire
-			add_cylinder(group, Vector3(sx, 15.2, 0.0), 0.08, 0.28, 5.4, chrome_mat)
-			add_sphere(group, Vector3(sx, 18.0, 0.0), 0.34, neon_pink)
+			var col_top := 12.6
+			add_beveled_box(group, Vector3(sx, (col_bot + col_top) * 0.5, 0.0), Vector3(1.8, col_top - col_bot, 2.3), dark_steel, Vector3.ZERO, 0.26, "metal")
+			add_beveled_box(group, Vector3(sx, 6.0, 0.0), Vector3(2.0, 11.0, 1.25), glass_panel, Vector3.ZERO, 0.18, "glass")
+			add_torus(group, Vector3(sx, 4.8, 0.0), 1.35, 0.11, neon_cyan, Vector3.ZERO, "neon")
+			add_torus(group, Vector3(sx, 9.6, 0.0), 1.35, 0.11, neon_pink, Vector3.ZERO, "neon")
+			# Ornate rooftop communications dome + skyscraper antenna spire
+			add_ornate_dome(group, Vector3(sx, col_top, 0.0), 1.25, 1.65, chrome_mat, 14, "metal")
+			add_cylinder(group, Vector3(sx, col_top + 4.0, 0.0), 0.08, 0.24, 5.2, chrome_mat)
+			add_torus(group, Vector3(sx, col_top + 5.2, 0.0), 0.72, 0.09, neon_cyan, Vector3.ZERO, "neon")
+			add_sphere(group, Vector3(sx, col_top + 6.7, 0.0), 0.36, neon_pink)
 
-		# Sleek skybridge overhead deck (clearance >= 8.5m)
-		add_box(group, Vector3(0.0, 9.2, 0.0), Vector3(pillar_x * 2.0 + 3.2, 1.3, 2.4), dark_steel)
-		add_box(group, Vector3(0.0, 9.2, 1.26), Vector3(pillar_x * 2.0 + 2.6, 0.34, 0.16), neon_cyan)
-		add_box(group, Vector3(0.0, 9.2, -1.26), Vector3(pillar_x * 2.0 + 2.6, 0.34, 0.16), neon_cyan)
-		add_box(group, Vector3(0.0, 10.6, 0.0), Vector3(pillar_x * 2.0 + 0.8, 1.35, 0.22), holo_cyan)
-		add_box(group, Vector3(0.0, 11.45, 0.0), Vector3(pillar_x * 2.0 + 1.4, 0.26, 0.34), caution_yellow)
+		# Sleek curved skybridge overhead portal (clearance >= 8.4m)
+		add_curved_arch(group, Vector3(0.0, 8.4, 0.0), pillar_x * 2.0 + 0.8, 2.8, 1.15, 2.3, dark_steel, Vector3.ZERO, "metal")
+		add_curved_arch(group, Vector3(0.0, 8.35, 1.22), pillar_x * 2.0 + 0.4, 2.75, 0.28, 0.16, neon_cyan, Vector3.ZERO, "neon")
+		add_curved_arch(group, Vector3(0.0, 8.35, -1.22), pillar_x * 2.0 + 0.4, 2.75, 0.28, 0.16, neon_pink, Vector3.ZERO, "neon")
+		add_torus(group, Vector3(0.0, 12.2, 0.0), 2.25, 0.14, holo_cyan, Vector3(90.0, 0.0, 0.0), "neon")
+		add_torus(group, Vector3(0.0, 12.2, 0.0), 2.65, 0.09, caution_yellow, Vector3(72.0, 18.0, 0.0), "neon")
 
 
 func _populate_level_scenery(parent: Node3D) -> void:
@@ -489,19 +505,20 @@ func _populate_level_scenery(parent: Node3D) -> void:
 		var cy := float(sp["y"])
 		var slope_deg := rad_to_deg(float(sp["slope_rad"]))
 
-		# 1. Sleek glass-and-chrome neon handrail balustrades grounded outside both edges
+		# 1. Sleek beveled glass-and-chrome neon handrail balustrades & fluted stanchions grounded outside both edges
 		for side: float in [-1.0, 1.0]:
 			var rx := cx + side * safe_edge_x
 			var ry := sample_surface_y(rx, z)
 			var rail_neon: StandardMaterial3D = neon_cyan if side < 0.0 else neon_pink
 			var skirt_bot := minf(cy - 1.75, ry - 1.6)
 			var skirt_top := cy + 0.55
-			add_box(parent, Vector3(rx, (skirt_bot + skirt_top) * 0.5, z), Vector3(0.45, skirt_top - skirt_bot, 15.5), steel_frame, Vector3(slope_deg, 0.0, 0.0))
-			add_box(parent, Vector3(rx, cy + 1.05, z), Vector3(0.16, 1.15, 15.2), rail_glass, Vector3(slope_deg, 0.0, 0.0))
-			add_box(parent, Vector3(rx, cy + 1.72, z), Vector3(0.32, 0.18, 15.6), chrome_mat, Vector3(slope_deg, 0.0, 0.0))
-			add_box(parent, Vector3(rx - side * 0.22, cy + 0.58, z), Vector3(0.10, 0.14, 15.4), rail_neon, Vector3(slope_deg, 0.0, 0.0))
+			add_beveled_box(parent, Vector3(rx, (skirt_bot + skirt_top) * 0.5, z), Vector3(0.48, skirt_top - skirt_bot, 15.5), steel_frame, Vector3(slope_deg, 0.0, 0.0), 0.08, "metal")
+			add_beveled_box(parent, Vector3(rx, cy + 1.05, z), Vector3(0.16, 1.15, 15.2), rail_glass, Vector3(slope_deg, 0.0, 0.0), 0.03, "glass")
+			add_beveled_box(parent, Vector3(rx, cy + 1.72, z), Vector3(0.34, 0.18, 15.6), chrome_mat, Vector3(slope_deg, 0.0, 0.0), 0.05, "metal")
+			add_beveled_box(parent, Vector3(rx - side * 0.22, cy + 0.58, z), Vector3(0.10, 0.14, 15.4), rail_neon, Vector3(slope_deg, 0.0, 0.0), 0.02, "neon")
+			add_fluted_column(parent, Vector3(rx, cy + 0.75, z - 7.4), 0.16, 2.3, chrome_mat, 10, Vector3.ZERO, "metal")
 
-		# 2. Towering dark-glass cyberpunk skyscrapers grounded on both sides with glowing window grids
+		# 2. Towering beveled dark-glass cyberpunk skyscrapers grounded on both sides with comms domes & window bands
 		for side_i in range(2):
 			var side := -1.0 if side_i == 0 else 1.0
 			var h_seed := float((cluster_idx * 7 + side_i * 5) % 11)
@@ -513,27 +530,31 @@ func _populate_level_scenery(parent: Node3D) -> void:
 			var b_ground := sample_surface_y(bx, z)
 			var b_base := minf(cy - 26.0, b_ground - 14.0)
 			var by := b_base + b_h * 0.5
+			var roof_y := b_base + b_h
 			var body_mat: StandardMaterial3D = tower_dark if ((cluster_idx + side_i) % 2 == 0) else tower_mid
 			var trim_mat: StandardMaterial3D = neon_cycle[(cluster_idx + side_i) % neon_cycle.size()]
 			var w_mat: StandardMaterial3D = win_cycle[(cluster_idx * 2 + side_i) % win_cycle.size()]
 
-			add_box(parent, Vector3(bx, by, z), Vector3(b_w, b_h, b_d), body_mat)
+			add_beveled_box(parent, Vector3(bx, by, z), Vector3(b_w, b_h, b_d), body_mat, Vector3.ZERO, 0.95, "metal")
+			# Stepped upper penthouse setback
+			add_beveled_box(parent, Vector3(bx, roof_y + 2.4, z), Vector3(b_w * 0.72, 4.8, b_d * 0.72), tower_mid, Vector3.ZERO, 0.65, "metal")
 
 			# Glowing vertical neon skyscraper edge strips facing the escalator
-			var face_x := bx - side * (b_w * 0.5 + 0.14)
-			add_box(parent, Vector3(face_x, by + 4.0, z - b_d * 0.44), Vector3(0.22, b_h - 10.0, 0.26), trim_mat)
-			add_box(parent, Vector3(face_x, by + 4.0, z + b_d * 0.44), Vector3(0.22, b_h - 10.0, 0.26), trim_mat)
+			var face_x := bx - side * (b_w * 0.5 + 0.10)
+			add_beveled_box(parent, Vector3(face_x, by + 4.0, z - b_d * 0.40), Vector3(0.24, b_h - 10.0, 0.28), trim_mat, Vector3.ZERO, 0.05, "neon")
+			add_beveled_box(parent, Vector3(face_x, by + 4.0, z + b_d * 0.40), Vector3(0.24, b_h - 10.0, 0.28), trim_mat, Vector3.ZERO, 0.05, "neon")
 
 			# Glowing horizontal window grid bands along upper facade
 			for band in range(4):
 				var wy := cy + 3.0 + float(band) * 7.5
-				if wy < by + b_h * 0.46:
-					add_box(parent, Vector3(face_x, wy, z), Vector3(0.18, 1.35, b_d * 0.78), w_mat)
+				if wy < roof_y - 3.0:
+					add_beveled_box(parent, Vector3(face_x, wy, z), Vector3(0.18, 1.35, b_d * 0.74), w_mat, Vector3.ZERO, 0.04, "glass")
 
-			# Rooftop neon crown frame
-			add_box(parent, Vector3(bx, by + b_h * 0.5 + 0.45, z), Vector3(b_w * 0.92, 0.7, b_d * 0.92), trim_mat)
+			# Ornate rooftop communications dome + glowing neon halo ring
+			add_ornate_dome(parent, Vector3(bx, roof_y + 4.8, z), minf(b_w, b_d) * 0.26, 3.6, chrome_mat, 12, "metal")
+			add_torus(parent, Vector3(bx, roof_y + 5.1, z), minf(b_w, b_d) * 0.34, 0.28, trim_mat, Vector3.ZERO, "neon")
 
-		# 3. Bright pink/cyan/amber glowing neon signboards on grounded pylons projecting toward the corridor
+		# 3. Bright pink/cyan/amber beveled neon signboards on fluted pylons with glowing hologram rings
 		var sign_side := 1.0 if (cluster_idx % 2 == 0) else -1.0
 		var sign_x := cx + sign_side * (path_half_width + 9.2)
 		var sign_g := sample_surface_y(sign_x, z)
@@ -541,20 +562,20 @@ func _populate_level_scenery(parent: Node3D) -> void:
 		var sign_neon: StandardMaterial3D = neon_cycle[(cluster_idx + 1) % neon_cycle.size()]
 		var sign_sub: StandardMaterial3D = neon_cycle[(cluster_idx + 2) % neon_cycle.size()]
 		var pylon_bot := sign_g - 1.8
-		add_cylinder(parent, Vector3(sign_x + sign_side * 0.35, (pylon_bot + sign_y) * 0.5, z), 0.24, 0.32, maxf(2.0, sign_y - pylon_bot), steel_frame)
-		add_box(parent, Vector3(sign_x + sign_side * 3.4, sign_y, z), Vector3(6.8, 0.28, 0.28), steel_frame)
+		add_fluted_column(parent, Vector3(sign_x + sign_side * 0.35, (pylon_bot + sign_y) * 0.5, z), 0.30, maxf(2.0, sign_y - pylon_bot), steel_frame, 10, Vector3.ZERO, "metal")
+		add_beveled_box(parent, Vector3(sign_x + sign_side * 3.4, sign_y, z), Vector3(6.8, 0.30, 0.30), steel_frame, Vector3.ZERO, 0.06, "metal")
 		if cluster_idx % 3 == 0:
-			# Tall vertical Tokyo katakana-style neon blade sign
-			add_box(parent, Vector3(sign_x, sign_y + 1.4, z), Vector3(0.42, 6.2, 1.85), steel_frame)
-			add_box(parent, Vector3(sign_x - sign_side * 0.24, sign_y + 1.4, z), Vector3(0.14, 5.5, 1.4), sign_neon)
-			add_box(parent, Vector3(sign_x, sign_y + 4.65, z), Vector3(0.50, 0.30, 2.0), sign_sub)
+			# Tall vertical Tokyo katakana-style beveled neon blade sign + holo ring
+			add_beveled_box(parent, Vector3(sign_x, sign_y + 1.4, z), Vector3(0.46, 6.2, 1.85), steel_frame, Vector3.ZERO, 0.10, "metal")
+			add_beveled_box(parent, Vector3(sign_x - sign_side * 0.24, sign_y + 1.4, z), Vector3(0.14, 5.5, 1.4), sign_neon, Vector3.ZERO, 0.03, "neon")
+			add_torus(parent, Vector3(sign_x - sign_side * 0.35, sign_y + 4.8, z), 1.05, 0.10, sign_sub, Vector3(0.0, 0.0, 90.0), "neon")
 		else:
-			# Wide glowing cyberpunk shop signboard
-			add_box(parent, Vector3(sign_x, sign_y, z), Vector3(0.42, 2.4, 5.2), steel_frame)
-			add_box(parent, Vector3(sign_x - sign_side * 0.24, sign_y, z), Vector3(0.14, 1.9, 4.6), sign_neon)
-			add_box(parent, Vector3(sign_x - sign_side * 0.26, sign_y + 1.18, z), Vector3(0.18, 0.22, 5.1), sign_sub)
+			# Wide glowing beveled cyberpunk shop signboard
+			add_beveled_box(parent, Vector3(sign_x, sign_y, z), Vector3(0.46, 2.4, 5.2), steel_frame, Vector3.ZERO, 0.12, "metal")
+			add_beveled_box(parent, Vector3(sign_x - sign_side * 0.24, sign_y, z), Vector3(0.14, 1.9, 4.6), sign_neon, Vector3.ZERO, 0.03, "neon")
+			add_beveled_box(parent, Vector3(sign_x - sign_side * 0.26, sign_y + 1.18, z), Vector3(0.18, 0.22, 5.1), sign_sub, Vector3.ZERO, 0.04, "neon")
 
-		# 4. Colorful drink vending machines tucked safely on grounded side service platforms
+		# 4. Colorful beveled drink vending machines tucked safely on grounded side service platforms
 		if cluster_idx % 2 == 1:
 			var vm_side := -sign_side
 			var vx := cx + vm_side * (path_half_width + 4.1)
@@ -563,10 +584,11 @@ func _populate_level_scenery(parent: Node3D) -> void:
 			var vm_glow: StandardMaterial3D = neon_cycle[cluster_idx % neon_cycle.size()]
 			var plat_top := maxf(cy - 0.05, vy + 0.15)
 			var plat_bot := vy - 2.2
-			add_box(parent, Vector3(vx, (plat_top + plat_bot) * 0.5, z), Vector3(2.8, plat_top - plat_bot, 3.2), steel_frame)
-			add_box(parent, Vector3(vx, plat_top + 1.4, z), Vector3(1.35, 2.8, 1.9), vm_body)
-			add_box(parent, Vector3(vx - vm_side * 0.70, plat_top + 1.7, z), Vector3(0.12, 1.45, 1.55), vm_glow)
-			add_box(parent, Vector3(vx - vm_side * 0.70, plat_top + 0.6, z), Vector3(0.14, 0.38, 1.35), chrome_mat)
+			add_beveled_box(parent, Vector3(vx, (plat_top + plat_bot) * 0.5, z), Vector3(2.8, plat_top - plat_bot, 3.2), steel_frame, Vector3.ZERO, 0.16, "metal")
+			add_beveled_box(parent, Vector3(vx, plat_top + 1.4, z), Vector3(1.38, 2.8, 1.92), vm_body, Vector3.ZERO, 0.12, "metal")
+			add_beveled_box(parent, Vector3(vx - vm_side * 0.70, plat_top + 1.7, z), Vector3(0.12, 1.45, 1.55), vm_glow, Vector3.ZERO, 0.03, "neon")
+			add_beveled_box(parent, Vector3(vx - vm_side * 0.70, plat_top + 0.6, z), Vector3(0.14, 0.38, 1.35), chrome_mat, Vector3.ZERO, 0.03, "metal")
+			add_curved_eave(parent, Vector3(vx, plat_top + 2.82, z), 2.1, 2.5, 0.55, steel_frame, 0.18, Vector3.ZERO, "roof")
 
 		# 5. Orange traffic cones grounded via sample_surface_y along outer maintenance ledge
 		if cluster_idx % 2 == 0:
@@ -576,36 +598,40 @@ func _populate_level_scenery(parent: Node3D) -> void:
 				var ksp := sample_spine(kz)
 				var kx := float(ksp["x"]) + cone_side * (path_half_width + 2.55)
 				var ky := sample_surface_y(kx, kz)
-				add_box(parent, Vector3(kx, ky + 0.06, kz), Vector3(0.76, 0.24, 0.76), cone_orange)
+				add_beveled_box(parent, Vector3(kx, ky + 0.08, kz), Vector3(0.76, 0.22, 0.76), cone_orange, Vector3.ZERO, 0.06, "metal")
 				add_cylinder(parent, Vector3(kx, ky + 0.60, kz), 0.07, 0.28, 1.05, cone_orange)
-				add_cylinder(parent, Vector3(kx, ky + 0.74, kz), 0.15, 0.21, 0.22, cone_white)
+				add_torus(parent, Vector3(kx, ky + 0.72, kz), 0.19, 0.045, cone_white, Vector3.ZERO, "neon")
 
-		# 6. Glowing overhead neon light arches (clearance >= 7.9m!) grounded every 2nd cluster
+		# 6. Sweeping curved overhead neon light arches on fluted brushed-steel columns (clearance >= 8.0m!)
 		if cluster_idx % 2 == 0 and cluster_idx > 0:
 			var arch_x := path_half_width + 2.8 # 8.8m from center
 			var arch_neon: StandardMaterial3D = neon_cycle[(cluster_idx >> 1) % neon_cycle.size()]
-			var arch_top_y := cy + 8.6
+			var arch_spring_y := cy + 7.6
 			for side: float in [-1.0, 1.0]:
 				var leg_x := cx + side * arch_x
 				var leg_bot := sample_surface_y(leg_x, z) - 1.6
-				var leg_h := maxf(4.0, arch_top_y - leg_bot)
-				add_box(parent, Vector3(leg_x, (leg_bot + arch_top_y) * 0.5, z), Vector3(0.55, leg_h, 0.55), steel_frame)
-				add_box(parent, Vector3(cx + side * (arch_x - 0.32), cy + 4.4, z), Vector3(0.14, 7.6, 0.22), arch_neon)
-			add_box(parent, Vector3(cx, arch_top_y, z), Vector3(arch_x * 2.0 + 0.9, 0.62, 0.75), steel_frame)
-			add_box(parent, Vector3(cx, arch_top_y - 0.36, z), Vector3(arch_x * 2.0 - 0.6, 0.18, 0.32), arch_neon)
+				var leg_h := maxf(4.0, arch_spring_y - leg_bot)
+				add_fluted_column(parent, Vector3(leg_x, (leg_bot + arch_spring_y) * 0.5, z), 0.36, leg_h, steel_frame, 12, Vector3.ZERO, "metal")
+				add_torus(parent, Vector3(leg_x, cy + 4.4, z), 0.46, 0.08, arch_neon, Vector3.ZERO, "neon")
+			add_curved_arch(parent, Vector3(cx, arch_spring_y, z), arch_x * 2.0, 2.5, 0.62, 0.78, steel_frame, Vector3.ZERO, "metal")
+			add_curved_arch(parent, Vector3(cx, arch_spring_y - 0.12, z), arch_x * 2.0 - 0.5, 2.25, 0.20, 0.30, arch_neon, Vector3.ZERO, "neon")
+			if cluster_idx % 4 == 0:
+				add_torus(parent, Vector3(cx, arch_spring_y + 3.2, z), 1.35, 0.11, arch_neon, Vector3(90.0, 0.0, 0.0), "neon")
 
-		# 7. Grand distant skyline megatowers grounded for epic Shibuya night depth
+		# 7. Grand distant beveled skyline megatowers with ornate comms domes & sky-rings
 		if cluster_idx % 5 == 2:
 			for d_side: float in [-1.0, 1.0]:
 				var dx := cx + d_side * (64.0 + float((cluster_idx * 3) % 18))
 				var dh := 115.0 + float((cluster_idx * 9) % 45)
 				var d_base := minf(cy - 35.0, sample_surface_y(dx, z - 8.0) - 18.0)
 				var dy := d_base + dh * 0.5
+				var d_top := d_base + dh
 				var d_neon: StandardMaterial3D = neon_cycle[(cluster_idx + (0 if d_side < 0.0 else 2)) % neon_cycle.size()]
-				add_box(parent, Vector3(dx, dy, z - 8.0), Vector3(22.0, dh, 22.0), tower_dark)
-				add_box(parent, Vector3(dx, dy + dh * 0.5 + 0.9, z - 8.0), Vector3(20.5, 1.4, 20.5), d_neon)
-				add_cylinder(parent, Vector3(dx, dy + dh * 0.5 + 11.0, z - 8.0), 0.25, 0.65, 20.0, chrome_mat)
-				add_sphere(parent, Vector3(dx, dy + dh * 0.5 + 21.5, z - 8.0), 1.1, neon_pink)
+				add_beveled_box(parent, Vector3(dx, dy, z - 8.0), Vector3(22.0, dh, 22.0), tower_dark, Vector3.ZERO, 1.8, "metal")
+				add_ornate_dome(parent, Vector3(dx, d_top, z - 8.0), 8.2, 7.5, tower_mid, 14, "metal")
+				add_torus(parent, Vector3(dx, d_top + 1.2, z - 8.0), 10.6, 0.75, d_neon, Vector3.ZERO, "neon")
+				add_fluted_column(parent, Vector3(dx, d_top + 15.0, z - 8.0), 0.55, 18.0, chrome_mat, 10, Vector3.ZERO, "metal")
+				add_torus(parent, Vector3(dx, d_top + 21.0, z - 8.0), 2.8, 0.35, neon_pink, Vector3.ZERO, "neon")
 
 		z -= 18.0
 		cluster_idx += 1
@@ -615,24 +641,29 @@ func _populate_level_scenery(parent: Node3D) -> void:
 	var pad_center := s_pos + Vector3(0.0, 0.0, -9.0)
 	var heli_ring_x := path_half_width + 4.4 # 10.4m from center, outside summit pad width
 	for side: float in [-1.0, 1.0]:
-		# Glowing corner aviation beacon towers grounded below Shibuya Sky rooftop
+		# Fluted glowing corner aviation beacon towers grounded below Shibuya Sky rooftop
 		for bz_off: float in [-7.5, 7.5]:
 			var bx := pad_center.x + side * heli_ring_x
 			var bz := pad_center.z + bz_off
 			var b_bot := minf(pad_center.y - 0.5, sample_surface_y(bx, bz) - 2.2)
 			var b_top := pad_center.y + 6.6
-			add_cylinder(parent, Vector3(bx, (b_bot + b_top) * 0.5, bz), 0.32, 0.46, b_top - b_bot, steel_frame)
-			add_sphere(parent, Vector3(bx, b_top + 0.3, bz), 0.45, neon_cyan if bz_off < 0.0 else neon_pink)
-	# Glowing helipad "H" decal bars resting flush on the back of the rooftop plaza
+			add_fluted_column(parent, Vector3(bx, (b_bot + b_top) * 0.5, bz), 0.42, b_top - b_bot, steel_frame, 12, Vector3.ZERO, "metal")
+			add_ornate_dome(parent, Vector3(bx, b_top, bz), 0.58, 0.75, neon_cyan if bz_off < 0.0 else neon_pink, 10, "neon")
+			add_torus(parent, Vector3(bx, b_top - 0.6, bz), 0.65, 0.09, neon_amber, Vector3.ZERO, "neon")
+	# Glowing helipad ring & beveled "H" decal bars resting flush on the back of the rooftop plaza
 	var h_y := pad_center.y + 0.06
 	var h_z := pad_center.z - 2.2
-	add_box(parent, Vector3(pad_center.x - 2.6, h_y, h_z), Vector3(0.55, 0.06, 5.2), neon_amber)
-	add_box(parent, Vector3(pad_center.x + 2.6, h_y, h_z), Vector3(0.55, 0.06, 5.2), neon_amber)
-	add_box(parent, Vector3(pad_center.x, h_y, h_z), Vector3(5.2, 0.06, 0.55), neon_amber)
-	# Twin glowing skyline backdrop spires behind the rooftop summit
+	add_torus(parent, Vector3(pad_center.x, h_y + 0.02, h_z), 4.6, 0.16, neon_cyan, Vector3.ZERO, "neon")
+	add_beveled_box(parent, Vector3(pad_center.x - 2.4, h_y, h_z), Vector3(0.55, 0.06, 4.8), neon_amber, Vector3.ZERO, 0.02, "neon")
+	add_beveled_box(parent, Vector3(pad_center.x + 2.4, h_y, h_z), Vector3(0.55, 0.06, 4.8), neon_amber, Vector3.ZERO, 0.02, "neon")
+	add_beveled_box(parent, Vector3(pad_center.x, h_y, h_z), Vector3(4.8, 0.06, 0.55), neon_amber, Vector3.ZERO, 0.02, "neon")
+	# Twin glowing beveled skyline backdrop spires with comms domes behind the rooftop summit
 	for side: float in [-1.0, 1.0]:
-		add_box(parent, Vector3(pad_center.x + side * 14.0, pad_center.y - 18.0, pad_center.z - 22.0), Vector3(11.0, 74.0, 11.0), tower_mid)
-		add_box(parent, Vector3(pad_center.x + side * 14.0, pad_center.y + 19.6, pad_center.z - 22.0), Vector3(10.2, 0.9, 10.2), neon_cyan if side < 0.0 else neon_pink)
+		var sp_x := pad_center.x + side * 14.0
+		var sp_z := pad_center.z - 22.0
+		add_beveled_box(parent, Vector3(sp_x, pad_center.y - 18.0, sp_z), Vector3(11.0, 74.0, 11.0), tower_mid, Vector3.ZERO, 0.95, "metal")
+		add_ornate_dome(parent, Vector3(sp_x, pad_center.y + 19.0, sp_z), 4.8, 5.2, chrome_mat, 14, "metal")
+		add_torus(parent, Vector3(sp_x, pad_center.y + 19.8, sp_z), 5.8, 0.45, neon_cyan if side < 0.0 else neon_pink, Vector3.ZERO, "neon")
 
 
 func _populate_level_ambiance(ambiance: Node3D) -> void:
@@ -907,26 +938,26 @@ func _create_cyber_cat_visual(idx: int) -> Node3D:
 	var neon_pink := make_mat(Color(1.0, 0.18, 0.72), 0.16, 0.25, Color(1.0, 0.14, 0.68), 1.9)
 	var visor_cyan := make_mat(Color(0.12, 0.96, 1.0), 0.12, 0.30, Color(0.08, 0.94, 1.0), 2.1)
 
-	# Roomba-style hovering chrome disc base + neon-pink bumper ring
+	# Roomba-style hovering chrome disc base + sculpted neon-pink torus bumper ring
 	add_cylinder(root, Vector3(0.0, 0.14, 0.0), 0.52, 0.56, 0.18, dark_chassis)
-	add_cylinder(root, Vector3(0.0, 0.16, 0.0), 0.58, 0.58, 0.07, neon_pink)
+	add_torus(root, Vector3(0.0, 0.16, 0.0), 0.58, 0.055, neon_pink, Vector3.ZERO, "neon")
 
 	# Sleek cyber-cat body & head mounted atop chassis
 	add_sphere(root, Vector3(0.0, 0.42, -0.05), 0.34, chrome, Vector3(0.95, 0.80, 1.25))
 	add_sphere(root, Vector3(0.0, 0.64, 0.26), 0.25, chrome, Vector3(1.05, 0.92, 0.98))
 
-	# Glowing cyan cyber-visor eyes
-	add_box(root, Vector3(0.0, 0.68, 0.46), Vector3(0.42, 0.12, 0.10), visor_cyan)
+	# Glowing beveled cyan cyber-visor eyes
+	add_beveled_box(root, Vector3(0.0, 0.68, 0.46), Vector3(0.42, 0.12, 0.10), visor_cyan, Vector3.ZERO, 0.025, "neon")
 
-	# Perky chrome & neon-pink triangular robotic cat ears
-	add_prism(root, Vector3(-0.17, 0.92, 0.24), Vector3(0.14, 0.22, 0.10), chrome, Vector3(6.0, 0.0, 16.0))
-	add_prism(root, Vector3(0.17, 0.92, 0.24), Vector3(0.14, 0.22, 0.10), chrome, Vector3(6.0, 0.0, -16.0))
-	add_prism(root, Vector3(-0.17, 0.91, 0.28), Vector3(0.07, 0.13, 0.05), neon_pink, Vector3(6.0, 0.0, 16.0))
-	add_prism(root, Vector3(0.17, 0.91, 0.28), Vector3(0.07, 0.13, 0.05), neon_pink, Vector3(6.0, 0.0, -16.0))
+	# Sculpted curved chrome & neon-pink robotic cat ears
+	add_horn(root, Vector3(-0.16, 0.82, 0.24), 0.085, 0.24, chrome, 0.15, Vector3(6.0, 10.0, 16.0), "metal")
+	add_horn(root, Vector3(0.16, 0.82, 0.24), 0.085, 0.24, chrome, 0.15, Vector3(6.0, -10.0, -16.0), "metal")
+	add_horn(root, Vector3(-0.16, 0.83, 0.28), 0.045, 0.15, neon_pink, 0.12, Vector3(6.0, 10.0, 16.0), "neon")
+	add_horn(root, Vector3(0.16, 0.83, 0.28), 0.045, 0.15, neon_pink, 0.12, Vector3(6.0, -10.0, -16.0), "neon")
 
-	# Whipping neon-pink cyber antenna tail
-	add_capsule(root, Vector3(0.0, 0.66, -0.46), 0.045, 0.48, chrome, Vector3(42.0, 0.0, 0.0))
-	add_sphere(root, Vector3(0.0, 0.90, -0.62), 0.08, neon_pink)
+	# Whipping curved neon-pink cyber antenna tail
+	add_horn(root, Vector3(0.0, 0.52, -0.38), 0.055, 0.56, chrome, 0.38, Vector3(38.0, 0.0, 0.0), "metal")
+	add_sphere(root, Vector3(0.0, 0.92, -0.66), 0.08, neon_pink)
 	return root
 
 
@@ -946,28 +977,28 @@ func _create_vending_mech_visual(idx: int) -> Node3D:
 	var neon_pink := make_mat(Color(1.0, 0.20, 0.68), 0.14, 0.20, Color(1.0, 0.16, 0.64), 1.9)
 	var neon_amber := make_mat(Color(1.0, 0.76, 0.14), 0.16, 0.20, Color(1.0, 0.70, 0.08), 1.7)
 
-	# Stubby hydraulic robot feet & legs resting at y = 0
+	# Stubby beveled hydraulic robot feet & fluted legs resting at y = 0
 	for side: float in [-1.0, 1.0]:
-		add_box(root, Vector3(side * 0.42, 0.10, 0.06), Vector3(0.38, 0.20, 0.56), steel)
-		add_cylinder(root, Vector3(side * 0.42, 0.44, 0.0), 0.13, 0.15, 0.52, chrome)
+		add_beveled_box(root, Vector3(side * 0.42, 0.10, 0.06), Vector3(0.38, 0.20, 0.56), steel, Vector3.ZERO, 0.05, "metal")
+		add_fluted_column(root, Vector3(side * 0.42, 0.44, 0.0), 0.14, 0.52, chrome, 10, Vector3.ZERO, "metal")
 		# Stubby robot arms ready to shove
 		add_capsule(root, Vector3(side * 0.84, 1.48, 0.16), 0.11, 0.54, chrome, Vector3(-35.0, 0.0, side * 18.0))
 		add_sphere(root, Vector3(side * 0.92, 1.32, 0.42), 0.14, neon_pink)
 
-	# Glowing Japanese vending machine torso
-	add_box(root, Vector3(0.0, 1.66, 0.0), Vector3(1.38, 2.05, 0.96), body_mat)
+	# Glowing beveled Japanese vending machine torso
+	add_beveled_box(root, Vector3(0.0, 1.66, 0.0), Vector3(1.38, 2.05, 0.96), body_mat, Vector3.ZERO, 0.11, "metal")
 	# Illuminated front drink window + colorful drink cans
-	add_box(root, Vector3(0.0, 1.95, 0.50), Vector3(1.10, 0.96, 0.08), neon_cyan)
+	add_beveled_box(root, Vector3(0.0, 1.95, 0.50), Vector3(1.10, 0.96, 0.08), neon_cyan, Vector3.ZERO, 0.02, "neon")
 	for row_y: float in [1.72, 2.12]:
 		for cx_off: float in [-0.34, 0.0, 0.34]:
 			var can_mat := neon_pink if (absf(cx_off) > 0.1) else neon_amber
 			add_cylinder(root, Vector3(cx_off, row_y, 0.55), 0.07, 0.07, 0.20, can_mat)
 	# Dispenser chute & glowing rooftop kanji sign
-	add_box(root, Vector3(0.0, 1.02, 0.50), Vector3(0.92, 0.34, 0.10), steel)
-	add_box(root, Vector3(0.0, 2.80, 0.0), Vector3(1.26, 0.26, 0.72), neon_pink)
+	add_beveled_box(root, Vector3(0.0, 1.02, 0.50), Vector3(0.92, 0.34, 0.10), steel, Vector3.ZERO, 0.03, "metal")
+	add_beveled_box(root, Vector3(0.0, 2.80, 0.0), Vector3(1.26, 0.26, 0.72), neon_pink, Vector3.ZERO, 0.06, "neon")
 	# Angry glowing scanner eyes on top visor
-	add_box(root, Vector3(-0.28, 2.54, 0.51), Vector3(0.28, 0.12, 0.08), neon_amber)
-	add_box(root, Vector3(0.28, 2.54, 0.51), Vector3(0.28, 0.12, 0.08), neon_amber)
+	add_beveled_box(root, Vector3(-0.28, 2.54, 0.51), Vector3(0.28, 0.12, 0.08), neon_amber, Vector3.ZERO, 0.02, "neon")
+	add_beveled_box(root, Vector3(0.28, 2.54, 0.51), Vector3(0.28, 0.12, 0.08), neon_amber, Vector3.ZERO, 0.02, "neon")
 	return root
 
 
@@ -980,15 +1011,15 @@ func _create_neon_turnstile_visual(idx: int) -> Node3D:
 	var neon_cyan := make_mat(Color(0.12, 0.95, 1.0), 0.16, 0.20, Color(0.08, 0.90, 1.0), 2.0)
 	var caution := make_mat(Color(1.0, 0.82, 0.10), 0.28, 0.15, Color(1.0, 0.76, 0.06), 1.1)
 
-	# Sleek Tokyo subway IC-card turnstile housing + glowing sliding barrier wings
-	add_box(root, Vector3(0.0, 0.58, 0.0), Vector3(0.55, 1.16, 1.65), steel)
-	add_box(root, Vector3(0.0, 1.18, 0.0), Vector3(0.60, 0.10, 1.72), chrome)
-	# IC-card glowing cyan tap pad on top
-	add_box(root, Vector3(0.0, 1.25, 0.52), Vector3(0.32, 0.05, 0.36), neon_cyan)
-	# Wide neon barrier wings projecting left & right
-	add_box(root, Vector3(-1.05, 0.72, 0.0), Vector3(1.55, 0.72, 0.14), neon_pink)
-	add_box(root, Vector3(1.05, 0.72, 0.0), Vector3(1.55, 0.72, 0.14), neon_pink)
-	add_box(root, Vector3(0.0, 0.14, 0.0), Vector3(3.4, 0.18, 0.34), caution)
+	# Sleek beveled Tokyo subway IC-card turnstile housing + glowing sliding barrier wings
+	add_beveled_box(root, Vector3(0.0, 0.58, 0.0), Vector3(0.55, 1.16, 1.65), steel, Vector3.ZERO, 0.08, "metal")
+	add_beveled_box(root, Vector3(0.0, 1.18, 0.0), Vector3(0.60, 0.10, 1.72), chrome, Vector3.ZERO, 0.03, "metal")
+	# IC-card glowing cyan tap ring on top
+	add_torus(root, Vector3(0.0, 1.25, 0.52), 0.16, 0.03, neon_cyan, Vector3.ZERO, "neon")
+	# Wide beveled neon barrier wings projecting left & right
+	add_beveled_box(root, Vector3(-1.05, 0.72, 0.0), Vector3(1.55, 0.72, 0.14), neon_pink, Vector3.ZERO, 0.04, "neon")
+	add_beveled_box(root, Vector3(1.05, 0.72, 0.0), Vector3(1.55, 0.72, 0.14), neon_pink, Vector3.ZERO, 0.04, "neon")
+	add_beveled_box(root, Vector3(0.0, 0.14, 0.0), Vector3(3.4, 0.18, 0.34), caution, Vector3.ZERO, 0.04, "metal")
 	return root
 
 
@@ -999,10 +1030,10 @@ func _create_reverse_conveyor_visual(idx: int) -> Node3D:
 	var neon_cyan := make_mat(Color(0.10, 0.94, 1.0), 0.14, 0.20, Color(0.08, 0.92, 1.0), 2.0)
 	var neon_amber := make_mat(Color(1.0, 0.66, 0.10), 0.18, 0.20, Color(1.0, 0.58, 0.06), 1.8)
 
-	# Low-profile glowing cyber escalator turbine pad with directional downhill chevrons
+	# Low-profile glowing cyber escalator turbine pad with torus ring & directional downhill chevrons
 	add_cylinder(root, Vector3(0.0, 0.06, 0.0), 2.75, 2.85, 0.12, dark_belt)
-	add_cylinder(root, Vector3(0.0, 0.11, 0.0), 2.90, 2.90, 0.06, neon_amber)
+	add_torus(root, Vector3(0.0, 0.11, 0.0), 2.86, 0.08, neon_amber, Vector3.ZERO, "neon")
 	for cz: float in [-1.35, 0.0, 1.35]:
-		add_box(root, Vector3(-0.48, 0.14, cz - 0.22), Vector3(1.15, 0.06, 0.22), neon_cyan, Vector3(0.0, 32.0, 0.0))
-		add_box(root, Vector3(0.48, 0.14, cz - 0.22), Vector3(1.15, 0.06, 0.22), neon_cyan, Vector3(0.0, -32.0, 0.0))
+		add_beveled_box(root, Vector3(-0.48, 0.14, cz - 0.22), Vector3(1.15, 0.06, 0.22), neon_cyan, Vector3(0.0, 32.0, 0.0), 0.02, "neon")
+		add_beveled_box(root, Vector3(0.48, 0.14, cz - 0.22), Vector3(1.15, 0.06, 0.22), neon_cyan, Vector3(0.0, -32.0, 0.0), 0.02, "neon")
 	return root

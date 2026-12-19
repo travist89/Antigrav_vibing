@@ -33,6 +33,7 @@ const ThemedMonsterScript := preload("res://scenes/levels/themed_level_monster.g
 const ThemedObstacleScript := preload("res://scenes/levels/themed_level_obstacle.gd")
 const ExactColliderBuilder := preload("res://scenes/levels/exact_collider_builder.gd")
 const LevelAmbianceFxScript := preload("res://scenes/levels/level_ambiance_fx.gd")
+const HighPolyMeshKit := preload("res://scenes/levels/high_poly_mesh_kit.gd")
 
 var _player_node: Node3D = null
 var _course_root: Node3D = null
@@ -453,6 +454,7 @@ func _attach_solid_prop_colliders(props_root: Node3D) -> void:
 		var scl := rel_xf.basis.get_scale()
 		var mesh := mi.mesh
 		var shape: Shape3D = null
+		var local_center_offset := Vector3.ZERO
 		if mesh is BoxMesh:
 			var bm := mesh as BoxMesh
 			var sz := Vector3(bm.size.x * absf(scl.x), bm.size.y * absf(scl.y), bm.size.z * absf(scl.z))
@@ -491,12 +493,40 @@ func _attach_solid_prop_colliders(props_root: Node3D) -> void:
 			caps.radius = maxf(0.10, cr)
 			caps.height = maxf(cr * 2.0 + 0.04, ch)
 			shape = caps
+		elif mesh is PrismMesh:
+			var pm := mesh as PrismMesh
+			var psz := Vector3(pm.size.x * absf(scl.x), pm.size.y * absf(scl.y), pm.size.z * absf(scl.z))
+			if maxf(psz.x, maxf(psz.y, psz.z)) < 0.30:
+				continue
+			var pbs := BoxShape3D.new()
+			pbs.size = Vector3(maxf(psz.x * 0.85, 0.12), maxf(psz.y * 0.85, 0.12), maxf(psz.z * 0.85, 0.12))
+			shape = pbs
+		elif mesh is TorusMesh:
+			var tm := mesh as TorusMesh
+			var tr := tm.outer_radius * maxf(absf(scl.x), absf(scl.z))
+			var th := maxf(0.14, (tm.outer_radius - tm.inner_radius) * absf(scl.y))
+			if tr * 2.0 < 0.30:
+				continue
+			var tcs := CylinderShape3D.new()
+			tcs.radius = maxf(0.10, tr)
+			tcs.height = th
+			shape = tcs
+		elif mesh is ArrayMesh:
+			var aabb := mesh.get_aabb()
+			var asz := Vector3(aabb.size.x * absf(scl.x), aabb.size.y * absf(scl.y), aabb.size.z * absf(scl.z))
+			if maxf(asz.x, maxf(asz.y, asz.z)) < 0.30:
+				continue
+			var abs_box := BoxShape3D.new()
+			abs_box.size = Vector3(maxf(asz.x * 0.88, 0.12), maxf(asz.y * 0.88, 0.12), maxf(asz.z * 0.88, 0.12))
+			shape = abs_box
+			local_center_offset = Vector3(aabb.get_center().x * scl.x, aabb.get_center().y * scl.y, aabb.get_center().z * scl.z)
 
 		if shape == null:
 			continue
 		var col := CollisionShape3D.new()
 		col.shape = shape
-		col.transform = Transform3D(rel_xf.basis.orthonormalized(), pos)
+		var clean_basis := rel_xf.basis.orthonormalized()
+		col.transform = Transform3D(clean_basis, pos + clean_basis * local_center_offset)
 		col_body.add_child(col)
 		added += 1
 
@@ -776,11 +806,13 @@ func _build_summit_plaza(
 	var summit := add_box(_course_root, pad_center, Vector3(pad_w, 2.0, pad_len), summit_mat, Vector3.ZERO, true)
 	summit.name = "SummitPad"
 
-	# Grand Victory Arch + Flagpole + Beacon Light
+	# Grand Victory Arch + Flagpole + Beacon Light (sculpted fluted columns + curved triumphal arch!)
 	var pillar_mat := make_mat(accent_col.lightened(0.15), 0.28, 0.55, accent_col, 0.35)
-	add_cylinder(summit, Vector3(-5.0, 4.5, -3.5), 0.48, 0.62, 7.0, pillar_mat)
-	add_cylinder(summit, Vector3(5.0, 4.5, -3.5), 0.48, 0.62, 7.0, pillar_mat)
-	add_box(summit, Vector3(0.0, 8.2, -3.5), Vector3(11.6, 1.0, 1.3), pillar_mat)
+	add_fluted_column(summit, Vector3(-5.0, 4.5, -3.5), 0.58, 7.0, pillar_mat, 12, Vector3.ZERO, "metal")
+	add_fluted_column(summit, Vector3(5.0, 4.5, -3.5), 0.58, 7.0, pillar_mat, 12, Vector3.ZERO, "metal")
+	add_curved_arch(summit, Vector3(0.0, 7.8, -3.5), 10.2, 2.8, 0.95, 1.35, pillar_mat, Vector3.ZERO, "metal")
+	add_torus(summit, Vector3(-5.0, 1.2, -3.5), 0.72, 0.16, pillar_mat, Vector3.ZERO, "metal")
+	add_torus(summit, Vector3(5.0, 1.2, -3.5), 0.72, 0.16, pillar_mat, Vector3.ZERO, "metal")
 
 	var flag_mat := make_mat(mascot_accent, 0.4, 0.1, mascot_accent, 0.45)
 	add_cylinder(summit, Vector3(0.0, 10.6, -3.5), 0.09, 0.11, 4.4, make_mat(Color(0.25, 0.25, 0.28), 0.3, 0.8))
@@ -1298,7 +1330,7 @@ func add_cylinder(
 	cm.top_radius = top_r
 	cm.bottom_radius = bot_r
 	cm.height = height
-	cm.radial_segments = 14
+	cm.radial_segments = 24
 	var mi := MeshInstance3D.new()
 	mi.mesh = cm
 	mi.material_override = mat
@@ -1337,8 +1369,8 @@ func add_sphere(
 	var sm := SphereMesh.new()
 	sm.radius = radius
 	sm.height = radius * 2.0
-	sm.radial_segments = 14
-	sm.rings = 8
+	sm.radial_segments = 24
+	sm.rings = 14
 	var mi := MeshInstance3D.new()
 	mi.mesh = sm
 	mi.material_override = mat
@@ -1375,6 +1407,8 @@ func add_capsule(
 	var cm := CapsuleMesh.new()
 	cm.radius = radius
 	cm.height = height
+	cm.radial_segments = 20
+	cm.rings = 10
 	var mi := MeshInstance3D.new()
 	mi.mesh = cm
 	mi.material_override = mat
@@ -1402,3 +1436,154 @@ func add_prism(
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 	return mi
+
+
+# --- High-Poly Sculptural Mesh Helpers (UV-ready for upcoming PBR Texture Pass) ---
+
+func _spawn_kit_mesh(
+	parent: Node3D,
+	mesh: Mesh,
+	pos: Vector3,
+	mat: Material,
+	rot_deg: Vector3 = Vector3.ZERO,
+	pbr_role: String = ""
+) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.mesh = mesh
+	mi.material_override = mat
+	mi.position = pos
+	mi.rotation_degrees = rot_deg
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if not pbr_role.is_empty():
+		mi.set_meta("pbr_role", pbr_role)
+	parent.add_child(mi)
+	return mi
+
+
+func add_beveled_box(
+	parent: Node3D,
+	pos: Vector3,
+	box_size: Vector3,
+	mat: Material,
+	rot_deg: Vector3 = Vector3.ZERO,
+	bevel: float = 0.09,
+	pbr_role: String = ""
+) -> MeshInstance3D:
+	return _spawn_kit_mesh(parent, HighPolyMeshKit.make_beveled_box(box_size, bevel), pos, mat, rot_deg, pbr_role)
+
+
+func add_sculpted_rock(
+	parent: Node3D,
+	pos: Vector3,
+	radius: float,
+	mat: Material,
+	seed_val: int = 1,
+	stretch: Vector3 = Vector3.ONE,
+	rot_deg: Vector3 = Vector3.ZERO,
+	pbr_role: String = "rock"
+) -> MeshInstance3D:
+	return _spawn_kit_mesh(parent, HighPolyMeshKit.make_sculpted_rock(radius, seed_val, stretch), pos, mat, rot_deg, pbr_role)
+
+
+func add_fluted_column(
+	parent: Node3D,
+	pos: Vector3,
+	radius: float,
+	height: float,
+	mat: Material,
+	flutes: int = 12,
+	rot_deg: Vector3 = Vector3.ZERO,
+	pbr_role: String = "stone"
+) -> MeshInstance3D:
+	return _spawn_kit_mesh(parent, HighPolyMeshKit.make_fluted_column(radius, height, flutes), pos, mat, rot_deg, pbr_role)
+
+
+func add_curved_arch(
+	parent: Node3D,
+	pos: Vector3,
+	span: float,
+	rise: float,
+	thickness: float,
+	depth: float,
+	mat: Material,
+	rot_deg: Vector3 = Vector3.ZERO,
+	pbr_role: String = "stone"
+) -> MeshInstance3D:
+	return _spawn_kit_mesh(parent, HighPolyMeshKit.make_curved_arch(span, rise, thickness, depth), pos, mat, rot_deg, pbr_role)
+
+
+func add_sculpted_canopy(
+	parent: Node3D,
+	pos: Vector3,
+	radius: float,
+	mat: Material,
+	seed_val: int = 1,
+	stretch: Vector3 = Vector3(1.12, 0.86, 1.12),
+	pbr_role: String = "foliage"
+) -> MeshInstance3D:
+	return _spawn_kit_mesh(parent, HighPolyMeshKit.make_sculpted_canopy(radius, seed_val, stretch), pos, mat, Vector3.ZERO, pbr_role)
+
+
+func add_pine_tier(
+	parent: Node3D,
+	pos: Vector3,
+	top_r: float,
+	bot_r: float,
+	height: float,
+	mat: Material,
+	lobes: int = 9,
+	rot_deg: Vector3 = Vector3.ZERO,
+	pbr_role: String = "foliage"
+) -> MeshInstance3D:
+	return _spawn_kit_mesh(parent, HighPolyMeshKit.make_scalloped_pine_tier(top_r, bot_r, height, lobes), pos, mat, rot_deg, pbr_role)
+
+
+func add_ornate_dome(
+	parent: Node3D,
+	pos: Vector3,
+	radius: float,
+	height: float,
+	mat: Material,
+	ribs: int = 12,
+	pbr_role: String = "metal"
+) -> MeshInstance3D:
+	return _spawn_kit_mesh(parent, HighPolyMeshKit.make_ornate_dome(radius, height, ribs), pos, mat, Vector3.ZERO, pbr_role)
+
+
+func add_curved_eave(
+	parent: Node3D,
+	pos: Vector3,
+	width: float,
+	depth: float,
+	height: float,
+	mat: Material,
+	upturn: float = 0.42,
+	rot_deg: Vector3 = Vector3.ZERO,
+	pbr_role: String = "roof"
+) -> MeshInstance3D:
+	return _spawn_kit_mesh(parent, HighPolyMeshKit.make_curved_roof_eave(width, depth, height, upturn), pos, mat, rot_deg, pbr_role)
+
+
+func add_torus(
+	parent: Node3D,
+	pos: Vector3,
+	major_r: float,
+	minor_r: float,
+	mat: Material,
+	rot_deg: Vector3 = Vector3.ZERO,
+	pbr_role: String = "metal"
+) -> MeshInstance3D:
+	return _spawn_kit_mesh(parent, HighPolyMeshKit.make_torus(major_r, minor_r), pos, mat, rot_deg, pbr_role)
+
+
+func add_horn(
+	parent: Node3D,
+	pos: Vector3,
+	base_r: float,
+	length: float,
+	mat: Material,
+	curve: float = 0.35,
+	rot_deg: Vector3 = Vector3.ZERO,
+	pbr_role: String = "organic"
+) -> MeshInstance3D:
+	return _spawn_kit_mesh(parent, HighPolyMeshKit.make_horn(base_r, length, curve), pos, mat, rot_deg, pbr_role)

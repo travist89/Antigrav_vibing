@@ -340,8 +340,10 @@ func _create_mascot_visual(milestone_idx: int) -> Node3D:
 	var handle_mat := make_mat(Color(0.32, 0.17, 0.09), 0.72)
 
 	# 1-2. Splayed hind flippers resting flat at y = 0.0 (balancing upright!)
-	add_sphere(root, Vector3(-0.24, 0.11, 0.12), 0.22, fur_dark, Vector3(0.95, 0.48, 1.45))
-	add_sphere(root, Vector3(0.24, 0.11, 0.12), 0.22, fur_dark, Vector3(0.95, 0.48, 1.45))
+	add_sphere(root, Vector3(-0.24, 0.11, 0.12), 0.22, fur_dark, Vector3(0.95, 0.48, 1.48))
+	add_sphere(root, Vector3(0.24, 0.11, 0.12), 0.22, fur_dark, Vector3(0.95, 0.48, 1.48))
+	add_sphere(root, Vector3(-0.30, 0.08, 0.34), 0.11, fur_dark, Vector3(1.15, 0.40, 1.35))
+	add_sphere(root, Vector3(0.30, 0.08, 0.34), 0.11, fur_dark, Vector3(1.15, 0.40, 1.35))
 
 	# 3. Curled tail balance prop behind
 	add_sphere(root, Vector3(0.0, 0.22, -0.34), 0.20, fur_dark, Vector3(0.85, 0.72, 1.35))
@@ -353,40 +355,50 @@ func _create_mascot_visual(milestone_idx: int) -> Node3D:
 	# 6. Sleek tapered neck rising to head
 	add_cylinder(root, Vector3(0.0, 1.28, 0.04), 0.21, 0.30, 0.46, fur_dark, Vector3(6.0, 0.0, 0.0))
 
-	# 7-8. Expressive front flippers (left bracing hip, right raised with brass trolley bell!)
+	# 7-8. Expressive front flippers with curved paddle tips (left bracing hip, right raised with brass trolley bell!)
 	add_capsule(root, Vector3(-0.42, 0.88, 0.10), 0.10, 0.56, fur_dark, Vector3(14.0, 0.0, 34.0))
+	add_sphere(root, Vector3(-0.54, 0.66, 0.16), 0.11, fur_dark, Vector3(0.65, 1.25, 0.45))
 	add_capsule(root, Vector3(0.42, 1.04, 0.18), 0.10, 0.58, fur_dark, Vector3(-28.0, 0.0, -48.0))
+	add_sphere(root, Vector3(0.56, 1.20, 0.26), 0.10, fur_dark, Vector3(0.70, 1.15, 0.50))
 
 	# 9-11. Head, whiskered snout, and shiny black nose facing +Z
 	add_sphere(root, Vector3(0.0, 1.66, 0.08), 0.26, fur_dark, Vector3(0.96, 0.96, 1.05))
 	add_sphere(root, Vector3(0.0, 1.60, 0.30), 0.15, snout_mat, Vector3(1.12, 0.78, 1.10))
 	add_sphere(root, Vector3(0.0, 1.66, 0.44), 0.058, eye_mat, Vector3(1.15, 0.85, 0.90))
+	# Cute cheek muzzle pads
+	add_sphere(root, Vector3(-0.08, 1.58, 0.36), 0.068, snout_mat, Vector3(1.05, 0.88, 0.90))
+	add_sphere(root, Vector3(0.08, 1.58, 0.36), 0.068, snout_mat, Vector3(1.05, 0.88, 0.90))
 
 	# 12-13. Cute round black eyes
 	add_sphere(root, Vector3(-0.11, 1.74, 0.29), 0.048, eye_mat)
 	add_sphere(root, Vector3(0.11, 1.74, 0.29), 0.048, eye_mat)
 
-	# 14-15. Two pairs of jaunty whiskers crossing the snout
-	add_box(root, Vector3(0.0, 1.61, 0.36), Vector3(0.56, 0.014, 0.014), whisker_mat, Vector3(0.0, 0.0, 7.0))
-	add_box(root, Vector3(0.0, 1.56, 0.35), Vector3(0.52, 0.014, 0.014), whisker_mat, Vector3(0.0, 0.0, -8.0))
+	# 14-15. Two pairs of curved jaunty whiskers sweeping out from the snout
+	for w_side in [-1.0, 1.0]:
+		add_horn(root, Vector3(w_side * 0.10, 1.60, 0.36), 0.013, 0.26, whisker_mat, 0.24, Vector3(0.0, 0.0, -w_side * 82.0), "organic")
+		add_horn(root, Vector3(w_side * 0.10, 1.55, 0.35), 0.012, 0.24, whisker_mat, 0.28, Vector3(6.0, 0.0, -w_side * 98.0), "organic")
 
-	# 16-18. Striped conductor scarf around neck + hanging striped tails
-	add_cylinder(root, Vector3(0.0, 1.38, 0.06), 0.25, 0.27, 0.14, cap_red)
-	add_box(root, Vector3(-0.14, 1.12, 0.29), Vector3(0.13, 0.40, 0.06), scarf_stripe, Vector3(-8.0, 0.0, 6.0))
-	add_box(root, Vector3(-0.14, 1.06, 0.31), Vector3(0.135, 0.11, 0.065), cap_red, Vector3(-8.0, 0.0, 6.0))
+	# 16-18. Sculpted striped conductor scarf collar + hanging striped tails
+	add_torus(root, Vector3(0.0, 1.39, 0.06), 0.24, 0.075, cap_red, Vector3.ZERO, "fabric")
+	add_beveled_box(root, Vector3(-0.14, 1.12, 0.29), Vector3(0.14, 0.40, 0.06), scarf_stripe, Vector3(-8.0, 0.0, 6.0), 0.02, "fabric")
+	add_beveled_box(root, Vector3(-0.14, 1.06, 0.31), Vector3(0.145, 0.11, 0.068), cap_red, Vector3(-8.0, 0.0, 6.0), 0.02, "fabric")
 
-	# 19-21. Bright red cable-car conductor cap + glossy visor + gold badge
+	# 19-21. Bright red cable-car conductor cap + beveled glossy visor + gold badge
 	add_cylinder(root, Vector3(0.0, 1.94, 0.06), 0.25, 0.22, 0.20, cap_red, Vector3(-8.0, 0.0, 0.0))
-	add_box(root, Vector3(0.0, 1.86, 0.27), Vector3(0.32, 0.038, 0.20), visor_mat, Vector3(10.0, 0.0, 0.0))
+	add_torus(root, Vector3(0.0, 1.85, 0.07), 0.22, 0.032, visor_mat, Vector3(-8.0, 0.0, 0.0), "fabric")
+	add_beveled_box(root, Vector3(0.0, 1.86, 0.27), Vector3(0.32, 0.042, 0.20), visor_mat, Vector3(10.0, 0.0, 0.0), 0.015, "metal")
 	add_sphere(root, Vector3(0.0, 1.96, 0.28), 0.055, brass_mat, Vector3(1.1, 1.1, 0.5))
 
 	# 22-23. Gleaming brass trolley bell held aloft in right flipper
 	add_cylinder(root, Vector3(0.56, 1.24, 0.28), 0.032, 0.032, 0.18, handle_mat, Vector3(12.0, 0.0, -24.0))
 	add_cylinder(root, Vector3(0.62, 1.40, 0.30), 0.06, 0.16, 0.22, brass_mat, Vector3(12.0, 0.0, -24.0))
+	add_torus(root, Vector3(0.66, 1.50, 0.32), 0.15, 0.024, brass_mat, Vector3(12.0, 0.0, -24.0), "metal")
 
-	# Summit celebration crown star for final mascot (milestone_idx >= 6)
+	# Summit celebration crown dome & star for final mascot (milestone_idx >= 6)
 	if milestone_idx >= 6:
-		add_prism(root, Vector3(0.0, 2.15, 0.05), Vector3(0.24, 0.22, 0.12), brass_mat)
+		add_torus(root, Vector3(0.0, 2.06, 0.05), 0.16, 0.03, brass_mat, Vector3.ZERO, "metal")
+		add_ornate_dome(root, Vector3(0.0, 2.06, 0.05), 0.15, 0.18, brass_mat, 8, "metal")
+		add_prism(root, Vector3(0.0, 2.28, 0.05), Vector3(0.22, 0.20, 0.10), brass_mat)
 
 	return root
 
@@ -417,58 +429,69 @@ func _build_milestone_landmark(milestone_idx: int, _title: String, pos: Vector3,
 			for s_i in [-1, 1]:
 				var sx: float = float(s_i) * pillar_x
 				var base_y: float = sample_surface_y(pos.x + sx, pos.z) - pos.y - 0.25
-				add_box(root, Vector3(sx, base_y - 0.35, 0.0), Vector3(2.4, 2.8, 5.2), wood_mat)
-				add_cylinder(root, Vector3(sx - float(s_i) * 0.7, base_y + 2.45, -1.8), 0.16, 0.18, 4.4, dark_iron)
-				add_cylinder(root, Vector3(sx - float(s_i) * 0.7, base_y + 2.45, 1.8), 0.16, 0.18, 4.4, dark_iron)
-				add_cylinder(root, Vector3(sx + float(s_i) * 0.7, base_y + 2.45, -1.8), 0.16, 0.18, 4.4, dark_iron)
-				add_cylinder(root, Vector3(sx + float(s_i) * 0.7, base_y + 2.45, 1.8), 0.16, 0.18, 4.4, dark_iron)
-				add_box(root, Vector3(sx, base_y + 4.70, 0.0), Vector3(2.6, 0.28, 5.2), gg_red)
-				add_prism(root, Vector3(sx, base_y + 5.40, 0.0), Vector3(2.8, 1.15, 5.2), cream_mat)
+				add_beveled_box(root, Vector3(sx, base_y - 0.35, 0.0), Vector3(2.4, 2.8, 5.2), wood_mat, Vector3.ZERO, 0.10, "wood")
+				for px_off in [-0.7, 0.7]:
+					for pz_off in [-1.8, 1.8]:
+						add_fluted_column(root, Vector3(sx + px_off, base_y + 2.45, pz_off), 0.15, 4.4, dark_iron, 10, Vector3.ZERO, "metal")
+						add_torus(root, Vector3(sx + px_off, base_y + 1.15, pz_off), 0.21, 0.045, dark_iron, Vector3.ZERO, "metal")
+				# Curved Victorian iron bracket arches along the shelter eaves
+				add_curved_arch(root, Vector3(sx - float(s_i) * 0.7, base_y + 3.95, 0.0), 3.6, 0.65, 0.16, 0.18, dark_iron, Vector3(0.0, 90.0, 0.0), "metal")
+				add_beveled_box(root, Vector3(sx, base_y + 4.70, 0.0), Vector3(2.7, 0.32, 5.3), gg_red, Vector3.ZERO, 0.07, "metal")
+				add_prism(root, Vector3(sx, base_y + 5.42, 0.0), Vector3(2.9, 1.18, 5.3), cream_mat)
 				# Vintage cable-car stop sign post grounded on slope
 				var post_x: float = sx - float(s_i) * 0.3
 				var post_y: float = sample_surface_y(pos.x + post_x, pos.z + 2.9) - pos.y - 0.25
-				add_cylinder(root, Vector3(post_x, post_y + 1.8, 2.9), 0.08, 0.09, 3.8, dark_iron)
-				add_box(root, Vector3(post_x, post_y + 3.4, 2.9), Vector3(0.9, 0.9, 0.12), gold_mat)
+				add_fluted_column(root, Vector3(post_x, post_y + 1.8, 2.9), 0.085, 3.8, dark_iron, 8, Vector3.ZERO, "metal")
+				add_torus(root, Vector3(post_x, post_y + 3.4, 2.9), 0.48, 0.06, dark_iron, Vector3(90.0, 0.0, 0.0), "metal")
+				add_beveled_box(root, Vector3(post_x, post_y + 3.4, 2.9), Vector3(0.76, 0.76, 0.12), gold_mat, Vector3.ZERO, 0.03, "metal")
 		2:
-			# Milestone 2: Lombard Red Golden Gate Mini-Arch + Brick Flower Planters
+			# Milestone 2: Lombard Red Golden Gate Mini-Arch + Sculpted Brick Flower Planters
+			var pink_bloom := make_mat(Color(0.95, 0.44, 0.68), 0.75)
 			for s_i in [-1, 1]:
 				var sx: float = float(s_i) * pillar_x
 				var p_gy: float = sample_surface_y(pos.x + sx, pos.z) - pos.y - 0.35
 				var p_bot: float = minf(-1.5, p_gy - 1.2)
 				var p_h: float = 9.9 - p_bot
-				add_box(root, Vector3(sx, p_bot + p_h * 0.5, 0.0), Vector3(1.15, p_h, 1.15), gg_red)
-				add_box(root, Vector3(sx, 9.8, 0.0), Vector3(1.55, 0.75, 1.55), gg_red)
-				add_box(root, Vector3(sx, 11.1, 0.0), Vector3(0.85, 2.0, 0.85), gg_red)
-				add_sphere(root, Vector3(sx, 12.4, 0.0), 0.32, gold_mat)
+				# Beveled steel Art-Deco tower shaft + stepped ribbed crown + torus cable anchor
+				add_beveled_box(root, Vector3(sx, p_bot + p_h * 0.5, 0.0), Vector3(1.22, p_h, 1.22), gg_red, Vector3.ZERO, 0.12, "metal")
+				add_beveled_box(root, Vector3(sx, 9.8, 0.0), Vector3(1.64, 0.78, 1.64), gg_red, Vector3.ZERO, 0.10, "metal")
+				add_fluted_column(root, Vector3(sx, 11.15, 0.0), 0.46, 2.1, gg_red, 8, Vector3.ZERO, "metal")
+				add_torus(root, Vector3(sx, 12.15, 0.0), 0.52, 0.11, gold_mat, Vector3.ZERO, "metal")
+				add_sphere(root, Vector3(sx, 12.55, 0.0), 0.32, gold_mat)
 				# Lombard terracotta brick flowerbeds flanking the arch (grounded on outer slope)
 				var fx: float = sx + float(s_i) * 1.4
 				var f_gy: float = sample_surface_y(pos.x + fx, pos.z + 2.4) - pos.y - 0.25
-				add_box(root, Vector3(fx, f_gy + 0.35, 2.4), Vector3(2.2, 2.1, 3.2), brick_mat)
-				add_sphere(root, Vector3(fx, f_gy + 1.55, 2.0), 0.85, jade_mat)
-				add_sphere(root, Vector3(fx, f_gy + 1.80, 2.8), 0.65, make_mat(Color(0.95, 0.44, 0.68), 0.75))
-			# High overhead Art-Deco struts (bottom at y >= 7.6m)
-			add_box(root, Vector3(0.0, 8.1, 0.0), Vector3(span_w, 0.9, 0.95), gg_red)
-			add_box(root, Vector3(0.0, 10.2, 0.0), Vector3(span_w - 0.6, 0.65, 0.75), gg_red)
-			add_box(root, Vector3(0.0, 9.15, 0.0), Vector3(0.55, 1.4, 0.55), gold_mat)
+				add_beveled_box(root, Vector3(fx, f_gy + 0.35, 2.4), Vector3(2.2, 2.1, 3.2), brick_mat, Vector3.ZERO, 0.10, "brick")
+				add_beveled_box(root, Vector3(fx, f_gy + 1.42, 2.4), Vector3(2.38, 0.18, 3.38), cream_mat, Vector3.ZERO, 0.05, "stone")
+				add_sculpted_canopy(root, Vector3(fx, f_gy + 1.82, 2.0), 0.85, jade_mat, 12 + s_i, Vector3(1.15, 0.82, 1.15), "foliage")
+				add_sculpted_canopy(root, Vector3(fx, f_gy + 2.02, 2.85), 0.65, pink_bloom, 24 + s_i, Vector3(1.12, 0.88, 1.12), "foliage")
+			# High overhead Art-Deco curved bracing + beveled struts (bottom at y >= 7.6m)
+			add_curved_arch(root, Vector3(0.0, 8.0, 0.0), pillar_x * 2.0, 2.3, 0.68, 0.85, gg_red, Vector3.ZERO, "metal")
+			add_beveled_box(root, Vector3(0.0, 8.2, 0.0), Vector3(span_w, 0.72, 0.92), gg_red, Vector3.ZERO, 0.09, "metal")
+			add_beveled_box(root, Vector3(0.0, 10.45, 0.0), Vector3(span_w - 0.5, 0.62, 0.78), gg_red, Vector3.ZERO, 0.08, "metal")
+			add_torus(root, Vector3(0.0, 9.35, 0.0), 0.68, 0.12, gold_mat, Vector3(90.0, 0.0, 0.0), "metal")
 		3:
-			# Milestone 3: Chinatown Dragon Gate Arch with Tiered Jade Pagoda Roof & Lanterns
+			# Milestone 3: Chinatown Dragon Gate Arch with Sweeping Curved Jade Pagoda Eaves & Lanterns
 			for s_i in [-1, 1]:
 				var sx: float = float(s_i) * pillar_x
 				var p_gy: float = sample_surface_y(pos.x + sx, pos.z) - pos.y - 0.35
 				var b_bot: float = minf(-0.8, p_gy - 1.2)
 				var b_h: float = 1.4 - b_bot
-				add_box(root, Vector3(sx, b_bot + b_h * 0.5, 0.0), Vector3(1.7, b_h, 1.7), cream_mat)
-				add_cylinder(root, Vector3(sx, 4.7, 0.0), 0.48, 0.56, 7.6, gg_red)
-				add_box(root, Vector3(sx, 8.2, 0.0), Vector3(1.5, 0.45, 1.5), gold_mat)
-			# Overhead pagoda beams & double-tier jade roofs (clearance >= 7.6m)
-			add_box(root, Vector3(0.0, 8.1, 0.0), Vector3(span_w + 0.8, 0.85, 1.25), gg_red)
-			add_box(root, Vector3(0.0, 8.8, 0.0), Vector3(span_w + 2.0, 0.42, 2.4), jade_mat)
-			add_prism(root, Vector3(0.0, 9.8, 0.0), Vector3(span_w + 1.8, 1.65, 2.4), jade_mat)
-			add_prism(root, Vector3(0.0, 11.4, 0.0), Vector3(span_w * 0.62, 1.45, 1.8), jade_mat)
-			add_sphere(root, Vector3(0.0, 12.35, 0.0), 0.38, gold_mat)
-			# Glowing red lanterns hanging safely at y = 7.45m (bottom at 7.0m)
+				add_beveled_box(root, Vector3(sx, b_bot + b_h * 0.5, 0.0), Vector3(1.75, b_h, 1.75), cream_mat, Vector3.ZERO, 0.12, "stone")
+				add_fluted_column(root, Vector3(sx, 4.7, 0.0), 0.52, 7.6, gg_red, 12, Vector3.ZERO, "wood")
+				add_torus(root, Vector3(sx, 1.55, 0.0), 0.64, 0.12, gold_mat, Vector3.ZERO, "metal")
+				add_beveled_box(root, Vector3(sx, 8.2, 0.0), Vector3(1.55, 0.48, 1.55), gold_mat, Vector3.ZERO, 0.08, "metal")
+			# Overhead curved crimson arch + sweeping double-tier curved jade pagoda eaves (clearance >= 7.6m)
+			add_curved_arch(root, Vector3(0.0, 7.95, 0.0), pillar_x * 2.0, 1.45, 0.55, 1.05, gg_red, Vector3.ZERO, "wood")
+			add_beveled_box(root, Vector3(0.0, 8.25, 0.0), Vector3(span_w + 0.8, 0.78, 1.25), gg_red, Vector3.ZERO, 0.09, "wood")
+			add_curved_eave(root, Vector3(0.0, 8.65, 0.0), span_w + 2.4, 3.2, 1.85, jade_mat, 0.58, Vector3.ZERO, "roof")
+			add_curved_eave(root, Vector3(0.0, 10.45, 0.0), span_w * 0.68, 2.3, 1.55, jade_mat, 0.48, Vector3.ZERO, "roof")
+			add_ornate_dome(root, Vector3(0.0, 11.95, 0.0), 0.56, 0.75, gold_mat, 10, "metal")
+			# Glowing red lanterns with gold torus collars hanging safely at y = 7.45m (bottom at 7.0m)
 			for lx: float in [-4.5, -1.5, 1.5, 4.5]:
+				add_torus(root, Vector3(lx, 7.82, 0.0), 0.24, 0.05, gold_mat, Vector3.ZERO, "metal")
 				add_sphere(root, Vector3(lx, 7.45, 0.0), 0.36, lantern_glow, Vector3(1.0, 1.25, 1.0))
+				add_torus(root, Vector3(lx, 7.08, 0.0), 0.20, 0.04, gold_mat, Vector3.ZERO, "metal")
 		4:
 			# Milestone 4: Victorian Bay-Window Gazebo & Cable Car Barn Powerhouse Arch
 			for s_i in [-1, 1]:
@@ -476,16 +499,19 @@ func _build_milestone_landmark(milestone_idx: int, _title: String, pos: Vector3,
 				var p_gy: float = sample_surface_y(pos.x + sx, pos.z) - pos.y - 0.35
 				var p_bot: float = minf(-1.0, p_gy - 1.2)
 				var p_h: float = 8.6 - p_bot
-				# Red brick Cable Car Barn pillars + Victorian sage gazebo side turret
-				add_box(root, Vector3(sx, p_bot + p_h * 0.5, 0.0), Vector3(2.2, p_h, 2.4), brick_mat)
-				add_box(root, Vector3(sx, 8.9, 0.0), Vector3(2.6, 0.55, 2.8), cream_mat)
-				add_prism(root, Vector3(sx, 10.3, 0.0), Vector3(2.5, 2.3, 2.6), sage_mat)
-				# Victorian bay-window alcove facing the road
-				add_box(root, Vector3(sx - float(s_i) * 1.1, 4.4, 0.0), Vector3(0.55, 2.4, 1.5), cream_mat)
-			# Overhead brick/iron truss + giant golden cable-sheave wheel emblem (y >= 7.8m)
-			add_box(root, Vector3(0.0, 8.3, 0.0), Vector3(span_w + 1.0, 0.95, 1.2), dark_iron)
-			add_cylinder(root, Vector3(0.0, 10.4, 0.0), 1.65, 1.65, 0.38, gold_mat, Vector3(90.0, 0.0, 0.0))
-			add_cylinder(root, Vector3(0.0, 10.4, 0.0), 0.55, 0.55, 0.55, gg_red, Vector3(90.0, 0.0, 0.0))
+				# Beveled red brick Cable Car Barn pillars + ornate Victorian sage cupola dome
+				add_beveled_box(root, Vector3(sx, p_bot + p_h * 0.5, 0.0), Vector3(2.25, p_h, 2.45), brick_mat, Vector3.ZERO, 0.14, "brick")
+				add_beveled_box(root, Vector3(sx, 8.9, 0.0), Vector3(2.7, 0.58, 2.9), cream_mat, Vector3.ZERO, 0.09, "stone")
+				add_ornate_dome(root, Vector3(sx, 9.18, 0.0), 1.48, 2.45, sage_mat, 10, "roof")
+				add_sphere(root, Vector3(sx, 11.78, 0.0), 0.22, gold_mat)
+				# Sculpted Victorian bay-window alcove facing the road
+				add_beveled_box(root, Vector3(sx - float(s_i) * 1.1, 4.4, 0.0), Vector3(0.62, 2.5, 1.58), cream_mat, Vector3.ZERO, 0.08, "wood")
+				add_beveled_box(root, Vector3(sx - float(s_i) * 1.38, 4.4, 0.0), Vector3(0.14, 1.85, 1.12), lantern_glow, Vector3.ZERO, 0.03, "glass")
+			# Overhead curved iron arch truss + giant golden cable-sheave torus wheel (y >= 7.8m)
+			add_curved_arch(root, Vector3(0.0, 8.0, 0.0), (pillar_x + 0.4) * 2.0, 2.2, 0.72, 1.05, dark_iron, Vector3.ZERO, "metal")
+			add_beveled_box(root, Vector3(0.0, 8.35, 0.0), Vector3(span_w + 1.0, 0.82, 1.15), dark_iron, Vector3.ZERO, 0.09, "metal")
+			add_torus(root, Vector3(0.0, 10.6, 0.0), 1.55, 0.26, gold_mat, Vector3(90.0, 0.0, 0.0), "metal")
+			add_cylinder(root, Vector3(0.0, 10.6, 0.0), 0.56, 0.56, 0.55, gg_red, Vector3(90.0, 0.0, 0.0))
 		_:
 			# Milestone 5: Grand Russian Hill Twin Golden Gate Suspension Gateway
 			for s_i in [-1, 1]:
@@ -493,14 +519,17 @@ func _build_milestone_landmark(milestone_idx: int, _title: String, pos: Vector3,
 				var p_gy: float = sample_surface_y(pos.x + sx, pos.z) - pos.y - 0.35
 				var p_bot: float = minf(-1.5, p_gy - 1.5)
 				var p_h: float = 12.5 - p_bot
-				add_box(root, Vector3(sx, p_bot + p_h * 0.5, 0.0), Vector3(1.3, p_h, 1.3), gg_red)
-				add_box(root, Vector3(sx, 11.2, 0.0), Vector3(1.75, 0.7, 1.75), gg_red)
-				add_box(root, Vector3(sx, 13.0, 0.0), Vector3(1.05, 1.6, 1.05), gg_red)
-				add_sphere(root, Vector3(sx, 14.2, 0.0), 0.42, lantern_glow)
-			# Stepped Art-Deco crossbeams high above road (y >= 7.8m)
-			add_box(root, Vector3(0.0, 8.2, 0.0), Vector3(span_w, 0.85, 1.0), gg_red)
-			add_box(root, Vector3(0.0, 10.4, 0.0), Vector3(span_w - 0.3, 0.72, 0.85), gg_red)
-			add_box(root, Vector3(0.0, 12.4, 0.0), Vector3(span_w - 0.6, 0.62, 0.75), gg_red)
+				add_beveled_box(root, Vector3(sx, p_bot + p_h * 0.5, 0.0), Vector3(1.38, p_h, 1.38), gg_red, Vector3.ZERO, 0.14, "metal")
+				add_beveled_box(root, Vector3(sx, 11.2, 0.0), Vector3(1.85, 0.74, 1.85), gg_red, Vector3.ZERO, 0.11, "metal")
+				add_fluted_column(root, Vector3(sx, 12.95, 0.0), 0.58, 2.2, gg_red, 8, Vector3.ZERO, "metal")
+				add_torus(root, Vector3(sx, 14.05, 0.0), 0.62, 0.13, gold_mat, Vector3.ZERO, "metal")
+				add_sphere(root, Vector3(sx, 14.55, 0.0), 0.42, lantern_glow)
+			# Curved Art-Deco arch bracing + stepped beveled crossbeams high above road (y >= 7.8m)
+			add_curved_arch(root, Vector3(0.0, 8.0, 0.0), pillar_x * 2.0, 2.5, 0.72, 0.92, gg_red, Vector3.ZERO, "metal")
+			add_beveled_box(root, Vector3(0.0, 8.25, 0.0), Vector3(span_w, 0.78, 1.0), gg_red, Vector3.ZERO, 0.09, "metal")
+			add_beveled_box(root, Vector3(0.0, 10.65, 0.0), Vector3(span_w - 0.3, 0.68, 0.88), gg_red, Vector3.ZERO, 0.08, "metal")
+			add_beveled_box(root, Vector3(0.0, 12.6, 0.0), Vector3(span_w - 0.6, 0.58, 0.76), gg_red, Vector3.ZERO, 0.08, "metal")
+			add_torus(root, Vector3(0.0, 11.6, 0.0), 0.72, 0.12, gold_mat, Vector3(90.0, 0.0, 0.0), "metal")
 
 
 func _populate_level_scenery(parent: Node3D) -> void:
@@ -529,9 +558,12 @@ func _populate_level_scenery(parent: Node3D) -> void:
 	var trim_cream := make_mat(Color(0.96, 0.94, 0.88), 0.72)
 	var roof_slate := make_mat(Color(0.26, 0.27, 0.31), 0.82)
 	var window_glass := make_mat(Color(0.22, 0.34, 0.46), 0.18, 0.35)
+	var window_glow := make_mat(Color(1.0, 0.82, 0.46), 0.24, 0.08, Color(1.0, 0.74, 0.30), 1.35)
 	var concrete_mat := make_mat(Color(0.64, 0.63, 0.60), 0.88)
 	var iron_mat := make_mat(Color(0.16, 0.22, 0.19), 0.42, 0.65)
+	var chrome_mat := make_mat(Color(0.84, 0.86, 0.90), 0.18, 0.88)
 	var lamp_glow := make_mat(Color(1.0, 0.88, 0.54), 0.18, 0.0, Color(1.0, 0.76, 0.32), 2.9)
+	var tail_red := make_mat(Color(0.95, 0.14, 0.12), 0.22, 0.10, Color(0.98, 0.14, 0.10), 1.35)
 	var brick_mat := make_mat(Color(0.66, 0.28, 0.20), 0.86)
 	var bush_mat := make_mat(Color(0.22, 0.46, 0.24), 0.82)
 	var tire_mat := make_mat(Color(0.10, 0.10, 0.11), 0.88)
@@ -592,34 +624,39 @@ func _populate_level_scenery(parent: Node3D) -> void:
 				house_mat,
 				trim_cream,
 				roof_slate,
-				window_glass,
-				concrete_mat
+				window_glow if ((cluster_idx + side_i) % 3 != 0) else window_glass,
+				concrete_mat,
+				brick_mat
 			)
 
 		# C. Sidewalk props safely outside road (offset >= path_half_width + 2.3m), grounded via sample_surface_y
 		if not near_milestone:
-			# Vintage SF Streetlights alternating sides
+			# Sculpted vintage SF Streetlights (fluted cast-iron posts + torus collars + curved lantern hoods)
 			var lamp_side: float = 1.0 if (cluster_idx % 2 == 0) else -1.0
 			var lamp_x: float = cx + lamp_side * (path_half_width + 2.35)
 			var lamp_y: float = sample_surface_y(lamp_x, z) - 0.20
-			add_box(parent, Vector3(lamp_x, lamp_y + 0.15, z), Vector3(0.55, 1.8, 0.55), concrete_mat)
-			add_cylinder(parent, Vector3(lamp_x, lamp_y + 2.85, z), 0.10, 0.16, 5.2, iron_mat)
-			add_box(parent, Vector3(lamp_x - lamp_side * 0.45, lamp_y + 5.40, z), Vector3(1.1, 0.12, 0.12), iron_mat)
-			add_sphere(parent, Vector3(lamp_x - lamp_side * 0.9, lamp_y + 5.17, z), 0.28, lamp_glow)
+			add_beveled_box(parent, Vector3(lamp_x, lamp_y + 0.15, z), Vector3(0.58, 1.8, 0.58), concrete_mat, Vector3.ZERO, 0.08, "concrete")
+			add_torus(parent, Vector3(lamp_x, lamp_y + 1.08, z), 0.24, 0.055, iron_mat, Vector3.ZERO, "metal")
+			add_fluted_column(parent, Vector3(lamp_x, lamp_y + 3.05, z), 0.13, 4.4, iron_mat, 10, Vector3.ZERO, "metal")
+			add_torus(parent, Vector3(lamp_x, lamp_y + 5.18, z), 0.19, 0.045, iron_mat, Vector3.ZERO, "metal")
+			add_curved_arch(parent, Vector3(lamp_x - lamp_side * 0.48, lamp_y + 5.10, z), 1.02, 0.52, 0.10, 0.11, iron_mat, Vector3.ZERO, "metal")
+			add_ornate_dome(parent, Vector3(lamp_x - lamp_side * 0.96, lamp_y + 5.36, z), 0.34, 0.28, iron_mat, 8, "metal")
+			add_sphere(parent, Vector3(lamp_x - lamp_side * 0.96, lamp_y + 5.14, z), 0.27, lamp_glow)
 
-			# Lombard brick flowerbed & hydrangea cluster on opposite side
+			# Lombard beveled brick flowerbed & sculpted hydrangea shrubs on opposite side
 			var bed_side: float = -lamp_side
 			var bed_z: float = z - 2.0
 			var bed_x: float = cx + bed_side * (path_half_width + 2.55)
 			var bed_y: float = sample_surface_y(bed_x, bed_z) - 0.25
-			add_box(parent, Vector3(bed_x, bed_y + 0.20, bed_z), Vector3(1.8, 1.9, 4.2), brick_mat, Vector3(slope_deg, 0.0, 0.0))
-			add_sphere(parent, Vector3(bed_x, bed_y + 1.25, z - 1.0), 0.78, bush_mat)
-			add_sphere(parent, Vector3(bed_x, bed_y + 1.38, z - 2.5), 0.72, bush_mat)
+			add_beveled_box(parent, Vector3(bed_x, bed_y + 0.20, bed_z), Vector3(1.85, 1.9, 4.2), brick_mat, Vector3(slope_deg, 0.0, 0.0), 0.10, "brick")
+			add_beveled_box(parent, Vector3(bed_x, bed_y + 1.15, bed_z), Vector3(1.98, 0.16, 4.35), concrete_mat, Vector3(slope_deg, 0.0, 0.0), 0.04, "stone")
+			add_sculpted_canopy(parent, Vector3(bed_x, bed_y + 1.48, z - 1.0), 0.78, bush_mat, cluster_idx + 1, Vector3(1.16, 0.82, 1.18), "foliage")
+			add_sculpted_canopy(parent, Vector3(bed_x, bed_y + 1.58, z - 2.6), 0.74, bush_mat, cluster_idx + 4, Vector3(1.14, 0.86, 1.16), "foliage")
 			var fl_mat: StandardMaterial3D = flower_mats[cluster_idx % flower_mats.size()]
-			add_sphere(parent, Vector3(bed_x - bed_side * 0.15, bed_y + 1.68, z - 1.5), 0.46, fl_mat)
-			add_sphere(parent, Vector3(bed_x + bed_side * 0.12, bed_y + 1.58, z - 3.0), 0.42, fl_mat)
+			add_sculpted_canopy(parent, Vector3(bed_x - bed_side * 0.15, bed_y + 1.88, z - 1.5), 0.46, fl_mat, cluster_idx + 7, Vector3(1.10, 0.88, 1.10), "foliage")
+			add_sculpted_canopy(parent, Vector3(bed_x + bed_side * 0.12, bed_y + 1.78, z - 3.0), 0.42, fl_mat, cluster_idx + 11, Vector3(1.10, 0.88, 1.10), "foliage")
 
-			# Tilted parked SF hatchback clinging to the steep sidewalk every 2nd cluster
+			# Tilted parked SF vintage hatchback clinging to the steep sidewalk every 2nd cluster
 			if cluster_idx % 2 == 1:
 				var car_side: float = 1.0 if (((cluster_idx >> 1) % 2) == 0) else -1.0
 				var car_z: float = z + 5.5
@@ -638,7 +675,10 @@ func _populate_level_scenery(parent: Node3D) -> void:
 					car_mat,
 					window_glass,
 					tire_mat,
-					concrete_mat
+					concrete_mat,
+					chrome_mat,
+					lamp_glow,
+					tail_red
 				)
 
 		cluster_idx += 1
@@ -676,24 +716,34 @@ func _build_painted_lady(
 	trim_mat: Material,
 	roof_mat: Material,
 	glass_mat: Material,
-	foundation_mat: Material
+	foundation_mat: Material,
+	chimney_mat: Material
 ) -> void:
 	var house := Node3D.new()
 	house.position = pos
 	parent.add_child(house)
 
-	# Tall hillside concrete foundation plinth so house is grounded on steep SF terrain
-	add_box(house, Vector3(0.0, -3.4, 0.0), Vector3(w + 0.3, 7.2, d + 0.3), foundation_mat)
-	# Main Victorian facade box
-	add_box(house, Vector3(0.0, h * 0.5, 0.0), Vector3(w, h, d), wall_mat)
-	# Steep pitched Victorian gable roof
-	add_prism(house, Vector3(0.0, h + 1.55, 0.0), Vector3(w + 0.5, 3.1, d + 0.4), roof_mat)
-	# Cream horizontal cornice trim
-	add_box(house, Vector3(0.0, h - 0.15, 0.0), Vector3(w + 0.35, 0.34, d + 0.35), trim_mat)
-	# Signature protruding bay window facing the road (-side_f direction)
-	var face_x: float = -side_f * (w * 0.5 + 0.42)
-	add_box(house, Vector3(face_x, h * 0.56, 0.0), Vector3(0.88, h * 0.54, d * 0.52), trim_mat)
-	add_box(house, Vector3(face_x - side_f * 0.36, h * 0.62, 0.0), Vector3(0.22, h * 0.36, d * 0.38), glass_mat)
+	# Tall beveled hillside concrete foundation plinth so house is grounded on steep SF terrain
+	add_beveled_box(house, Vector3(0.0, -3.4, 0.0), Vector3(w + 0.35, 7.2, d + 0.35), foundation_mat, Vector3.ZERO, 0.14, "concrete")
+	# Main beveled Victorian facade
+	add_beveled_box(house, Vector3(0.0, h * 0.5, 0.0), Vector3(w, h, d), wall_mat, Vector3.ZERO, 0.14, "wood")
+	# Steep pitched Victorian gable roof + brick chimney
+	add_prism(house, Vector3(0.0, h + 1.60, 0.0), Vector3(w + 0.65, 3.25, d + 0.55), roof_mat)
+	add_beveled_box(house, Vector3(side_f * w * 0.24, h + 2.45, -d * 0.24), Vector3(0.82, 2.5, 0.82), chimney_mat, Vector3.ZERO, 0.07, "brick")
+	add_beveled_box(house, Vector3(side_f * w * 0.24, h + 3.74, -d * 0.24), Vector3(1.02, 0.20, 1.02), trim_mat, Vector3.ZERO, 0.04, "stone")
+	# Stepped cream cornice & mid-story Victorian belt-course trim
+	add_beveled_box(house, Vector3(0.0, h - 0.14, 0.0), Vector3(w + 0.45, 0.36, d + 0.45), trim_mat, Vector3.ZERO, 0.07, "wood")
+	add_beveled_box(house, Vector3(0.0, h * 0.48, 0.0), Vector3(w + 0.22, 0.24, d + 0.22), trim_mat, Vector3.ZERO, 0.05, "wood")
+	# Signature protruding Victorian bay window facing the road (-side_f direction)
+	var face_x: float = -side_f * (w * 0.5 + 0.46)
+	add_beveled_box(house, Vector3(face_x, h * 0.54, 0.0), Vector3(0.98, h * 0.58, d * 0.54), trim_mat, Vector3.ZERO, 0.10, "wood")
+	add_prism(house, Vector3(face_x, h * 0.83 + 0.45, 0.0), Vector3(1.18, 0.92, d * 0.58), roof_mat)
+	add_beveled_box(house, Vector3(face_x, h * 0.83, 0.0), Vector3(1.16, 0.22, d * 0.60), trim_mat, Vector3.ZERO, 0.05, "wood")
+	# Recessed glowing bay-window glass panes (lower & upper tier) with crisp sill/frame relief
+	var pane_x: float = face_x - side_f * 0.44
+	add_beveled_box(house, Vector3(pane_x, h * 0.42, 0.0), Vector3(0.18, h * 0.19, d * 0.38), glass_mat, Vector3.ZERO, 0.03, "glass")
+	add_beveled_box(house, Vector3(pane_x, h * 0.68, 0.0), Vector3(0.18, h * 0.19, d * 0.38), glass_mat, Vector3.ZERO, 0.03, "glass")
+	add_beveled_box(house, Vector3(pane_x - side_f * 0.04, h * 0.55, 0.0), Vector3(0.16, 0.14, d * 0.46), trim_mat, Vector3.ZERO, 0.03, "wood")
 
 
 func _build_parked_hatchback(
@@ -704,25 +754,35 @@ func _build_parked_hatchback(
 	body_mat: Material,
 	glass_mat: Material,
 	tire_mat: Material,
-	curb_mat: Material
+	curb_mat: Material,
+	chrome_mat: Material,
+	headlight_mat: Material,
+	taillight_mat: Material
 ) -> void:
 	var car := Node3D.new()
 	car.position = pos
 	car.rotation_degrees = Vector3(slope_deg, yaw_deg, 0.0)
 	parent.add_child(car)
 
-	# Small sidewalk parking pad beneath wheels so it never floats on the slope edge
-	add_box(car, Vector3(0.0, -0.85, 0.0), Vector3(2.2, 1.8, 4.4), curb_mat)
-	# Lower hatchback chassis
-	add_box(car, Vector3(0.0, 0.62, 0.0), Vector3(1.68, 0.68, 3.45), body_mat)
-	# Upper greenhouse cabin
-	add_box(car, Vector3(0.0, 1.18, 0.22), Vector3(1.48, 0.54, 1.95), body_mat)
-	# Tinted windshield & side glass band
-	add_box(car, Vector3(0.0, 1.18, 0.22), Vector3(1.52, 0.36, 1.65), glass_mat)
-	# Four wheels (slightly turned into the curb like a lawful San Franciscan!)
-	for wx in [-0.78, 0.78]:
-		for wz in [-1.05, 1.05]:
-			add_cylinder(car, Vector3(wx, 0.30, wz), 0.30, 0.30, 0.22, tire_mat, Vector3(0.0, 12.0, 90.0))
+	# Beveled sidewalk parking pad beneath wheels so it never floats on the slope edge
+	add_beveled_box(car, Vector3(0.0, -0.85, 0.0), Vector3(2.25, 1.8, 4.45), curb_mat, Vector3.ZERO, 0.10, "concrete")
+	# Rounded beveled vintage lower chassis + chrome front/rear bumpers
+	add_beveled_box(car, Vector3(0.0, 0.64, 0.0), Vector3(1.72, 0.68, 3.55), body_mat, Vector3.ZERO, 0.20, "metal")
+	add_beveled_box(car, Vector3(0.0, 0.42, -1.80), Vector3(1.64, 0.16, 0.18), chrome_mat, Vector3.ZERO, 0.04, "metal")
+	add_beveled_box(car, Vector3(0.0, 0.42, 1.80), Vector3(1.64, 0.16, 0.18), chrome_mat, Vector3.ZERO, 0.04, "metal")
+	# Sloped vintage greenhouse cabin + beveled tinted glass band
+	add_beveled_box(car, Vector3(0.0, 1.18, 0.18), Vector3(1.46, 0.54, 1.85), body_mat, Vector3.ZERO, 0.16, "metal")
+	add_prism(car, Vector3(0.0, 1.15, -0.82), Vector3(1.42, 0.50, 0.68), glass_mat, Vector3(-16.0, 0.0, 0.0))
+	add_beveled_box(car, Vector3(0.0, 1.17, 0.20), Vector3(1.50, 0.34, 1.56), glass_mat, Vector3.ZERO, 0.06, "glass")
+	# Warm vintage round headlights & red taillights
+	for hx in [-0.56, 0.56]:
+		add_sphere(car, Vector3(hx, 0.68, -1.78), 0.13, headlight_mat, Vector3(1.0, 1.0, 0.65))
+		add_sphere(car, Vector3(hx, 0.68, 1.78), 0.11, taillight_mat, Vector3(1.0, 0.85, 0.55))
+	# Four sculpted torus wheels with chrome hubcaps (slightly turned into the curb like a lawful San Franciscan!)
+	for wx in [-0.80, 0.80]:
+		for wz in [-1.06, 1.06]:
+			add_torus(car, Vector3(wx, 0.30, wz), 0.22, 0.10, tire_mat, Vector3(0.0, 12.0, 90.0), "rubber")
+			add_cylinder(car, Vector3(wx, 0.30, wz), 0.13, 0.13, 0.18, chrome_mat, Vector3(0.0, 12.0, 90.0))
 
 
 func _build_coit_tower_tribute(
@@ -739,25 +799,28 @@ func _build_coit_tower_tribute(
 	tower.position = pos
 	parent.add_child(tower)
 
-	# Telegraph Hill plinth foundation extending deep into terrain
-	add_box(tower, Vector3(0.0, -6.0, 0.0), Vector3(14.0, 14.0, 14.0), base_mat)
-	add_box(tower, Vector3(0.0, 2.2, 0.0), Vector3(11.4, 4.4, 11.4), cream_mat)
-	# Iconic fluted Art-Deco cylindrical shaft
-	add_cylinder(tower, Vector3(0.0, 18.0, 0.0), 3.6, 4.1, 28.0, cream_mat)
-	# Vertical fluted Art-Deco ribs around the shaft
-	for rib_i in range(8):
-		var ang: float = float(rib_i) * (TAU / 8.0)
-		var rx: float = cos(ang) * 3.85
-		var rz: float = sin(ang) * 3.85
-		add_box(tower, Vector3(rx, 17.5, rz), Vector3(0.55, 25.0, 0.55), cream_mat, Vector3(0.0, -rad_to_deg(ang), 0.0))
-	# Observation deck belvedere & arched glass band
+	# Telegraph Hill beveled plinth foundation extending deep into terrain
+	add_beveled_box(tower, Vector3(0.0, -6.0, 0.0), Vector3(14.4, 14.0, 14.4), base_mat, Vector3.ZERO, 0.45, "concrete")
+	add_beveled_box(tower, Vector3(0.0, 2.2, 0.0), Vector3(11.6, 4.4, 11.6), cream_mat, Vector3.ZERO, 0.35, "concrete")
+	# Iconic 16-flute Art-Deco cylindrical concrete tower shaft
+	add_fluted_column(tower, Vector3(0.0, 18.0, 0.0), 4.05, 28.0, cream_mat, 16, Vector3.ZERO, "concrete")
+	# Commemorative red/gold torus collar ring
+	add_torus(tower, Vector3(0.0, 5.2, 0.0), 4.35, 0.38, accent_mat, Vector3.ZERO, "metal")
+	# Arched Art-Deco observation crown & glass belvedere
 	add_cylinder(tower, Vector3(0.0, 32.8, 0.0), 3.45, 3.6, 3.2, glass_mat)
-	add_cylinder(tower, Vector3(0.0, 35.4, 0.0), 3.85, 3.85, 2.2, cream_mat)
-	# Stepped Art-Deco crown + glowing Telegraph Hill beacon
-	add_cylinder(tower, Vector3(0.0, 38.2, 0.0), 2.5, 3.0, 3.6, cream_mat)
-	add_sphere(tower, Vector3(0.0, 41.2, 0.0), 1.35, beacon_mat)
-	# Commemorative red/gold banner ring
-	add_cylinder(tower, Vector3(0.0, 5.2, 0.0), 4.35, 4.35, 0.8, accent_mat)
+	for arch_i in range(8):
+		var ang: float = float(arch_i) * (TAU / 8.0)
+		var ax: float = cos(ang) * 3.65
+		var az: float = sin(ang) * 3.65
+		var rot_y: float = -rad_to_deg(ang) + 90.0
+		add_curved_arch(tower, Vector3(ax, 32.4, az), 2.5, 1.35, 0.38, 0.52, cream_mat, Vector3(0.0, rot_y, 0.0), "concrete")
+		add_fluted_column(tower, Vector3(cos(ang + TAU / 16.0) * 3.75, 32.6, sin(ang + TAU / 16.0) * 3.75), 0.28, 3.4, cream_mat, 6, Vector3.ZERO, "concrete")
+	add_torus(tower, Vector3(0.0, 34.8, 0.0), 3.85, 0.42, cream_mat, Vector3.ZERO, "concrete")
+	add_fluted_column(tower, Vector3(0.0, 36.2, 0.0), 3.65, 2.2, cream_mat, 16, Vector3.ZERO, "concrete")
+	# Stepped Art-Deco ribbed dome crown + glowing Telegraph Hill beacon
+	add_fluted_column(tower, Vector3(0.0, 38.6, 0.0), 2.7, 3.2, cream_mat, 12, Vector3.ZERO, "concrete")
+	add_ornate_dome(tower, Vector3(0.0, 40.1, 0.0), 2.45, 1.85, cream_mat, 12, "concrete")
+	add_sphere(tower, Vector3(0.0, 42.6, 0.0), 1.35, beacon_mat)
 
 
 func _build_golden_gate_vista(
@@ -779,34 +842,37 @@ func _build_golden_gate_vista(
 	var deck_y: float = 34.0
 	var tower_zs: Array[float] = [-210.0, -390.0]
 
-	# Long suspension roadway deck
-	add_box(vista, Vector3(bx, deck_y, -300.0), Vector3(11.0, 3.2, 420.0), gg_orange)
+	# Long beveled suspension roadway deck
+	add_beveled_box(vista, Vector3(bx, deck_y, -300.0), Vector3(11.4, 3.4, 420.0), gg_orange, Vector3.ZERO, 0.45, "metal")
 
 	# Two colossal International Orange Art-Deco towers rising from the bay!
 	for tz in tower_zs:
-		# Concrete pier bases in the bay
-		add_box(vista, Vector3(bx, -14.0, tz), Vector3(28.0, 44.0, 18.0), concrete_mat)
-		# Twin vertical steel legs per tower
+		# Beveled concrete pier bases in the bay
+		add_beveled_box(vista, Vector3(bx, -14.0, tz), Vector3(28.5, 44.0, 18.5), concrete_mat, Vector3.ZERO, 1.2, "concrete")
+		# Twin beveled steel legs per tower with stepped Art-Deco fluted tops & torus cable saddles
 		for leg_dx in [-8.5, 8.5]:
-			add_box(vista, Vector3(bx + leg_dx, 74.0, tz), Vector3(4.2, 148.0, 5.2), gg_orange)
-		# Four iconic Art-Deco horizontal cross-braces
+			add_beveled_box(vista, Vector3(bx + leg_dx, 72.0, tz), Vector3(4.4, 144.0, 5.4), gg_orange, Vector3.ZERO, 0.55, "metal")
+			add_fluted_column(vista, Vector3(bx + leg_dx, 146.5, tz), 2.3, 6.5, gg_orange, 8, Vector3.ZERO, "metal")
+			add_torus(vista, Vector3(bx + leg_dx, 149.2, tz), 2.5, 0.65, gg_orange, Vector3(0.0, 90.0, 0.0), "metal")
+		# Four iconic Art-Deco horizontal cross-braces + true curved portal arches
 		for brace_y in [58.0, 86.0, 114.0, 140.0]:
-			add_box(vista, Vector3(bx, brace_y, tz), Vector3(18.5, 4.4, 3.8), gg_orange)
+			add_beveled_box(vista, Vector3(bx, brace_y, tz), Vector3(18.8, 4.2, 3.9), gg_orange, Vector3.ZERO, 0.45, "metal")
+			add_curved_arch(vista, Vector3(bx, brace_y - 4.2, tz), 15.5, 4.4, 1.8, 3.2, gg_orange, Vector3.ZERO, "metal")
 		# Aviation red/gold beacons on top of each tower
-		add_sphere(vista, Vector3(bx - 8.5, 150.0, tz), 1.6, beacon_mat)
-		add_sphere(vista, Vector3(bx + 8.5, 150.0, tz), 1.6, beacon_mat)
+		add_sphere(vista, Vector3(bx - 8.5, 152.0, tz), 1.7, beacon_mat)
+		add_sphere(vista, Vector3(bx + 8.5, 152.0, tz), 1.7, beacon_mat)
 
-	# Sweeping main suspension cables approximated cleanly by angled steel spans
+	# Sweeping main suspension cables approximated cleanly by beveled steel spans
 	for c_dx in [-8.5, 8.5]:
-		add_box(vista, Vector3(bx + c_dx, 102.0, -145.0), Vector3(1.1, 1.1, 138.0), gg_orange, Vector3(-34.0, 0.0, 0.0))
-		add_box(vista, Vector3(bx + c_dx, 98.0, -255.0), Vector3(1.1, 1.1, 110.0), gg_orange, Vector3(32.0, 0.0, 0.0))
-		add_box(vista, Vector3(bx + c_dx, 98.0, -345.0), Vector3(1.1, 1.1, 110.0), gg_orange, Vector3(-32.0, 0.0, 0.0))
-		add_box(vista, Vector3(bx + c_dx, 102.0, -455.0), Vector3(1.1, 1.1, 138.0), gg_orange, Vector3(34.0, 0.0, 0.0))
+		add_beveled_box(vista, Vector3(bx + c_dx, 102.0, -145.0), Vector3(1.2, 1.2, 138.0), gg_orange, Vector3(-34.0, 0.0, 0.0), 0.25, "metal")
+		add_beveled_box(vista, Vector3(bx + c_dx, 98.0, -255.0), Vector3(1.2, 1.2, 110.0), gg_orange, Vector3(32.0, 0.0, 0.0), 0.25, "metal")
+		add_beveled_box(vista, Vector3(bx + c_dx, 98.0, -345.0), Vector3(1.2, 1.2, 110.0), gg_orange, Vector3(-32.0, 0.0, 0.0), 0.25, "metal")
+		add_beveled_box(vista, Vector3(bx + c_dx, 102.0, -455.0), Vector3(1.2, 1.2, 138.0), gg_orange, Vector3(34.0, 0.0, 0.0), 0.25, "metal")
 
-	# Distant Alcatraz Island silhouette in the bay
-	add_box(vista, Vector3(-210.0, -26.0, -475.0), Vector3(58.0, 18.0, 34.0), concrete_mat)
-	add_box(vista, Vector3(-206.0, -10.0, -475.0), Vector3(32.0, 14.0, 14.0), concrete_mat)
-	add_cylinder(vista, Vector3(-224.0, -2.0, -472.0), 1.8, 2.6, 22.0, concrete_mat)
+	# Distant Alcatraz Island sculpted rock silhouette in the bay
+	add_sculpted_rock(vista, Vector3(-210.0, -26.0, -475.0), 26.0, concrete_mat, 3, Vector3(1.35, 0.48, 0.85), Vector3.ZERO, "rock")
+	add_beveled_box(vista, Vector3(-206.0, -10.0, -475.0), Vector3(32.0, 14.0, 14.0), concrete_mat, Vector3.ZERO, 0.85, "concrete")
+	add_fluted_column(vista, Vector3(-224.0, -2.0, -472.0), 2.2, 22.0, concrete_mat, 10, Vector3.ZERO, "concrete")
 	add_sphere(vista, Vector3(-224.0, 10.5, -472.0), 1.8, beacon_mat)
 
 
@@ -824,11 +890,11 @@ func _build_distant_skyline(
 	var px: float = 135.0
 	var pz: float = -340.0
 	add_prism(skyline, Vector3(px, 82.0, pz), Vector3(26.0, 160.0, 26.0), pyramid_mat)
-	add_box(skyline, Vector3(px - 11.0, 62.0, pz), Vector3(7.0, 72.0, 8.0), pyramid_mat)
-	add_box(skyline, Vector3(px + 11.0, 62.0, pz), Vector3(7.0, 72.0, 8.0), pyramid_mat)
+	add_beveled_box(skyline, Vector3(px - 11.0, 62.0, pz), Vector3(7.0, 72.0, 8.0), pyramid_mat, Vector3.ZERO, 0.55, "concrete")
+	add_beveled_box(skyline, Vector3(px + 11.0, 62.0, pz), Vector3(7.0, 72.0, 8.0), pyramid_mat, Vector3.ZERO, 0.55, "concrete")
 	add_sphere(skyline, Vector3(px, 164.0, pz), 1.8, beacon_mat)
 
-	# Surrounding misty Financial District high-rises
+	# Surrounding misty Financial District beveled high-rises
 	var towers: Array[Vector4] = [
 		Vector4(152.0, 52.0, -295.0, 96.0),
 		Vector4(122.0, 44.0, -265.0, 82.0),
@@ -837,7 +903,7 @@ func _build_distant_skyline(
 		Vector4(148.0, 38.0, -210.0, 74.0),
 	]
 	for t_vec in towers:
-		add_box(skyline, Vector3(t_vec.x, t_vec.y, t_vec.z), Vector3(18.0, t_vec.w, 18.0), haze_mat)
+		add_beveled_box(skyline, Vector3(t_vec.x, t_vec.y, t_vec.z), Vector3(18.0, t_vec.w, 18.0), haze_mat, Vector3.ZERO, 0.95, "concrete")
 
 
 func _populate_level_hazards(_parent: Node3D) -> void:
@@ -998,19 +1064,20 @@ func _build_rampaging_sea_lion_visual() -> Node3D:
 	add_box(root, Vector3(0.0, 0.26, -0.96), Vector3(0.68, 0.16, 0.52), hide_dark, Vector3(14.0, 0.0, 0.0))
 
 	# Wide muscular front flippers slapping the asphalt
-	add_box(root, Vector3(-0.68, 0.28, 0.20), Vector3(0.62, 0.14, 0.42), hide_dark, Vector3(0.0, 20.0, -18.0))
-	add_box(root, Vector3(0.68, 0.28, 0.20), Vector3(0.62, 0.14, 0.42), hide_dark, Vector3(0.0, -20.0, 18.0))
+	add_capsule(root, Vector3(-0.68, 0.28, 0.20), 0.13, 0.68, hide_dark, Vector3(0.0, 20.0, 72.0))
+	add_capsule(root, Vector3(0.68, 0.28, 0.20), 0.13, 0.68, hide_dark, Vector3(0.0, -20.0, -72.0))
 
-	# Thick neck, red cable-car bandana, barking head & fangs
+	# Thick neck, red cable-car bandana, barking head & curved whiskers/fangs
 	add_cylinder(root, Vector3(0.0, 1.18, 0.44), 0.30, 0.42, 0.55, hide_dark, Vector3(24.0, 0.0, 0.0))
-	add_cylinder(root, Vector3(0.0, 1.10, 0.42), 0.40, 0.43, 0.18, bandana_red, Vector3(24.0, 0.0, 0.0))
+	add_torus(root, Vector3(0.0, 1.10, 0.42), 0.39, 0.09, bandana_red, Vector3(24.0, 0.0, 0.0), "fabric")
 	add_sphere(root, Vector3(0.0, 1.52, 0.58), 0.34, hide_dark)
 	add_sphere(root, Vector3(0.0, 1.46, 0.88), 0.20, belly_tan, Vector3(1.15, 0.82, 1.10))
 	add_sphere(root, Vector3(-0.14, 1.62, 0.84), 0.06, angry_eye)
 	add_sphere(root, Vector3(0.14, 1.62, 0.84), 0.06, angry_eye)
-	add_prism(root, Vector3(-0.08, 1.32, 0.96), Vector3(0.07, 0.14, 0.07), fang_white, Vector3(180.0, 0.0, 0.0))
-	add_prism(root, Vector3(0.08, 1.32, 0.96), Vector3(0.07, 0.14, 0.07), fang_white, Vector3(180.0, 0.0, 0.0))
-	add_box(root, Vector3(0.0, 1.44, 0.98), Vector3(0.76, 0.02, 0.02), whisker_mat, Vector3(0.0, 0.0, 6.0))
+	add_horn(root, Vector3(-0.08, 1.38, 0.96), 0.036, 0.16, fang_white, 0.18, Vector3(180.0, 0.0, 0.0), "organic")
+	add_horn(root, Vector3(0.08, 1.38, 0.96), 0.036, 0.16, fang_white, 0.18, Vector3(180.0, 0.0, 0.0), "organic")
+	for w_s in [-1.0, 1.0]:
+		add_horn(root, Vector3(w_s * 0.13, 1.44, 0.96), 0.016, 0.32, whisker_mat, 0.22, Vector3(0.0, 0.0, -w_s * 84.0), "organic")
 	return root
 
 
@@ -1027,21 +1094,22 @@ func _build_mini_cable_car_visual() -> Node3D:
 	var headlight_mat := make_mat(Color(1.0, 0.94, 0.68), 0.15, 0.0, Color(1.0, 0.90, 0.52), 1.9)
 
 	# Oriented along X (glides back & forth across Lombard Street)
-	add_box(root, Vector3(0.0, 0.32, 0.0), Vector3(3.3, 0.24, 1.55), wood_deck)
-	add_box(root, Vector3(0.0, 0.82, 0.0), Vector3(2.9, 0.78, 1.48), trolley_red)
-	add_box(root, Vector3(0.0, 0.82, 0.0), Vector3(3.0, 0.14, 1.54), gold_trim)
-	add_box(root, Vector3(0.0, 1.48, 0.0), Vector3(2.55, 0.56, 1.38), glass_mat)
-	# Cream roof + raised clerestory monitor + brass bell
-	add_box(root, Vector3(0.0, 1.84, 0.0), Vector3(3.15, 0.18, 1.62), cream_roof)
-	add_box(root, Vector3(0.0, 2.02, 0.0), Vector3(2.35, 0.20, 1.05), trolley_red)
+	add_beveled_box(root, Vector3(0.0, 0.32, 0.0), Vector3(3.3, 0.24, 1.55), wood_deck, Vector3.ZERO, 0.06, "wood")
+	add_beveled_box(root, Vector3(0.0, 0.82, 0.0), Vector3(2.9, 0.78, 1.48), trolley_red, Vector3.ZERO, 0.10, "wood")
+	add_beveled_box(root, Vector3(0.0, 0.82, 0.0), Vector3(3.0, 0.14, 1.54), gold_trim, Vector3.ZERO, 0.03, "metal")
+	add_beveled_box(root, Vector3(0.0, 1.48, 0.0), Vector3(2.55, 0.56, 1.38), glass_mat, Vector3.ZERO, 0.07, "glass")
+	# Beveled cream roof + raised clerestory monitor + brass bell
+	add_beveled_box(root, Vector3(0.0, 1.84, 0.0), Vector3(3.15, 0.18, 1.62), cream_roof, Vector3.ZERO, 0.06, "wood")
+	add_beveled_box(root, Vector3(0.0, 2.02, 0.0), Vector3(2.35, 0.20, 1.05), trolley_red, Vector3.ZERO, 0.05, "wood")
 	add_cylinder(root, Vector3(0.0, 2.24, 0.0), 0.10, 0.20, 0.24, gold_trim)
-	# Glowing brass headlights on both ends
-	add_sphere(root, Vector3(-1.52, 0.92, 0.0), 0.18, headlight_mat)
-	add_sphere(root, Vector3(1.52, 0.92, 0.0), 0.18, headlight_mat)
+	# Glowing brass headlights with torus bezels on both ends
+	for ex in [-1.52, 1.52]:
+		add_sphere(root, Vector3(ex, 0.92, 0.0), 0.18, headlight_mat)
+		add_torus(root, Vector3(ex, 0.92, 0.0), 0.19, 0.035, gold_trim, Vector3(0.0, 0.0, 90.0), "metal")
 	# Four flanged steel trolley wheels
 	for wx in [-1.05, 1.05]:
 		for wz in [-0.74, 0.74]:
-			add_cylinder(root, Vector3(wx, 0.22, wz), 0.22, 0.22, 0.14, iron_mat, Vector3(90.0, 0.0, 0.0))
+			add_torus(root, Vector3(wx, 0.22, wz), 0.17, 0.06, iron_mat, Vector3(90.0, 0.0, 0.0), "metal")
 	return root
 
 

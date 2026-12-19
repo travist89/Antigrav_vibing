@@ -4,6 +4,7 @@ extends Node3D
 ## along a level's hill with floating motivational words and a celebration hop.
 
 const ExactColliderBuilder := preload("res://scenes/levels/exact_collider_builder.gd")
+const HighPolyMeshKit := preload("res://scenes/levels/high_poly_mesh_kit.gd")
 
 signal mascot_greeted(milestone_index: int, milestone_title: String, mascot_name: String, message: String)
 
@@ -73,27 +74,82 @@ func reset_mascot() -> void:
 
 
 func _build_pedestal_and_bubble() -> void:
-	# Glowing welcome ring under the mascot so milestones pop from far downhill.
-	var ring_mesh := CylinderMesh.new()
-	ring_mesh.top_radius = 1.25
-	ring_mesh.bottom_radius = 1.42
-	ring_mesh.height = 0.14
-	ring_mesh.radial_segments = 20
+	# Upgrade any boxy/low-segment primitives inside the mascot visual itself + tag pbr_role.
+	_upgrade_mascot_visual(_visual_root)
+
+	# Sculpted classical fluted pedestal with beveled plinth & ornate glowing torus trim rings.
+	var old_ped := get_node_or_null("MascotPedestalRoot")
+	if old_ped != null:
+		old_ped.queue_free()
+
+	var ped_root := Node3D.new()
+	ped_root.name = "MascotPedestalRoot"
+	add_child(ped_root)
+
+	var stone_mat := StandardMaterial3D.new()
+	stone_mat.albedo_color = accent_color.lerp(Color(0.76, 0.74, 0.70, 1.0), 0.72)
+	stone_mat.roughness = 0.62
+	stone_mat.metallic = 0.08
 
 	var ring_mat := StandardMaterial3D.new()
-	ring_mat.albedo_color = accent_color.darkened(0.15)
+	ring_mat.albedo_color = accent_color.darkened(0.10)
 	ring_mat.emission_enabled = true
 	ring_mat.emission = accent_color
-	ring_mat.emission_energy_multiplier = 0.65
-	ring_mat.roughness = 0.35
-	ring_mat.metallic = 0.25
+	ring_mat.emission_energy_multiplier = 0.78
+	ring_mat.roughness = 0.28
+	ring_mat.metallic = 0.55
 
+	# 1. Beveled stone plinth base
+	var plinth_mi := MeshInstance3D.new()
+	plinth_mi.name = "PedestalPlinth"
+	plinth_mi.mesh = HighPolyMeshKit.make_beveled_box(Vector3(2.85, 0.16, 2.85), 0.05)
+	plinth_mi.material_override = stone_mat
+	plinth_mi.position = Vector3(0.0, 0.08, 0.0)
+	plinth_mi.set_meta("pbr_role", "stone")
+	ped_root.add_child(plinth_mi)
+
+	# 2. Lower ornate glowing torus trim ring
+	var lower_ring := MeshInstance3D.new()
+	lower_ring.name = "PedestalLowerTrim"
+	lower_ring.mesh = HighPolyMeshKit.make_torus(1.32, 0.075, 32, 14)
+	lower_ring.material_override = ring_mat
+	lower_ring.position = Vector3(0.0, 0.17, 0.0)
+	lower_ring.set_meta("pbr_role", "metal")
+	ped_root.add_child(lower_ring)
+
+	# 3. Sculpted fluted column drum shaft
+	var shaft_mi := MeshInstance3D.new()
+	shaft_mi.name = "PedestalFlutedShaft"
+	shaft_mi.mesh = HighPolyMeshKit.make_fluted_column(1.16, 0.26, 16, 36)
+	shaft_mi.material_override = stone_mat
+	shaft_mi.position = Vector3(0.0, 0.28, 0.0)
+	shaft_mi.set_meta("pbr_role", "stone")
+	ped_root.add_child(shaft_mi)
+
+	# 4. Upper ornate glowing torus crown ring
 	_pedestal_ring = MeshInstance3D.new()
 	_pedestal_ring.name = "MascotPedestal"
-	_pedestal_ring.mesh = ring_mesh
+	_pedestal_ring.mesh = HighPolyMeshKit.make_torus(1.24, 0.068, 32, 14)
 	_pedestal_ring.material_override = ring_mat
-	_pedestal_ring.position = Vector3(0.0, 0.07, 0.0)
-	add_child(_pedestal_ring)
+	_pedestal_ring.position = Vector3(0.0, 0.40, 0.0)
+	_pedestal_ring.set_meta("pbr_role", "metal")
+	ped_root.add_child(_pedestal_ring)
+
+	# 5. Smooth top cap disc for mascot footing
+	var cap_mesh := CylinderMesh.new()
+	cap_mesh.top_radius = 1.22
+	cap_mesh.bottom_radius = 1.26
+	cap_mesh.height = 0.06
+	cap_mesh.radial_segments = 32
+	var cap_mi := MeshInstance3D.new()
+	cap_mi.name = "PedestalCap"
+	cap_mi.mesh = cap_mesh
+	cap_mi.material_override = stone_mat
+	cap_mi.position = Vector3(0.0, 0.42, 0.0)
+	cap_mi.set_meta("pbr_role", "stone")
+	ped_root.add_child(cap_mi)
+
+	var pedestal_top_y := 0.45
 
 	# Exact 1:1 per-mesh tight NPC collision matching the mascot's 3D body & pedestal!
 	if get_node_or_null("MascotCollider") == null:
@@ -106,13 +162,13 @@ func _build_pedestal_and_bubble() -> void:
 		pmat.bounce = 0.12
 		npc_body.physics_material_override = pmat
 		var added := ExactColliderBuilder.populate_exact_colliders(npc_body, _visual_root, 0.14, 18)
-		# Pedestal cylinder collider
+		# Pedestal cylinder collider matching the sculpted pedestal height
 		var ped_shape := CollisionShape3D.new()
 		var ped_cyl := CylinderShape3D.new()
-		ped_cyl.radius = 1.32
-		ped_cyl.height = 0.16
+		ped_cyl.radius = 1.42
+		ped_cyl.height = pedestal_top_y
 		ped_shape.shape = ped_cyl
-		ped_shape.position = Vector3(0.0, 0.08, 0.0)
+		ped_shape.position = Vector3(0.0, pedestal_top_y * 0.5, 0.0)
 		npc_body.add_child(ped_shape)
 		if added == 0:
 			var cap_shape := CollisionShape3D.new()
@@ -120,18 +176,18 @@ func _build_pedestal_and_bubble() -> void:
 			cap.radius = 0.65
 			cap.height = 2.0
 			cap_shape.shape = cap
-			cap_shape.position = Vector3(0.0, 1.0, 0.0)
+			cap_shape.position = Vector3(0.0, 1.0 + pedestal_top_y, 0.0)
 			npc_body.add_child(cap_shape)
 		add_child(npc_body)
 
 	if is_instance_valid(_visual_root):
-		_visual_root.position.y = _base_visual_y + 0.14
+		_visual_root.position.y = _base_visual_y + pedestal_top_y
 		_base_visual_y = _visual_root.position.y
 
 	# Crisp floating billboard speech bubble above the mascot.
 	_speech_label = Label3D.new()
 	_speech_label.name = "MascotSpeechBubble"
-	_speech_label.position = Vector3(0.0, bubble_height, 0.0)
+	_speech_label.position = Vector3(0.0, bubble_height + 0.30, 0.0)
 	_speech_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_speech_label.no_depth_test = false
 	_speech_label.pixel_size = 0.0085
@@ -145,6 +201,49 @@ func _build_pedestal_and_bubble() -> void:
 	_speech_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	_speech_label.text = _format_bubble_text(greeting_quote)
 	add_child(_speech_label)
+
+
+func _upgrade_mascot_visual(root: Node3D) -> void:
+	if not is_instance_valid(root):
+		return
+	var stack: Array[Node] = [root]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		for ch in cur.get_children():
+			stack.append(ch)
+		if not (cur is MeshInstance3D):
+			continue
+		var mi := cur as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		var mat := mi.material_override as StandardMaterial3D
+		if mat == null and mi.mesh.get_surface_count() > 0:
+			mat = mi.mesh.surface_get_material(0) as StandardMaterial3D
+		var role := "metal" if (mat != null and mat.metallic >= 0.42) else "organic"
+		if not mi.has_meta("pbr_role"):
+			mi.set_meta("pbr_role", role)
+
+		var mesh := mi.mesh
+		if mesh is BoxMesh:
+			var bm := mesh as BoxMesh
+			var min_ax := minf(bm.size.x, minf(bm.size.y, bm.size.z))
+			mi.mesh = HighPolyMeshKit.make_beveled_box(bm.size, clampf(min_ax * 0.28, 0.015, 0.12))
+		elif mesh is SphereMesh:
+			var sm := mesh as SphereMesh
+			sm.radial_segments = maxi(sm.radial_segments, 24)
+			sm.rings = maxi(sm.rings, 14)
+		elif mesh is CapsuleMesh:
+			var cm := mesh as CapsuleMesh
+			cm.radial_segments = maxi(cm.radial_segments, 20)
+			cm.rings = maxi(cm.rings, 10)
+		elif mesh is CylinderMesh:
+			var cym := mesh as CylinderMesh
+			cym.radial_segments = maxi(cym.radial_segments, 22)
+			cym.rings = maxi(cym.rings, 4)
+		elif mesh is TorusMesh:
+			var tm := mesh as TorusMesh
+			tm.rings = maxi(tm.rings, 28)
+			tm.ring_segments = maxi(tm.ring_segments, 14)
 
 
 func _format_bubble_text(quote: String) -> String:
@@ -193,7 +292,7 @@ func _process(delta: float) -> void:
 				_visual_root.rotation.y = lerp_angle(_visual_root.rotation.y, desired_yaw, clampf(delta * 4.5, 0.0, 1.0))
 
 	if is_instance_valid(_speech_label):
-		_speech_label.position.y = bubble_height + sin(_time * 2.4 + _phase) * 0.09
+		_speech_label.position.y = bubble_height + 0.30 + sin(_time * 2.4 + _phase) * 0.09
 		if _cheer_timer > 0.0:
 			_speech_label.modulate = Color(1.0, 0.98, 0.90, 1.0).lerp(accent_color.lightened(0.35), 0.55)
 		else:
