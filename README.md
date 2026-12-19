@@ -15,10 +15,11 @@
 ### Controls
 | Input | Action |
 | :--- | :--- |
+| `Left-Click & Drag` | Grab & sling the giant third leg over ledges and obstacles |
 | `W / A / S / D` | Crawl your stubby body uphill |
-| `SPACE` | Heave / yank the giant broken leg upward & forward |
-| `SHIFT` (hold) | Brace / dig in your torso before heaving |
-| `Q / E` | Whip the broken leg left / right over ledges |
+| `SHIFT` (hold) | Brace / dig in your torso for extra drag leverage |
+| `SPACE` | Quick heave / yank the third leg upward |
+| `Q / E` | Whip the third leg left / right |
 | `Right-Click Drag` + `Scroll` | Orbit & zoom camera |
 | `R` | Respawn at the bottom of the hill |
 

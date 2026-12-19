@@ -8,12 +8,17 @@ script = ExtResource("1_hud")
 [node name="StatsPanel" type="PanelContainer" parent="."]
 offset_left = 18.0
 offset_top = 18.0
-offset_right = 260.0
-offset_bottom = 114.0
+offset_right = 278.0
+offset_bottom = 136.0
 
 [node name="VBox" type="VBoxContainer" parent="StatsPanel"]
 layout_mode = 2
 theme_override_constants/separation = 4
+
+[node name="EditionLabel" type="Label" parent="StatsPanel/VBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "18TH BIRTHDAY EDITION — THIRD LEG"
 
 [node name="AltitudeLabel" type="Label" parent="StatsPanel/VBox"]
 unique_name_in_owner = true
@@ -37,9 +42,9 @@ anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -150.0
+offset_left = -180.0
 offset_top = -92.0
-offset_right = 150.0
+offset_right = 180.0
 offset_bottom = -20.0
 grow_horizontal = 2
 grow_vertical = 0
@@ -48,12 +53,13 @@ grow_vertical = 0
 unique_name_in_owner = true
 layout_mode = 2
 horizontal_alignment = 1
-text = "BRACING (ANCHORED)"
+text = "BRACING (ANCHORED + EXTRA PULL)"
 
 [node name="HeaveTitle" type="Label" parent="HeaveContainer"]
+unique_name_in_owner = true
 layout_mode = 2
 horizontal_alignment = 1
-text = "LEG HEAVE [SPACE]"
+text = "LMB DRAG LEG  |  QUICK HEAVE [SPACE]"
 
 [node name="HeaveBar" type="ProgressBar" parent="HeaveContainer"]
 unique_name_in_owner = true
@@ -67,18 +73,18 @@ anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 18.0
-offset_top = -132.0
-offset_right = 310.0
+offset_top = -152.0
+offset_right = 335.0
 offset_bottom = -18.0
 grow_vertical = 0
 
 [node name="ControlsLabel" type="Label" parent="ControlsPanel"]
 layout_mode = 2
-text = "WASD: Crawl Stubby Body
-SPACE: Heave Giant Broken Leg
-SHIFT: Brace / Dig In
-Q / E: Whip Leg Left / Right
-RMB Drag + Scroll: Orbit Camera
+text = "LMB Click & Drag: Grab & Sling Third Leg
+WASD: Crawl Stubby Body
+SHIFT: Brace / Anchor (Stronger Pull!)
+SPACE: Quick Heave  |  Q / E: Whip Leg
+RMB Drag + Scroll: Orbit & Zoom Camera
 R: Respawn at Bottom"
 
 [node name="VictoryBanner" type="Label" parent="."]
