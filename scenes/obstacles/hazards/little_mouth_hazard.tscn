@@ -1,0 +1,288 @@
+[gd_scene load_steps=21 format=3]
+
+[ext_resource type="Script" path="res://scenes/obstacles/hazards/little_mouth_hazard.gd" id="1_mouth"]
+
+[sub_resource type="SphereShape3D" id="Shape_hit"]
+radius = 0.68
+
+[sub_resource type="StandardMaterial3D" id="Mat_cursed_lip"]
+albedo_color = Color(0.66, 0.35, 0.27, 1)
+roughness = 0.78
+
+[sub_resource type="StandardMaterial3D" id="Mat_gum"]
+albedo_color = Color(0.45, 0.12, 0.14, 1)
+roughness = 0.42
+
+[sub_resource type="StandardMaterial3D" id="Mat_gullet"]
+albedo_color = Color(0.11, 0.02, 0.03, 1)
+roughness = 0.65
+
+[sub_resource type="StandardMaterial3D" id="Mat_tooth"]
+albedo_color = Color(0.95, 0.91, 0.78, 1)
+roughness = 0.32
+
+[sub_resource type="StandardMaterial3D" id="Mat_tongue"]
+albedo_color = Color(0.56, 0.07, 0.10, 1)
+roughness = 0.24
+
+[sub_resource type="StandardMaterial3D" id="Mat_sand_ring"]
+albedo_color = Color(0.76, 0.63, 0.42, 1)
+roughness = 0.96
+
+[sub_resource type="StandardMaterial3D" id="Mat_dust_clump"]
+albedo_color = Color(0.64, 0.52, 0.34, 1)
+roughness = 0.95
+
+[sub_resource type="TorusMesh" id="Mesh_burrow_torus"]
+material = SubResource("Mat_sand_ring")
+inner_radius = 0.26
+outer_radius = 0.48
+rings = 16
+ring_segments = 8
+
+[sub_resource type="SphereMesh" id="Mesh_dust_clump"]
+material = SubResource("Mat_dust_clump")
+radius = 0.08
+height = 0.11
+radial_segments = 8
+rings = 4
+
+[sub_resource type="SphereMesh" id="Mesh_gullet"]
+material = SubResource("Mat_gullet")
+radius = 0.23
+height = 0.36
+radial_segments = 12
+rings = 8
+
+[sub_resource type="SphereMesh" id="Mesh_palate"]
+material = SubResource("Mat_gum")
+radius = 0.24
+height = 0.22
+radial_segments = 12
+rings = 6
+
+[sub_resource type="CapsuleMesh" id="Mesh_lip_front"]
+material = SubResource("Mat_cursed_lip")
+radius = 0.068
+height = 0.34
+radial_segments = 10
+rings = 4
+
+[sub_resource type="CapsuleMesh" id="Mesh_lip_side"]
+material = SubResource("Mat_cursed_lip")
+radius = 0.058
+height = 0.28
+radial_segments = 8
+rings = 4
+
+[sub_resource type="CylinderMesh" id="Mesh_tooth_std"]
+material = SubResource("Mat_tooth")
+top_radius = 0.004
+bottom_radius = 0.026
+height = 0.088
+radial_segments = 6
+
+[sub_resource type="CylinderMesh" id="Mesh_tooth_fang"]
+material = SubResource("Mat_tooth")
+top_radius = 0.003
+bottom_radius = 0.032
+height = 0.125
+radial_segments = 6
+
+[sub_resource type="CylinderMesh" id="Mesh_tooth_small"]
+material = SubResource("Mat_tooth")
+top_radius = 0.004
+bottom_radius = 0.021
+height = 0.072
+radial_segments = 6
+
+[sub_resource type="CapsuleMesh" id="Mesh_tongue_body"]
+material = SubResource("Mat_tongue")
+radius = 0.058
+height = 0.32
+radial_segments = 8
+rings = 4
+
+[sub_resource type="SphereMesh" id="Mesh_tongue_tip"]
+material = SubResource("Mat_tongue")
+radius = 0.056
+height = 0.12
+radial_segments = 8
+rings = 6
+
+[node name="LittleMouthHazard" type="Node3D"]
+script = ExtResource("1_mouth")
+hazard_name = "Little Mouth"
+tier = 3
+prefer_third_leg = true
+aggro_radius = 9.5
+move_speed = 3.4
+lunge_speed = 9.0
+bite_impulse = 15.0
+tug_force = 46.0
+latch_duration = 1.8
+bite_cooldown = 2.6
+patrol_radius = 2.2
+shake_linear_threshold = 11.5
+shake_angular_threshold = 9.5
+
+[node name="HitArea" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.3, 0.02)
+collision_layer = 0
+collision_mask = 2
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HitArea"]
+shape = SubResource("Shape_hit")
+
+[node name="VisualRoot" type="Node3D" parent="."]
+
+[node name="BurrowRing" type="Node3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, 0)
+
+[node name="SandMound" type="MeshInstance3D" parent="VisualRoot/BurrowRing"]
+transform = Transform3D(1.05, 0, 0, 0, 0.42, 0, 0, 0, 1.12, 0, 0.01, 0)
+mesh = SubResource("Mesh_burrow_torus")
+
+[node name="DustClump1" type="MeshInstance3D" parent="VisualRoot/BurrowRing"]
+transform = Transform3D(1.2, 0, 0, 0, 0.8, 0, 0, 0, 1.1, 0.38, 0.03, 0.16)
+mesh = SubResource("Mesh_dust_clump")
+
+[node name="DustClump2" type="MeshInstance3D" parent="VisualRoot/BurrowRing"]
+transform = Transform3D(1.1, 0, 0, 0, 0.85, 0, 0, 0, 1.25, -0.36, 0.03, 0.2)
+mesh = SubResource("Mesh_dust_clump")
+
+[node name="DustClump3" type="MeshInstance3D" parent="VisualRoot/BurrowRing"]
+transform = Transform3D(1.3, 0, 0, 0, 0.75, 0, 0, 0, 1.1, 0.28, 0.03, -0.32)
+mesh = SubResource("Mesh_dust_clump")
+
+[node name="DustClump4" type="MeshInstance3D" parent="VisualRoot/BurrowRing"]
+transform = Transform3D(1.15, 0, 0, 0, 0.9, 0, 0, 0, 1.15, -0.31, 0.03, -0.29)
+mesh = SubResource("Mesh_dust_clump")
+
+[node name="DustClump5" type="MeshInstance3D" parent="VisualRoot/BurrowRing"]
+transform = Transform3D(0.95, 0, 0, 0, 0.7, 0, 0, 0, 0.95, 0.02, 0.02, 0.44)
+mesh = SubResource("Mesh_dust_clump")
+
+[node name="DustClump6" type="MeshInstance3D" parent="VisualRoot/BurrowRing"]
+transform = Transform3D(1.1, 0, 0, 0, 0.85, 0, 0, 0, 1.0, -0.04, 0.04, -0.41)
+mesh = SubResource("Mesh_dust_clump")
+
+[node name="ThroatCore" type="Node3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.27, -0.14)
+
+[node name="MawBack" type="MeshInstance3D" parent="VisualRoot/ThroatCore"]
+transform = Transform3D(1.1, 0, 0, 0, 0.95, 0, 0, 0, 1.15, 0, 0, -0.02)
+mesh = SubResource("Mesh_gullet")
+
+[node name="JawUpper" type="Node3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.32, -0.18)
+
+[node name="UpperPalate" type="MeshInstance3D" parent="VisualRoot/JawUpper"]
+transform = Transform3D(1.12, 0, 0, 0, 0.55, 0, 0, 0, 1.25, 0, 0.05, 0.2)
+mesh = SubResource("Mesh_palate")
+
+[node name="UpperLipCenter" type="MeshInstance3D" parent="VisualRoot/JawUpper"]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 0.04, 0.41)
+mesh = SubResource("Mesh_lip_front")
+
+[node name="UpperLipLeft" type="MeshInstance3D" parent="VisualRoot/JawUpper"]
+transform = Transform3D(0, -0.766, -0.643, 1, 0, 0, 0, -0.643, 0.766, -0.19, 0.02, 0.27)
+mesh = SubResource("Mesh_lip_side")
+
+[node name="UpperLipRight" type="MeshInstance3D" parent="VisualRoot/JawUpper"]
+transform = Transform3D(0, -0.766, 0.643, 1, 0, 0, 0, 0.643, 0.766, 0.19, 0.02, 0.27)
+mesh = SubResource("Mesh_lip_side")
+
+[node name="UpperTeeth" type="Node3D" parent="VisualRoot/JawUpper"]
+
+[node name="ToothU_C" type="MeshInstance3D" parent="VisualRoot/JawUpper/UpperTeeth"]
+transform = Transform3D(1, 0, 0, 0, -0.985, 0.174, 0, -0.174, -0.985, 0, -0.025, 0.385)
+mesh = SubResource("Mesh_tooth_std")
+
+[node name="ToothU_L1" type="MeshInstance3D" parent="VisualRoot/JawUpper/UpperTeeth"]
+transform = Transform3D(1, 0, 0, 0, -0.985, 0.174, 0, -0.174, -0.985, -0.065, -0.024, 0.372)
+mesh = SubResource("Mesh_tooth_std")
+
+[node name="ToothU_R1" type="MeshInstance3D" parent="VisualRoot/JawUpper/UpperTeeth"]
+transform = Transform3D(1, 0, 0, 0, -0.985, 0.174, 0, -0.174, -0.985, 0.065, -0.024, 0.372)
+mesh = SubResource("Mesh_tooth_std")
+
+[node name="FangU_L2" type="MeshInstance3D" parent="VisualRoot/JawUpper/UpperTeeth"]
+transform = Transform3D(0.985, 0.174, 0, 0.171, -0.97, 0.174, 0.03, -0.171, -0.985, -0.132, -0.035, 0.328)
+mesh = SubResource("Mesh_tooth_fang")
+
+[node name="FangU_R2" type="MeshInstance3D" parent="VisualRoot/JawUpper/UpperTeeth"]
+transform = Transform3D(0.985, -0.174, 0, -0.171, -0.97, 0.174, -0.03, -0.171, -0.985, 0.132, -0.035, 0.328)
+mesh = SubResource("Mesh_tooth_fang")
+
+[node name="ToothU_L3" type="MeshInstance3D" parent="VisualRoot/JawUpper/UpperTeeth"]
+transform = Transform3D(0.966, 0.259, 0, 0.259, -0.966, 0, 0, 0, -1, -0.178, -0.022, 0.235)
+mesh = SubResource("Mesh_tooth_small")
+
+[node name="ToothU_R3" type="MeshInstance3D" parent="VisualRoot/JawUpper/UpperTeeth"]
+transform = Transform3D(0.966, -0.259, 0, -0.259, -0.966, 0, 0, 0, -1, 0.178, -0.022, 0.235)
+mesh = SubResource("Mesh_tooth_small")
+
+[node name="JawLower" type="Node3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.21, -0.18)
+
+[node name="LowerPalate" type="MeshInstance3D" parent="VisualRoot/JawLower"]
+transform = Transform3D(1.12, 0, 0, 0, 0.55, 0, 0, 0, 1.25, 0, -0.04, 0.2)
+mesh = SubResource("Mesh_palate")
+
+[node name="LowerLipCenter" type="MeshInstance3D" parent="VisualRoot/JawLower"]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, -0.03, 0.4)
+mesh = SubResource("Mesh_lip_front")
+
+[node name="LowerLipLeft" type="MeshInstance3D" parent="VisualRoot/JawLower"]
+transform = Transform3D(0, -0.766, -0.643, 1, 0, 0, 0, -0.643, 0.766, -0.19, -0.015, 0.26)
+mesh = SubResource("Mesh_lip_side")
+
+[node name="LowerLipRight" type="MeshInstance3D" parent="VisualRoot/JawLower"]
+transform = Transform3D(0, -0.766, 0.643, 1, 0, 0, 0, 0.643, 0.766, 0.19, -0.015, 0.26)
+mesh = SubResource("Mesh_lip_side")
+
+[node name="LowerTeeth" type="Node3D" parent="VisualRoot/JawLower"]
+
+[node name="ToothL_L1" type="MeshInstance3D" parent="VisualRoot/JawLower/LowerTeeth"]
+transform = Transform3D(1, 0, 0, 0, 0.985, 0.174, 0, -0.174, 0.985, -0.034, 0.025, 0.376)
+mesh = SubResource("Mesh_tooth_std")
+
+[node name="ToothL_R1" type="MeshInstance3D" parent="VisualRoot/JawLower/LowerTeeth"]
+transform = Transform3D(1, 0, 0, 0, 0.985, 0.174, 0, -0.174, 0.985, 0.034, 0.025, 0.376)
+mesh = SubResource("Mesh_tooth_std")
+
+[node name="FangL_L2" type="MeshInstance3D" parent="VisualRoot/JawLower/LowerTeeth"]
+transform = Transform3D(0.985, 0.174, 0, -0.171, 0.97, 0.174, 0.03, -0.171, 0.985, -0.098, 0.034, 0.348)
+mesh = SubResource("Mesh_tooth_fang")
+
+[node name="FangL_R2" type="MeshInstance3D" parent="VisualRoot/JawLower/LowerTeeth"]
+transform = Transform3D(0.985, -0.174, 0, 0.171, 0.97, 0.174, -0.03, -0.171, 0.985, 0.098, 0.034, 0.348)
+mesh = SubResource("Mesh_tooth_fang")
+
+[node name="ToothL_L3" type="MeshInstance3D" parent="VisualRoot/JawLower/LowerTeeth"]
+transform = Transform3D(0.966, 0.259, 0, -0.259, 0.966, 0, 0, 0, 1, -0.158, 0.022, 0.278)
+mesh = SubResource("Mesh_tooth_small")
+
+[node name="ToothL_R3" type="MeshInstance3D" parent="VisualRoot/JawLower/LowerTeeth"]
+transform = Transform3D(0.966, -0.259, 0, 0.259, 0.966, 0, 0, 0, 1, 0.158, 0.022, 0.278)
+mesh = SubResource("Mesh_tooth_small")
+
+[node name="ToothL_L4" type="MeshInstance3D" parent="VisualRoot/JawLower/LowerTeeth"]
+transform = Transform3D(0.94, 0.342, 0, -0.342, 0.94, 0, 0, 0, 1, -0.188, 0.02, 0.185)
+mesh = SubResource("Mesh_tooth_small")
+
+[node name="ToothL_R4" type="MeshInstance3D" parent="VisualRoot/JawLower/LowerTeeth"]
+transform = Transform3D(0.94, -0.342, 0, 0.342, 0.94, 0, 0, 0, 1, 0.188, 0.02, 0.185)
+mesh = SubResource("Mesh_tooth_small")
+
+[node name="TongueRoot" type="Node3D" parent="VisualRoot/JawLower"]
+transform = Transform3D(1, 0, 0, 0, 0.966, -0.259, 0, 0.259, 0.966, 0, 0.005, 0.14)
+
+[node name="TongueBody" type="MeshInstance3D" parent="VisualRoot/JawLower/TongueRoot"]
+transform = Transform3D(1.15, 0, 0, 0, 0.342, -0.94, 0, 0.423, 0.76, 0, -0.005, 0.15)
+mesh = SubResource("Mesh_tongue_body")
+
+[node name="TongueTip" type="MeshInstance3D" parent="VisualRoot/JawLower/TongueRoot"]
+transform = Transform3D(1.1, 0, 0, 0, 0.52, 0, 0, 0, 1.35, 0, -0.025, 0.29)
+mesh = SubResource("Mesh_tongue_tip")

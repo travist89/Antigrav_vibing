@@ -15,12 +15,47 @@ extends Node3D
 var _yaw: float = 0.0
 var _pitch: float = deg_to_rad(-24.0)
 var _orbiting: bool = false
+var _default_follow_speed: float = 9.0
+var _sky_launch_mode: bool = false
+var _saved_spring_length: float = -1.0
 
 
 func _ready() -> void:
 	top_level = true
+	_default_follow_speed = follow_speed
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	rotation = Vector3(_pitch, _yaw, 0.0)
+
+
+func set_sky_launch_mode(enabled: bool) -> void:
+	if enabled == _sky_launch_mode:
+		follow_speed = 24.0 if enabled else _default_follow_speed
+		return
+	_sky_launch_mode = enabled
+	if enabled:
+		follow_speed = 24.0
+		if spring_arm != null:
+			_saved_spring_length = spring_arm.spring_length
+			spring_arm.spring_length = clampf(maxf(spring_arm.spring_length + 2.0, 10.5), min_zoom, max_zoom)
+	else:
+		follow_speed = _default_follow_speed
+		if spring_arm != null and _saved_spring_length > 0.0:
+			spring_arm.spring_length = clampf(_saved_spring_length, min_zoom, max_zoom)
+		_saved_spring_length = -1.0
+
+
+func snap_to_target() -> void:
+	var target: Vector3 = _compute_desired_pivot()
+	if target.is_finite():
+		global_position = target
+	rotation = Vector3(_pitch, _yaw, 0.0)
+
+
+func _compute_desired_pivot() -> Vector3:
+	var player := get_parent()
+	if player != null and player.has_method("get_focus_point"):
+		return player.get_focus_point()
+	return global_position
 
 
 func set_orbit_enabled(_enabled: bool) -> void:
@@ -63,9 +98,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	var player := get_parent()
-	if player and player.has_method("get_focus_point"):
-		var target: Vector3 = player.get_focus_point()
+	var target: Vector3 = _compute_desired_pivot()
+	if target.is_finite():
 		global_position = global_position.lerp(target, clampf(follow_speed * delta, 0.0, 1.0))
 	rotation = Vector3(_pitch, _yaw, 0.0)
 

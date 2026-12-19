@@ -1,9 +1,11 @@
 extends Node3D
 
-## Procedurally generated massive chained Egyptian Pyramid climb.
-## Static background (Cairo panorama, horizon pyramids, desert cacti) stays constant
-## in EgyptBackdrop to save compute, while the hill & obstacles randomize every run.
+## Procedurally generated sculpted Egyptian desert mountain climb.
+## Static background (Cairo panorama, horizon pyramids, desert cacti, off-path landmarks)
+## stays in EgyptBackdrop, while the sculpted terrain, props, hazards, and course obstacles
+## build cleanly from HillTerrainData on each run.
 signal player_reached_summit()
+signal player_left_main_path(reason: String)
 
 const WHEELBARROW_SCENE := preload("res://scenes/props/wheelbarrow.tscn")
 const FUNNY_SIGN_SCENE := preload("res://scenes/obstacles/funny_sign.tscn")
@@ -14,27 +16,38 @@ const MUMMY_SCENE := preload("res://scenes/obstacles/mummy_npc.tscn")
 const SCARAB_SCENE := preload("res://scenes/obstacles/scarab_npc.tscn")
 const ANUBIS_SCENE := preload("res://scenes/obstacles/anubis_guardian_npc.tscn")
 
+const HillTerrainBuilder = preload("res://scenes/level/terrain/hill_terrain_builder.gd")
+const HillTerrainMaterial = preload("res://scenes/level/terrain/hill_terrain_material.gd")
+const HillDetailScatterer = preload("res://scenes/level/terrain/hill_detail_scatterer.gd")
+const HazardSpawnerScript = preload("res://scenes/obstacles/hazards/hazard_spawner.gd")
+const PathBoundaryMonitorScript = preload("res://scenes/level/path_boundary_monitor.gd")
+
 @export_group("Procedural Pyramid Generation")
-## Leave 0 for a brand-new random pyramid every time the game starts.
+## Leave 0 for a brand-new random mountain every time the game starts.
 @export var random_seed: int = 0
 @export var pyramid_stages: int = 6
 @export var base_ramp_width: float = 11.5
 @export var enable_npcs: bool = true
 @export var enable_boulders: bool = true
 @export var enable_slip_zones: bool = true
-@export var enable_wobbly_bridges: bool = true
+@export var enable_wobbly_bridges: bool = false
+@export var enable_hazards: bool = true
 
 @onready var procedural_root: Node3D = $ProceduralPyramidRoot
+@onready var sculpted_hill_root: Node3D = get_node_or_null("SculptedHillRoot") as Node3D
 
 var _rng := RandomNumberGenerator.new()
 var _phys_ground: PhysicsMaterial
-var _mat_sandstone: StandardMaterial3D
-var _mat_sandstone_dark: StandardMaterial3D
 var _mat_terrace: StandardMaterial3D
 var _mat_gold: StandardMaterial3D
 var _mat_chain: StandardMaterial3D
 var _mat_flag: StandardMaterial3D
-var _mat_boulder: StandardMaterial3D
+
+var _terrain_data: RefCounted = null
+var _player_node: Node3D = null
+var _hazard_spawner: Node3D = null
+var _path_monitor: Node3D = null
+var _spawned_wheelbarrows: Array[Node3D] = []
 
 const EGYPT_SIGNS: Array[String] = [
 	"\"BECOMING A MAN MEANS\nCARRYING WHAT YOU NEVER ASKED FOR.\"",
@@ -49,21 +62,37 @@ const EGYPT_SIGNS: Array[String] = [
 
 
 func _ready() -> void:
+	_ensure_roots()
 	_init_materials()
+	if _player_node == null and get_parent() != null:
+		var candidate := get_parent().get_node_or_null("BrokenLegPlayer")
+		if candidate is Node3D:
+			_player_node = candidate as Node3D
 	generate_pyramid_course()
 
 
+func _ensure_roots() -> void:
+	if procedural_root == null:
+		procedural_root = get_node_or_null("ProceduralPyramidRoot") as Node3D
+		if procedural_root == null:
+			procedural_root = Node3D.new()
+			procedural_root.name = "ProceduralPyramidRoot"
+			add_child(procedural_root)
+
+	if sculpted_hill_root == null:
+		sculpted_hill_root = get_node_or_null("SculptedHillRoot") as Node3D
+		if sculpted_hill_root == null:
+			sculpted_hill_root = Node3D.new()
+			sculpted_hill_root.name = "SculptedHillRoot"
+			add_child(sculpted_hill_root)
+
+
 func _init_materials() -> void:
+	if _phys_ground != null:
+		return
+
 	_phys_ground = PhysicsMaterial.new()
 	_phys_ground.friction = 0.86
-
-	_mat_sandstone = StandardMaterial3D.new()
-	_mat_sandstone.albedo_color = Color(0.84, 0.71, 0.46, 1.0)
-	_mat_sandstone.roughness = 0.92
-
-	_mat_sandstone_dark = StandardMaterial3D.new()
-	_mat_sandstone_dark.albedo_color = Color(0.71, 0.57, 0.35, 1.0)
-	_mat_sandstone_dark.roughness = 0.95
 
 	_mat_terrace = StandardMaterial3D.new()
 	_mat_terrace.albedo_color = Color(0.78, 0.65, 0.41, 1.0)
@@ -83,208 +112,401 @@ func _init_materials() -> void:
 	_mat_flag.albedo_color = Color(0.92, 0.2, 0.22, 1.0)
 	_mat_flag.roughness = 0.6
 
-	_mat_boulder = StandardMaterial3D.new()
-	_mat_boulder.albedo_color = Color(0.62, 0.51, 0.34, 1.0)
-	_mat_boulder.roughness = 0.94
+
+func configure_player(player_node: Node3D) -> void:
+	_player_node = player_node
+
+	if _path_monitor != null and is_instance_valid(_path_monitor) and _path_monitor.has_method("configure"):
+		_path_monitor.configure(_terrain_data, _player_node)
+
+	if _hazard_spawner != null and is_instance_valid(_hazard_spawner):
+		var spawned: Array = []
+		if _hazard_spawner.has_method("get_spawned_hazards"):
+			spawned = _hazard_spawner.get_spawned_hazards()
+		if spawned.is_empty() and enable_hazards and _terrain_data != null and _hazard_spawner.has_method("populate_hazards"):
+			_hazard_spawner.populate_hazards(_terrain_data, _player_node, _rng)
+		else:
+			var coord: Node = _hazard_spawner.get_coordinator() if _hazard_spawner.has_method("get_coordinator") else null
+			for h in spawned:
+				if h != null and is_instance_valid(h) and h.has_method("configure"):
+					h.configure(coord, _terrain_data, _player_node)
+
+
+func get_terrain_data() -> RefCounted:
+	return _terrain_data
+
+
+func get_hazard_spawner() -> Node:
+	return _hazard_spawner
+
+
+func get_path_monitor() -> Node:
+	return _path_monitor
+
+
+func reset_course_state() -> void:
+	# 1. Reset RollingBoulderSpawners first (unparenting & freeing tracked boulders),
+	# then free any remaining RollingBoulder nodes still parented under procedural_root.
+	if procedural_root != null and is_instance_valid(procedural_root):
+		for child in procedural_root.get_children():
+			if child == null or not is_instance_valid(child):
+				continue
+			if child.name.begins_with("RollingBoulderSpawner") or ("_active_boulders" in child):
+				var active_list: Variant = child.get("_active_boulders")
+				if active_list is Array:
+					for b in active_list:
+						if b != null and is_instance_valid(b):
+							var b_parent: Node = b.get_parent()
+							if b_parent != null:
+								b_parent.remove_child(b)
+							b.queue_free()
+					active_list.clear()
+				if "_timer" in child and "spawn_interval" in child:
+					child.set("_timer", float(child.get("spawn_interval")) * 0.5)
+
+		for child in procedural_root.get_children():
+			if child == null or not is_instance_valid(child) or child.get_parent() != procedural_root:
+				continue
+			if child is RigidBody3D and (
+				child.scene_file_path.ends_with("rolling_boulder.tscn")
+				or child.name.begins_with("RollingBoulder")
+			):
+				procedural_root.remove_child(child)
+				child.queue_free()
+
+	if is_inside_tree():
+		get_tree().call_group("rolling_boulders", "queue_free")
+
+	# 2. Reset Wheelbarrows (StartWheelbarrow + spawned checkpoint Wheelbarrows).
+	if is_inside_tree():
+		get_tree().call_group("resettable_tools", "reset_tool")
+	else:
+		for wb in _spawned_wheelbarrows:
+			if wb != null and is_instance_valid(wb) and wb.has_method("reset_tool"):
+				wb.reset_tool()
+
+	# 3. Reset all biting hazards via BiteCoordinator group.
+	if is_inside_tree():
+		get_tree().call_group("bite_coordinators", "reset_all_hazards")
+	elif _hazard_spawner != null and is_instance_valid(_hazard_spawner) and _hazard_spawner.has_method("get_coordinator"):
+		var coord: Node = _hazard_spawner.get_coordinator()
+		if coord != null and is_instance_valid(coord) and coord.has_method("reset_all_hazards"):
+			coord.reset_all_hazards()
+
+	# 4. Reset PathBoundaryMonitor state for the new climb.
+	if _path_monitor != null and is_instance_valid(_path_monitor) and _path_monitor.has_method("reset_monitor"):
+		_path_monitor.reset_monitor()
 
 
 func generate_pyramid_course() -> void:
-	for child in procedural_root.get_children():
-		child.queue_free()
+	_ensure_roots()
+	_init_materials()
+
+	_clear_children_immediate(procedural_root)
+	_clear_children_immediate(sculpted_hill_root)
+	_spawned_wheelbarrows.clear()
+
+	if _hazard_spawner != null and is_instance_valid(_hazard_spawner):
+		if _hazard_spawner.get_parent() != null:
+			_hazard_spawner.get_parent().remove_child(_hazard_spawner)
+		_hazard_spawner.queue_free()
+		_hazard_spawner = null
+
+	if _path_monitor != null and is_instance_valid(_path_monitor):
+		if _path_monitor.get_parent() != null:
+			_path_monitor.get_parent().remove_child(_path_monitor)
+		_path_monitor.queue_free()
+		_path_monitor = null
 
 	if random_seed == 0:
 		_rng.randomize()
 	else:
 		_rng.seed = random_seed
+	var terrain_seed := _rng.randi()
 
-	# Start cursor at the north edge of StartPad (y = 0, z = -5.0).
-	var cursor := Vector3(0.0, 0.0, -5.0)
-	var sign_index := 0
-	var bridge_used_count := 0
+	# 1. Build sculpted high-poly mountain terrain & single-source-of-truth HillTerrainData.
+	var terrain_config := {
+		"seed": terrain_seed,
+		"enable_bridge_gaps": enable_wobbly_bridges,
+	}
+	var terrain_result: Dictionary = HillTerrainBuilder.build_hill_terrain(_rng, terrain_config)
+	_terrain_data = terrain_result.get("data", null)
+	var terrain_mesh := terrain_result.get("mesh", null) as ArrayMesh
+	var terrain_col := terrain_result.get("collision_shape", null) as ConcavePolygonShape3D
 
-	# Spawn opening Egyptian sign on StartPad.
+	var terrain_body := StaticBody3D.new()
+	terrain_body.name = "HillTerrainBody"
+	terrain_body.collision_layer = 1
+	terrain_body.collision_mask = 0
+	terrain_body.physics_material_override = _phys_ground
+	var terrain_col_node := CollisionShape3D.new()
+	terrain_col_node.name = "CollisionShape3D"
+	terrain_col_node.shape = terrain_col
+	terrain_body.add_child(terrain_col_node)
+	sculpted_hill_root.add_child(terrain_body)
+
+	var terrain_mat: ShaderMaterial = HillTerrainMaterial.create_terrain_material(terrain_seed)
+	if terrain_mesh != null and terrain_mesh.get_surface_count() > 0:
+		terrain_mesh.surface_set_material(0, terrain_mat)
+	var terrain_mesh_inst := MeshInstance3D.new()
+	terrain_mesh_inst.name = "HillTerrainMesh"
+	terrain_mesh_inst.mesh = terrain_mesh
+	# Set both surface material and material_override so ArtManager._restore_defaults
+	# never strips the procedural triplanar shader off the sculpted mountain mesh.
+	terrain_mesh_inst.material_override = terrain_mat
+	sculpted_hill_root.add_child(terrain_mesh_inst)
+
+	# 2. Populate wind-animated grass, pebbles under SculptedHillRoot, and Layer-1 ruin props under ProceduralPyramidRoot.
+	HillDetailScatterer.populate_details(
+		sculpted_hill_root,
+		_terrain_data,
+		_rng,
+		{
+			"props_parent": procedural_root,
+		}
+	)
+
+	# 3. Opening Egyptian sign on StartPad.
 	_spawn_sign(Vector3(4.6, 0.0, -3.2), EGYPT_SIGNS[0], -15.0)
-	sign_index = 1
+	var sign_index := 1
 
-	for stage in range(pyramid_stages):
-		var progress := float(stage) / maxf(1.0, float(pyramid_stages - 1))
-		var ramp_len := _rng.randf_range(18.0, 24.5)
-		var slope_deg := lerpf(15.5, 26.0, progress) + _rng.randf_range(-2.0, 2.0)
-		var slope_rad := deg_to_rad(slope_deg)
-		var ramp_w := maxf(8.5, base_ramp_width - progress * 2.2 + _rng.randf_range(-0.6, 0.6))
+	# 4. Anchor terrace signs, checkpoint Wheelbarrows, and terrace NPCs to HillTerrainData.stage_terraces.
+	var terraces: Array = _terrain_data.get("stage_terraces") if _terrain_data != null else []
+	for t_i in range(terraces.size()):
+		var terrace: Dictionary = terraces[t_i]
+		var t_center: Vector3 = terrace.get("center", Vector3.ZERO)
+		var t_width := float(terrace.get("width", base_ramp_width))
+		var t_progress := float(terrace.get("progress", 0.5))
+		var stage_idx := int(terrace.get("stage", t_i))
 
-		var ramp_start := cursor
-		var dz := -ramp_len * cos(slope_rad)
-		var dy := ramp_len * sin(slope_rad)
-		var ramp_end := ramp_start + Vector3(0.0, dy, dz)
-
-		# 1. Main climbable sandstone pyramid ramp.
-		var ramp_top_mid := (ramp_start + ramp_end) * 0.5
-		var ramp_normal := Vector3(0.0, cos(slope_rad), sin(slope_rad))
-		var ramp_center := ramp_top_mid - ramp_normal * 1.0
-		var ramp_mat := _mat_sandstone if (stage % 2 == 0) else _mat_sandstone_dark
-		_add_static_box(
-			"PyramidRamp_%d" % stage,
-			ramp_center,
-			Vector3(ramp_w, 2.0, ramp_len),
-			Vector3(slope_rad, 0.0, 0.0),
-			ramp_mat
-		)
-
-		# 2. Massive decorative stepped pyramid flanks so it looks like a colossal pyramid!
-		_add_pyramid_flanks(ramp_top_mid, ramp_w, ramp_len, stage)
-
-		# 3. Heavy iron chains bolting the pyramid tiers together on left & right sides.
-		for side in [-1.0, 1.0]:
-			var c_a := ramp_start + Vector3(side * (ramp_w * 0.5 + 0.5), 0.7, 0.0)
-			var c_b := ramp_end + Vector3(side * (ramp_w * 0.5 + 0.5), 0.7, 0.0)
-			_add_iron_chain(c_a, c_b, 9, 0.65)
-
-		# 4. Procedurally populate obstacles on this ramp!
-		_populate_ramp_obstacles(stage, progress, ramp_start, ramp_end, ramp_w, slope_rad)
-
-		# 5. Rest terrace at the top of the ramp.
-		var terrace_len := _rng.randf_range(7.5, 10.0)
-		var terrace_w := ramp_w + 1.5
-		var terrace_center := ramp_end + Vector3(0.0, -1.0, -terrace_len * 0.5)
-		_add_static_box(
-			"PyramidTerrace_%d" % stage,
-			terrace_center,
-			Vector3(terrace_w, 2.0, terrace_len),
-			Vector3.ZERO,
-			_mat_terrace
-		)
-
-		var terrace_top := ramp_end + Vector3(0.0, 0.0, -terrace_len * 0.5)
-
-		# Funny Egyptian sign on terrace.
-		var sign_side := 1.0 if (stage % 2 == 0) else -1.0
+		var sign_side := 1.0 if (stage_idx % 2 == 0) else -1.0
+		var sx := t_center.x + sign_side * (t_width * 0.5 - 1.3)
+		var sz := t_center.z + 1.0
+		var sign_y := _sample_y(sx, sz, t_center.y)
 		var sign_text := EGYPT_SIGNS[sign_index % EGYPT_SIGNS.size()]
 		sign_index += 1
-		_spawn_sign(
-			terrace_top + Vector3(sign_side * (terrace_w * 0.5 - 1.3), 0.0, 1.2),
-			sign_text,
-			-sign_side * 16.0
-		)
+		_spawn_sign(Vector3(sx, sign_y, sz), sign_text, -sign_side * 16.0)
 
-		# Spawn a fresh checkpoint wheelbarrow on mid/upper terraces.
-		if stage == 1 or stage == 3:
+		# Checkpoint Wheelbarrows on select terraces.
+		if stage_idx == 1 or stage_idx == 3:
+			var wx := t_center.x - sign_side * 2.2
+			var wz := t_center.z
+			var wy := _sample_y(wx, wz, t_center.y)
 			var wb := WHEELBARROW_SCENE.instantiate() as Node3D
-			wb.position = terrace_top + Vector3(-sign_side * 2.4, 0.15, 0.0)
-			procedural_root.add_child(wb)
+			if wb != null:
+				wb.position = Vector3(wx, wy + 0.15, wz)
+				procedural_root.add_child(wb)
+				_spawned_wheelbarrows.append(wb)
 
-		# Moving Mummy patrolling left-to-right across select terraces!
-		if enable_npcs and (stage == 0 or stage == 2 or stage == 4):
-			_spawn_mummy(terrace_top + Vector3(0.0, 0.05, -1.0), terrace_w * 0.36, 1.55 + progress * 0.6)
+		if enable_npcs and (stage_idx == 0 or stage_idx == 2 or stage_idx == 4):
+			var mx := t_center.x
+			var mz := t_center.z - 0.8
+			var my := _sample_y(mx, mz, t_center.y)
+			_spawn_mummy(Vector3(mx, my + 0.05, mz), t_width * 0.34, 1.55 + t_progress * 0.6)
 
-		cursor = ramp_end + Vector3(0.0, 0.0, -terrace_len)
+	# 5. Optional WobblyBridges (only when bridge_gaps is non-empty).
+	var bridge_gaps: Array = _terrain_data.get("bridge_gaps") if _terrain_data != null else []
+	if enable_wobbly_bridges and not bridge_gaps.is_empty():
+		_spawn_bridges_for_gaps(bridge_gaps)
 
-		# 6. Optional Chained Wobbly Bridge Chasm between stages!
-		if enable_wobbly_bridges and bridge_used_count < 2 and stage >= 1 and stage < pyramid_stages - 1:
-			if _rng.randf() < 0.55 or (stage == 2 and bridge_used_count == 0):
-				bridge_used_count += 1
-				var bridge_len := 13.8
-				var bridge := WOBBLY_BRIDGE_SCENE.instantiate() as Node3D
-				bridge.position = cursor + Vector3(0.0, -0.1, -bridge_len * 0.5)
-				procedural_root.add_child(bridge)
+	# 6. Slope-aligned SlipZones, RollingBoulderSpawners, and slope NPCs along ramp segments.
+	_populate_slope_obstacles(terraces, bridge_gaps)
 
-				# Iron chains flanking the chasm bridge.
-				for side in [-1.0, 1.0]:
-					_add_iron_chain(
-						cursor + Vector3(side * 2.6, 1.5, 0.0),
-						cursor + Vector3(side * 2.6, 1.5, -bridge_len),
-						8,
-						1.2
-					)
+	# 7. Grand Golden Pharaoh's Summit Capstone anchored cleanly at summit_pos!
+	var summit_pos: Vector3 = _terrain_data.get("summit_pos") if _terrain_data != null else Vector3(0.0, 76.0, -177.0)
+	_build_summit(summit_pos)
 
-				cursor += Vector3(0.0, 0.0, -bridge_len)
+	# 8. Escalating 7-Tier Biting Hazards (HazardSpawner + BiteCoordinator).
+	if enable_hazards:
+		_hazard_spawner = HazardSpawnerScript.new()
+		_hazard_spawner.name = "HazardSpawner"
+		add_child(_hazard_spawner)
+		_hazard_spawner.populate_hazards(_terrain_data, _player_node, _rng)
 
-				# Landing pad after the wobbly bridge.
-				var land_len := 7.0
-				_add_static_box(
-					"BridgeLanding_%d" % stage,
-					cursor + Vector3(0.0, -1.0, -land_len * 0.5),
-					Vector3(10.5, 2.0, land_len),
-					Vector3.ZERO,
-					_mat_terrace
-				)
-				cursor += Vector3(0.0, 0.0, -land_len)
-
-	# 7. Grand Golden Pharaoh's Summit Capstone!
-	_build_summit(cursor)
+	# 9. Off-path detector (PathBoundaryMonitor).
+	_path_monitor = PathBoundaryMonitorScript.new()
+	_path_monitor.name = "PathBoundaryMonitor"
+	add_child(_path_monitor)
+	if not _path_monitor.off_path_detected.is_connected(_on_path_monitor_off_path_detected):
+		_path_monitor.off_path_detected.connect(_on_path_monitor_off_path_detected)
+	_path_monitor.configure(_terrain_data, _player_node)
 
 
-func _populate_ramp_obstacles(
-	stage: int,
-	progress: float,
-	ramp_start: Vector3,
-	ramp_end: Vector3,
-	ramp_w: float,
-	slope_rad: float
-) -> void:
-	var ramp_mid := (ramp_start + ramp_end) * 0.5
+func _clear_children_immediate(parent_node: Node) -> void:
+	if parent_node == null or not is_instance_valid(parent_node):
+		return
+	var children := parent_node.get_children()
+	for child in children:
+		if child != null and is_instance_valid(child) and child.get_parent() == parent_node:
+			parent_node.remove_child(child)
+			child.queue_free()
 
-	# Static sandstone rubble boulders (1–2 per ramp).
-	var boulder_count := _rng.randi_range(1, 2)
-	for b in range(boulder_count):
-		var t := _rng.randf_range(0.22, 0.78)
-		var pos := ramp_start.lerp(ramp_end, t)
-		var bx := _rng.randf_range(-ramp_w * 0.34, ramp_w * 0.34)
-		_add_static_boulder(pos + Vector3(bx, 0.55, 0.0), _rng.randf_range(0.75, 1.05))
 
-	# Slippery sand/oil patch on ~45% of ramps after stage 0.
-	if enable_slip_zones and stage >= 1 and _rng.randf() < 0.5:
-		var slip := SLIP_ZONE_SCENE.instantiate() as Node3D
-		slip.position = ramp_mid + Vector3(0.0, 0.08, 0.0)
-		slip.rotation = Vector3(slope_rad, 0.0, 0.0)
-		if "slide_force" in slip:
-			slip.slide_force = lerpf(24.0, 34.0, progress)
-		procedural_root.add_child(slip)
+func _sample_y(x: float, z: float, fallback_y: float = 0.0) -> float:
+	if _terrain_data == null:
+		return fallback_y
+	var sample: Dictionary = _terrain_data.sample_height_and_normal(x, z)
+	if bool(sample.get("in_bounds", false)):
+		return float(sample.get("y", fallback_y))
+	return fallback_y
 
-	# Rolling boulder spawner on upper/mid ramps.
-	if enable_boulders and stage >= 1 and (_rng.randf() < 0.55 or stage == pyramid_stages - 1):
-		var spawner := BOULDER_SPAWNER_SCENE.instantiate() as Node3D
-		spawner.position = ramp_end + Vector3(0.0, 1.35, 1.0)
-		if "spawn_interval" in spawner:
-			spawner.spawn_interval = lerpf(6.2, 3.8, progress)
-		if "spawn_width" in spawner:
-			spawner.spawn_width = ramp_w * 0.62
-		if "max_active_boulders" in spawner:
-			spawner.max_active_boulders = 2 if progress < 0.5 else 4
-		procedural_root.add_child(spawner)
 
-	if not enable_npcs:
+func _is_in_bridge_gap(z: float, bridge_gaps: Array, pad: float = 2.0) -> bool:
+	for gap_var in bridge_gaps:
+		if typeof(gap_var) != TYPE_DICTIONARY:
+			continue
+		var gap: Dictionary = gap_var
+		var z0 := float(gap.get("z_start", 0.0))
+		var z1 := float(gap.get("z_end", 0.0))
+		if z >= minf(z0, z1) - pad and z <= maxf(z0, z1) + pad:
+			return true
+	return false
+
+
+func _spawn_bridges_for_gaps(bridge_gaps: Array) -> void:
+	for gap_var in bridge_gaps:
+		if typeof(gap_var) != TYPE_DICTIONARY:
+			continue
+		var gap: Dictionary = gap_var
+		var z_start := float(gap.get("z_start", 0.0))
+		var z_end := float(gap.get("z_end", 0.0))
+		var z_mid := 0.5 * (z_start + z_end)
+		var spine_start: Dictionary = _terrain_data.get_path_spine_at_z(z_start + 0.6)
+		var spine_end: Dictionary = _terrain_data.get_path_spine_at_z(z_end - 0.6)
+		var spine_mid: Dictionary = _terrain_data.get_path_spine_at_z(z_mid)
+
+		var p_start := Vector3(
+			float(spine_start.get("center_x", 0.0)),
+			float(spine_start.get("surface_y", gap.get("y", 0.0))),
+			z_start
+		)
+		var p_end := Vector3(
+			float(spine_end.get("center_x", 0.0)),
+			float(spine_end.get("surface_y", gap.get("y", 0.0))),
+			z_end
+		)
+		var mid_pos := (p_start + p_end) * 0.5
+		mid_pos.x = float(spine_mid.get("center_x", mid_pos.x))
+		mid_pos.y -= 0.08
+
+		var bridge := WOBBLY_BRIDGE_SCENE.instantiate() as Node3D
+		if bridge == null:
+			continue
+		var span_dir := (p_end - p_start).normalized()
+		var bridge_basis := Basis.IDENTITY
+		if span_dir.length_squared() > 0.001:
+			bridge_basis = Basis.looking_at(span_dir, Vector3.UP)
+		bridge.transform = Transform3D(bridge_basis, mid_pos)
+		procedural_root.add_child(bridge)
+
+
+func _populate_slope_obstacles(terraces: Array, bridge_gaps: Array) -> void:
+	if _terrain_data == null:
 		return
 
-	# Pyramid-themed moving NPCs!
-	var npc_roll := _rng.randi_range(0, 2)
-	if npc_roll == 0 or stage == 1:
-		# Giant Scarab patrolling UP & DOWN along the pyramid ramp!
-		var scarab := SCARAB_SCENE.instantiate() as Node3D
-		var sx := _rng.randf_range(-ramp_w * 0.25, ramp_w * 0.25)
-		scarab.position = ramp_mid + Vector3(sx, 0.15, 0.0)
-		scarab.move_axis = Vector3(0.0, sin(slope_rad), -cos(slope_rad))
-		scarab.patrol_distance = 5.5
-		scarab.move_speed = 1.3 + progress * 0.55
-		scarab.phase_offset = _rng.randf_range(0.0, TAU)
-		procedural_root.add_child(scarab)
-	elif npc_roll == 1:
-		# Floating Anubis Guardian bobbing UP & DOWN as a moving blocker!
-		var anubis := ANUBIS_SCENE.instantiate() as Node3D
-		var ax := _rng.randf_range(-ramp_w * 0.24, ramp_w * 0.24)
-		anubis.position = ramp_mid + Vector3(ax, 1.8, 0.0)
-		anubis.move_axis = Vector3(0.0, 1.0, 0.0)
-		anubis.patrol_distance = 1.9
-		anubis.move_speed = 1.9 + progress * 0.5
-		anubis.phase_offset = _rng.randf_range(0.0, TAU)
-		procedural_root.add_child(anubis)
-	else:
-		# Shambling Mummy patrolling LEFT & RIGHT across the ramp!
-		_spawn_mummy(ramp_mid + Vector3(0.0, 0.1, 0.0), ramp_w * 0.35, 1.6 + progress * 0.55)
+	var start_pos: Vector3 = _terrain_data.get("start_pos")
+	var summit_pos: Vector3 = _terrain_data.get("summit_pos")
+
+	var waypoints_z: Array[float] = [start_pos.z]
+	for t_var in terraces:
+		var t: Dictionary = t_var
+		waypoints_z.append(float((t.get("center", Vector3.ZERO) as Vector3).z))
+	waypoints_z.append(summit_pos.z)
+
+	var seg_count := maxi(1, waypoints_z.size() - 1)
+	for stage in range(seg_count):
+		var z_a := waypoints_z[stage]
+		var z_b := waypoints_z[stage + 1]
+		var z_mid := lerpf(z_a, z_b, 0.5)
+		var progress := float(_terrain_data.get_progress_at_z(z_mid))
+
+		# 1. Slippery sand/oil zone aligned cleanly to terrain surface normal & slope.
+		if enable_slip_zones and stage >= 1 and _rng.randf() < 0.55 and not _is_in_bridge_gap(z_mid, bridge_gaps, 3.5):
+			var spine_mid: Dictionary = _terrain_data.get_path_spine_at_z(z_mid)
+			var cx := float(spine_mid.get("center_x", 0.0))
+			var hw := float(spine_mid.get("half_width", 4.5))
+			var sample_mid: Dictionary = _terrain_data.sample_height_and_normal(cx, z_mid)
+			if bool(sample_mid.get("in_bounds", false)):
+				var surf_y := float(sample_mid.get("y", 0.0))
+				var up_n: Vector3 = (sample_mid.get("normal", Vector3.UP) as Vector3).normalized()
+				var fwd_down := Vector3(0.0, 0.0, 1.0) - up_n * up_n.z
+				if fwd_down.length_squared() < 0.001:
+					fwd_down = Vector3(0.0, 0.0, 1.0)
+				else:
+					fwd_down = fwd_down.normalized()
+				var right_n := up_n.cross(fwd_down).normalized()
+				fwd_down = right_n.cross(up_n).normalized()
+
+				var slip := SLIP_ZONE_SCENE.instantiate() as Node3D
+				if slip != null:
+					slip.transform = Transform3D(Basis(right_n, up_n, fwd_down), Vector3(cx, surf_y + 0.06, z_mid))
+					slip.scale.x = clampf((hw * 1.45) / 7.5, 0.65, 1.15)
+					if "slide_force" in slip:
+						slip.slide_force = lerpf(24.0, 34.0, progress)
+					procedural_root.add_child(slip)
+
+		# 2. RollingBoulderSpawner placed above steep ramps along spine.
+		if enable_boulders and stage >= 1 and (_rng.randf() < 0.6 or stage == seg_count - 1):
+			var z_spawn := lerpf(z_a, z_b, 0.82)
+			if not _is_in_bridge_gap(z_spawn, bridge_gaps, 3.0):
+				var spine_top: Dictionary = _terrain_data.get_path_spine_at_z(z_spawn)
+				var sp_x := float(spine_top.get("center_x", 0.0))
+				var sp_hw := float(spine_top.get("half_width", 4.5))
+				var sp_y := _sample_y(sp_x, z_spawn, float(spine_top.get("surface_y", 0.0)))
+				var spawner := BOULDER_SPAWNER_SCENE.instantiate() as Node3D
+				if spawner != null:
+					spawner.position = Vector3(sp_x, sp_y + 1.35, z_spawn + 0.8)
+					if "spawn_interval" in spawner:
+						spawner.spawn_interval = lerpf(6.2, 3.8, progress)
+					if "spawn_width" in spawner:
+						spawner.spawn_width = sp_hw * 1.18
+					if "max_active_boulders" in spawner:
+						spawner.max_active_boulders = 2 if progress < 0.5 else 4
+					procedural_root.add_child(spawner)
+
+		# 3. Pyramid-themed patrolling NPCs aligned to terrain slope (skip boss zone near z=-82).
+		if not enable_npcs:
+			continue
+		if _is_in_bridge_gap(z_mid, bridge_gaps, 3.0) or absf(z_mid + 82.0) < 7.0:
+			continue
+
+		var spine_npc: Dictionary = _terrain_data.get_path_spine_at_z(z_mid)
+		var npc_cx := float(spine_npc.get("center_x", 0.0))
+		var npc_hw := float(spine_npc.get("half_width", 4.5))
+		var slope_rad := deg_to_rad(clampf(float(spine_npc.get("slope_deg", 22.0)), 5.0, 48.0))
+		var npc_roll := _rng.randi_range(0, 2)
+
+		if npc_roll == 0 or stage == 1:
+			var scarab := SCARAB_SCENE.instantiate() as Node3D
+			if scarab != null:
+				var sx := npc_cx + _rng.randf_range(-npc_hw * 0.45, npc_hw * 0.45)
+				var sy := _sample_y(sx, z_mid, float(spine_npc.get("surface_y", 0.0)))
+				scarab.position = Vector3(sx, sy + 0.15, z_mid)
+				scarab.move_axis = Vector3(0.0, sin(slope_rad), -cos(slope_rad))
+				scarab.patrol_distance = 5.0
+				scarab.move_speed = 1.3 + progress * 0.55
+				scarab.phase_offset = _rng.randf_range(0.0, TAU)
+				procedural_root.add_child(scarab)
+		elif npc_roll == 1:
+			var anubis := ANUBIS_SCENE.instantiate() as Node3D
+			if anubis != null:
+				var ax := npc_cx + _rng.randf_range(-npc_hw * 0.42, npc_hw * 0.42)
+				var ay := _sample_y(ax, z_mid, float(spine_npc.get("surface_y", 0.0)))
+				anubis.position = Vector3(ax, ay + 1.8, z_mid)
+				anubis.move_axis = Vector3(0.0, 1.0, 0.0)
+				anubis.patrol_distance = 1.9
+				anubis.move_speed = 1.9 + progress * 0.5
+				anubis.phase_offset = _rng.randf_range(0.0, TAU)
+				procedural_root.add_child(anubis)
+		else:
+			var my := _sample_y(npc_cx, z_mid, float(spine_npc.get("surface_y", 0.0)))
+			_spawn_mummy(Vector3(npc_cx, my + 0.1, z_mid), npc_hw * 0.65, 1.6 + progress * 0.55)
 
 
 func _spawn_mummy(pos: Vector3, patrol_dist: float, speed: float) -> void:
 	var mummy := MUMMY_SCENE.instantiate() as Node3D
+	if mummy == null:
+		return
 	mummy.position = pos
 	mummy.move_axis = Vector3(1.0, 0.0, 0.0)
 	mummy.patrol_distance = patrol_dist
@@ -295,6 +517,8 @@ func _spawn_mummy(pos: Vector3, patrol_dist: float, speed: float) -> void:
 
 func _spawn_sign(pos: Vector3, text: String, yaw_deg: float) -> void:
 	var sign_node := FUNNY_SIGN_SCENE.instantiate() as Node3D
+	if sign_node == null:
+		return
 	sign_node.position = pos
 	sign_node.rotation_degrees = Vector3(0.0, yaw_deg, 0.0)
 	if "sign_text" in sign_node:
@@ -313,6 +537,8 @@ func _add_static_box(
 	body.name = node_name
 	body.position = pos
 	body.rotation = rot
+	body.collision_layer = 1
+	body.collision_mask = 0
 	body.physics_material_override = _phys_ground
 
 	var col := CollisionShape3D.new()
@@ -332,71 +558,9 @@ func _add_static_box(
 	return body
 
 
-func _add_static_boulder(pos: Vector3, radius: float) -> void:
-	var body := StaticBody3D.new()
-	body.position = pos
-
-	var col := CollisionShape3D.new()
-	var shape := SphereShape3D.new()
-	shape.radius = radius
-	col.shape = shape
-	body.add_child(col)
-
-	var mesh_inst := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = radius
-	sm.height = radius * 2.0
-	sm.radial_segments = 10
-	sm.rings = 6
-	sm.material = _mat_boulder
-	mesh_inst.mesh = sm
-	body.add_child(mesh_inst)
-
-	procedural_root.add_child(body)
-
-
-func _add_pyramid_flanks(ramp_top_mid: Vector3, ramp_w: float, ramp_len: float, stage: int) -> void:
-	# Pure visual sandstone stepped shoulders extending down to the desert floor (zero physics cost!).
-	var shoulder_h := maxf(4.0, ramp_top_mid.y + 3.0)
-	var shoulder_w := 14.0 + float(stage) * 3.5
-	for side in [-1.0, 1.0]:
-		var flank := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(shoulder_w, shoulder_h, ramp_len * 0.95)
-		bm.material = _mat_sandstone_dark if (stage % 2 == 0) else _mat_sandstone
-		flank.mesh = bm
-		flank.position = Vector3(
-			side * (ramp_w * 0.5 + shoulder_w * 0.5 + 1.0),
-			shoulder_h * 0.5 - 2.0,
-			ramp_top_mid.z
-		)
-		procedural_root.add_child(flank)
-
-
-func _add_iron_chain(a: Vector3, b: Vector3, links: int, sag: float) -> void:
-	var seg_len := a.distance_to(b) / float(links) * 1.1
-	var link_mesh := BoxMesh.new()
-	link_mesh.size = Vector3(0.28, 0.28, seg_len)
-	link_mesh.material = _mat_chain
-
-	for i in range(links):
-		var t0 := float(i) / float(links)
-		var t1 := float(i + 1) / float(links)
-		var p0 := a.lerp(b, t0) - Vector3(0.0, sin(t0 * PI) * sag, 0.0)
-		var p1 := a.lerp(b, t1) - Vector3(0.0, sin(t1 * PI) * sag, 0.0)
-		var seg := MeshInstance3D.new()
-		seg.mesh = link_mesh
-		seg.position = (p0 + p1) * 0.5
-		var dir := (p1 - p0).normalized()
-		if dir.length_squared() > 0.001:
-			var up_ref := Vector3.UP if absf(dir.dot(Vector3.UP)) < 0.95 else Vector3.FORWARD
-			seg.basis = Basis.looking_at(dir, up_ref)
-		procedural_root.add_child(seg)
-
-
-func _build_summit(cursor: Vector3) -> void:
+func _build_summit(summit_pos: Vector3) -> void:
 	var pad_len := 12.0
-	var pad_center := cursor + Vector3(0.0, -1.0, -pad_len * 0.5)
+	var pad_center := summit_pos + Vector3(0.0, -1.0, -pad_len * 0.5)
 	var summit := _add_static_box(
 		"SummitPad",
 		pad_center,
@@ -439,12 +603,16 @@ func _build_summit(cursor: Vector3) -> void:
 	summit.add_child(area)
 
 	_spawn_sign(
-		cursor + Vector3(-4.5, 0.0, -3.5),
-		"PHARAOH'S SUMMIT!\n%.0fm PEAK!" % cursor.y,
+		summit_pos + Vector3(-4.5, 0.0, -3.5),
+		"PHARAOH'S SUMMIT!\n%.0fm PEAK!" % summit_pos.y,
 		15.0
 	)
 
 
 func _on_summit_area_body_entered(body: Node3D) -> void:
-	if body.collision_layer & 2:
+	if body != null and (body.collision_layer & 2) != 0:
 		player_reached_summit.emit()
+
+
+func _on_path_monitor_off_path_detected(reason: String, _world_pos: Vector3) -> void:
+	player_left_main_path.emit(reason)

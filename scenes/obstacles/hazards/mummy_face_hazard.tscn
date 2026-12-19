@@ -1,0 +1,55 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://scenes/obstacles/hazards/mummy_face_hazard.gd" id="1_mface"]
+
+[sub_resource type="SphereShape3D" id="SphereShape3D_hit"]
+radius = 0.85
+
+[sub_resource type="StandardMaterial3D" id="Mat_cursed_skull"]
+albedo_color = Color(0.26, 0.2, 0.14, 1)
+roughness = 0.92
+
+[sub_resource type="SphereMesh" id="Mesh_head_core"]
+material = SubResource("Mat_cursed_skull")
+radius = 0.31
+height = 0.62
+
+[node name="MummyFaceHazard" type="Node3D"]
+script = ExtResource("1_mface")
+hazard_name = "Mummy Face"
+tier = 6
+prefer_third_leg = true
+aggro_radius = 11.5
+move_speed = 4.5
+lunge_speed = 12.0
+bite_impulse = 28.0
+tug_force = 80.0
+latch_duration = 2.2
+bite_cooldown = 2.5
+shake_linear_threshold = 13.0
+shake_angular_threshold = 10.5
+patrol_radius = 2.4
+
+[node name="HitArea" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 0.06)
+collision_layer = 0
+collision_mask = 2
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HitArea"]
+shape = SubResource("SphereShape3D_hit")
+
+[node name="VisualRoot" type="Node3D" parent="."]
+
+[node name="HeadCore" type="MeshInstance3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1.08, 0, 0, 0, 1.06, 0, 0.16, -0.02)
+mesh = SubResource("Mesh_head_core")
+
+[node name="BandageWraps" type="Node3D" parent="VisualRoot"]
+
+[node name="JawUpper" type="Node3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.09, 0.05)
+
+[node name="JawLower" type="Node3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.06, 0.05)
+
+[node name="TrailingStrips" type="Node3D" parent="VisualRoot"]

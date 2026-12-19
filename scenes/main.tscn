@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://scenes/main.gd" id="1_main"]
 [ext_resource type="PackedScene" path="res://scenes/level/sisyphus_hill.tscn" id="2_hill"]
@@ -7,7 +7,9 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/prototype_switcher.tscn" id="5_switcher"]
 [ext_resource type="PackedScene" path="res://scenes/ui/control_switcher.tscn" id="6_ctrl_switcher"]
 [ext_resource type="PackedScene" path="res://scenes/ui/art_switcher.tscn" id="7_art_switcher"]
-[ext_resource type="PackedScene" path="res://scenes/ui/debug_menu.tscn" id="8_debug_menu"]
+[ext_resource type="PackedScene" path="res://scenes/afterlife/afterlife_crossing.tscn" id="8_afterlife"]
+[ext_resource type="PackedScene" path="res://scenes/ui/afterlife_overlay.tscn" id="9_afterlife_overlay"]
+[ext_resource type="PackedScene" path="res://scenes/ui/debug_menu.tscn" id="10_debug_menu"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMat_main"]
 sky_top_color = Color(0.26, 0.52, 0.85, 1)
@@ -49,6 +51,13 @@ shadow_enabled = true
 
 [node name="ArtFxRoot" type="Node3D" parent="."]
 
+[node name="AfterlifeCrossing" parent="." instance=ExtResource("8_afterlife")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -450, 0)
+visible = false
+process_mode = 4
+
+[node name="AfterlifeOverlay" parent="." instance=ExtResource("9_afterlife_overlay")]
+visible = false
 [node name="WeatherFxRoot" type="Node3D" parent="."]
 
-[node name="MasterDebugMenu" parent="." instance=ExtResource("8_debug_menu")]
+[node name="MasterDebugMenu" parent="." instance=ExtResource("10_debug_menu")]

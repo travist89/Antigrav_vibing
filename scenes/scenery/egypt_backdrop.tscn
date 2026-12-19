@@ -1,4 +1,4 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scenes/scenery/egypt_backdrop.gd" id="1_backdrop"]
 
@@ -8,7 +8,13 @@ roughness = 0.96
 
 [sub_resource type="PlaneMesh" id="Mesh_desert_floor"]
 material = SubResource("Mat_desert_floor")
-size = Vector2(220, 260)
+size = Vector2(460, 520)
+
+[sub_resource type="PhysicsMaterial" id="PhysMat_desert_floor"]
+friction = 0.88
+
+[sub_resource type="BoxShape3D" id="Shape_desert_floor"]
+size = Vector3(460, 4, 520)
 
 [node name="EgyptBackdrop" type="Node3D"]
 script = ExtResource("1_backdrop")
@@ -16,3 +22,12 @@ script = ExtResource("1_backdrop")
 [node name="DesertFloor" type="MeshInstance3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2.0, -90)
 mesh = SubResource("Mesh_desert_floor")
+
+[node name="DesertFloorBody" type="StaticBody3D" parent="DesertFloor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2.0, 0)
+collision_layer = 1
+collision_mask = 0
+physics_material_override = SubResource("PhysMat_desert_floor")
+
+[node name="DesertFloorCollision" type="CollisionShape3D" parent="DesertFloor/DesertFloorBody"]
+shape = SubResource("Shape_desert_floor")

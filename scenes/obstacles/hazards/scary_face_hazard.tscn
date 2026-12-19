@@ -1,0 +1,316 @@
+[gd_scene load_steps=26 format=3]
+
+[ext_resource type="Script" path="res://scenes/obstacles/hazards/scary_face_hazard.gd" id="1_face"]
+
+[sub_resource type="SphereShape3D" id="Shape_hit"]
+radius = 0.72
+
+[sub_resource type="StandardMaterial3D" id="Mat_cursed_stone"]
+albedo_color = Color(0.55, 0.44, 0.30, 1)
+roughness = 0.86
+
+[sub_resource type="StandardMaterial3D" id="Mat_obsidian"]
+albedo_color = Color(0.11, 0.10, 0.13, 1)
+metallic = 0.35
+roughness = 0.34
+
+[sub_resource type="StandardMaterial3D" id="Mat_cursed_gold"]
+albedo_color = Color(0.84, 0.62, 0.18, 1)
+metallic = 0.78
+roughness = 0.32
+
+[sub_resource type="StandardMaterial3D" id="Mat_socket_void"]
+albedo_color = Color(0.04, 0.02, 0.02, 1)
+roughness = 0.9
+
+[sub_resource type="StandardMaterial3D" id="Mat_amber_eye"]
+albedo_color = Color(1.0, 0.42, 0.08, 1)
+emission_enabled = true
+emission = Color(1.0, 0.42, 0.08, 1)
+emission_energy_multiplier = 1.6
+
+[sub_resource type="StandardMaterial3D" id="Mat_pupil"]
+albedo_color = Color(0.03, 0.01, 0.01, 1)
+roughness = 0.18
+
+[sub_resource type="StandardMaterial3D" id="Mat_fang"]
+albedo_color = Color(0.92, 0.87, 0.72, 1)
+roughness = 0.34
+
+[sub_resource type="StandardMaterial3D" id="Mat_dark_gum"]
+albedo_color = Color(0.28, 0.06, 0.07, 1)
+roughness = 0.48
+
+[sub_resource type="BoxMesh" id="Mesh_cranium"]
+material = SubResource("Mat_cursed_stone")
+size = Vector3(0.42, 0.34, 0.38)
+
+[sub_resource type="BoxMesh" id="Mesh_obsidian_crest"]
+material = SubResource("Mat_obsidian")
+size = Vector3(0.48, 0.10, 0.42)
+
+[sub_resource type="BoxMesh" id="Mesh_flange"]
+material = SubResource("Mat_obsidian")
+size = Vector3(0.11, 0.38, 0.24)
+
+[sub_resource type="BoxMesh" id="Mesh_gold_trim"]
+material = SubResource("Mat_cursed_gold")
+size = Vector3(0.10, 0.12, 0.06)
+
+[sub_resource type="BoxMesh" id="Mesh_cheek_plate"]
+material = SubResource("Mat_cursed_stone")
+size = Vector3(0.14, 0.12, 0.18)
+
+[sub_resource type="BoxMesh" id="Mesh_cheek_marking"]
+material = SubResource("Mat_cursed_gold")
+size = Vector3(0.11, 0.025, 0.04)
+
+[sub_resource type="BoxMesh" id="Mesh_nose_bridge"]
+material = SubResource("Mat_cursed_stone")
+size = Vector3(0.08, 0.16, 0.10)
+
+[sub_resource type="BoxMesh" id="Mesh_brow_ridge"]
+material = SubResource("Mat_obsidian")
+size = Vector3(0.16, 0.048, 0.10)
+
+[sub_resource type="SphereMesh" id="Mesh_socket"]
+material = SubResource("Mat_socket_void")
+radius = 0.068
+height = 0.11
+radial_segments = 10
+rings = 6
+
+[sub_resource type="SphereMesh" id="Mesh_eyeball"]
+material = SubResource("Mat_amber_eye")
+radius = 0.048
+height = 0.092
+radial_segments = 10
+rings = 6
+
+[sub_resource type="SphereMesh" id="Mesh_pupil"]
+material = SubResource("Mat_pupil")
+radius = 0.022
+height = 0.044
+radial_segments = 8
+rings = 4
+
+[sub_resource type="BoxMesh" id="Mesh_upper_jaw_block"]
+material = SubResource("Mat_cursed_stone")
+size = Vector3(0.40, 0.075, 0.30)
+
+[sub_resource type="BoxMesh" id="Mesh_lower_jaw_block"]
+material = SubResource("Mat_cursed_stone")
+size = Vector3(0.38, 0.095, 0.32)
+
+[sub_resource type="BoxMesh" id="Mesh_gum_strip"]
+material = SubResource("Mat_dark_gum")
+size = Vector3(0.34, 0.03, 0.24)
+
+[sub_resource type="CylinderMesh" id="Mesh_fang_long"]
+material = SubResource("Mat_fang")
+top_radius = 0.003
+bottom_radius = 0.026
+height = 0.11
+radial_segments = 6
+
+[sub_resource type="CylinderMesh" id="Mesh_fang_short"]
+material = SubResource("Mat_fang")
+top_radius = 0.004
+bottom_radius = 0.022
+height = 0.082
+radial_segments = 6
+
+[node name="ScaryFaceHazard" type="Node3D"]
+script = ExtResource("1_face")
+hazard_name = "Scary Little Face"
+tier = 4
+prefer_third_leg = true
+aggro_radius = 10.5
+move_speed = 4.2
+lunge_speed = 10.5
+bite_impulse = 19.0
+tug_force = 58.0
+latch_duration = 1.9
+bite_cooldown = 2.5
+patrol_radius = 2.6
+shake_linear_threshold = 12.0
+shake_angular_threshold = 10.0
+
+[node name="HitArea" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.44, 0.04)
+collision_layer = 0
+collision_mask = 2
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HitArea"]
+shape = SubResource("Shape_hit")
+
+[node name="VisualRoot" type="Node3D" parent="."]
+
+[node name="SkullGroup" type="Node3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.56, 0)
+
+[node name="Cranium" type="MeshInstance3D" parent="VisualRoot/SkullGroup"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.02, -0.02)
+mesh = SubResource("Mesh_cranium")
+
+[node name="ObsidianCrown" type="MeshInstance3D" parent="VisualRoot/SkullGroup"]
+transform = Transform3D(1, 0, 0, 0, 0.996, -0.087, 0, 0.087, 0.996, 0, 0.2, -0.03)
+mesh = SubResource("Mesh_obsidian_crest")
+
+[node name="ForeheadScarab" type="MeshInstance3D" parent="VisualRoot/SkullGroup"]
+transform = Transform3D(0.707, -0.707, 0, 0.707, 0.707, 0, 0, 0, 1, 0, 0.16, 0.185)
+mesh = SubResource("Mesh_gold_trim")
+
+[node name="LeftHeaddressFlange" type="MeshInstance3D" parent="VisualRoot/SkullGroup"]
+transform = Transform3D(0.966, -0.259, 0, 0.259, 0.966, 0, 0, 0, 1, -0.245, -0.01, -0.04)
+mesh = SubResource("Mesh_flange")
+
+[node name="RightHeaddressFlange" type="MeshInstance3D" parent="VisualRoot/SkullGroup"]
+transform = Transform3D(0.966, 0.259, 0, -0.259, 0.966, 0, 0, 0, 1, 0.245, -0.01, -0.04)
+mesh = SubResource("Mesh_flange")
+
+[node name="LeftCheekPlate" type="MeshInstance3D" parent="VisualRoot/SkullGroup"]
+transform = Transform3D(0.94, 0, -0.342, 0, 1, 0, 0.342, 0, 0.94, -0.175, -0.07, 0.125)
+mesh = SubResource("Mesh_cheek_plate")
+
+[node name="RightCheekPlate" type="MeshInstance3D" parent="VisualRoot/SkullGroup"]
+transform = Transform3D(0.94, 0, 0.342, 0, 1, 0, -0.342, 0, 0.94, 0.175, -0.07, 0.125)
+mesh = SubResource("Mesh_cheek_plate")
+
+[node name="LeftCheekStripe" type="MeshInstance3D" parent="VisualRoot/SkullGroup"]
+transform = Transform3D(0.94, 0.171, -0.296, -0.174, 0.985, 0, 0.292, 0.052, 0.955, -0.17, -0.06, 0.215)
+mesh = SubResource("Mesh_cheek_marking")
+
+[node name="RightCheekStripe" type="MeshInstance3D" parent="VisualRoot/SkullGroup"]
+transform = Transform3D(0.94, -0.171, 0.296, 0.174, 0.985, 0, -0.292, 0.052, 0.955, 0.17, -0.06, 0.215)
+mesh = SubResource("Mesh_cheek_marking")
+
+[node name="NoseBridge" type="MeshInstance3D" parent="VisualRoot/SkullGroup"]
+transform = Transform3D(1, 0, 0, 0, 0.966, -0.259, 0, 0.259, 0.966, 0, -0.02, 0.205)
+mesh = SubResource("Mesh_nose_bridge")
+
+[node name="NoseTip" type="MeshInstance3D" parent="VisualRoot/SkullGroup"]
+transform = Transform3D(1.35, 0, 0, 0, 0.48, 0, 0, 0, 0.9, 0, -0.085, 0.225)
+mesh = SubResource("Mesh_nose_bridge")
+
+[node name="LeftSocket" type="MeshInstance3D" parent="VisualRoot/SkullGroup"]
+transform = Transform3D(1.05, 0, 0, 0, 0.92, 0, 0, 0, 0.85, -0.115, 0.025, 0.165)
+mesh = SubResource("Mesh_socket")
+
+[node name="RightSocket" type="MeshInstance3D" parent="VisualRoot/SkullGroup"]
+transform = Transform3D(1.05, 0, 0, 0, 0.92, 0, 0, 0, 0.85, 0.115, 0.025, 0.165)
+mesh = SubResource("Mesh_socket")
+
+[node name="LeftEye" type="MeshInstance3D" parent="VisualRoot/SkullGroup"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.115, 0.025, 0.188)
+mesh = SubResource("Mesh_eyeball")
+
+[node name="LeftPupil" type="MeshInstance3D" parent="VisualRoot/SkullGroup/LeftEye"]
+transform = Transform3D(1, 0, 0, 0, 1.35, 0, 0, 0, 0.45, 0, 0, 0.042)
+mesh = SubResource("Mesh_pupil")
+
+[node name="RightEye" type="MeshInstance3D" parent="VisualRoot/SkullGroup"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.115, 0.025, 0.188)
+mesh = SubResource("Mesh_eyeball")
+
+[node name="RightPupil" type="MeshInstance3D" parent="VisualRoot/SkullGroup/RightEye"]
+transform = Transform3D(1, 0, 0, 0, 1.35, 0, 0, 0, 0.45, 0, 0, 0.042)
+mesh = SubResource("Mesh_pupil")
+
+[node name="LeftBrow" type="Node3D" parent="VisualRoot/SkullGroup"]
+transform = Transform3D(0.966, 0.259, 0, -0.259, 0.966, 0, 0, 0, 1, -0.115, 0.092, 0.195)
+
+[node name="BrowMesh" type="MeshInstance3D" parent="VisualRoot/SkullGroup/LeftBrow"]
+mesh = SubResource("Mesh_brow_ridge")
+
+[node name="RightBrow" type="Node3D" parent="VisualRoot/SkullGroup"]
+transform = Transform3D(0.966, -0.259, 0, 0.259, 0.966, 0, 0, 0, 1, 0.115, 0.092, 0.195)
+
+[node name="BrowMesh" type="MeshInstance3D" parent="VisualRoot/SkullGroup/RightBrow"]
+mesh = SubResource("Mesh_brow_ridge")
+
+[node name="JawUpper" type="Node3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, -0.1)
+
+[node name="UpperJawStone" type="MeshInstance3D" parent="VisualRoot/JawUpper"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.025, 0.16)
+mesh = SubResource("Mesh_upper_jaw_block")
+
+[node name="UpperGum" type="MeshInstance3D" parent="VisualRoot/JawUpper"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.015, 0.17)
+mesh = SubResource("Mesh_gum_strip")
+
+[node name="FangU_C1" type="MeshInstance3D" parent="VisualRoot/JawUpper"]
+transform = Transform3D(1, 0, 0, 0, -1, 0, 0, 0, -1, -0.032, -0.055, 0.29)
+mesh = SubResource("Mesh_fang_short")
+
+[node name="FangU_C2" type="MeshInstance3D" parent="VisualRoot/JawUpper"]
+transform = Transform3D(1, 0, 0, 0, -1, 0, 0, 0, -1, 0.032, -0.055, 0.29)
+mesh = SubResource("Mesh_fang_short")
+
+[node name="FangU_L1" type="MeshInstance3D" parent="VisualRoot/JawUpper"]
+transform = Transform3D(0.985, 0.174, 0, 0.174, -0.985, 0, 0, 0, -1, -0.098, -0.068, 0.285)
+mesh = SubResource("Mesh_fang_long")
+
+[node name="FangU_R1" type="MeshInstance3D" parent="VisualRoot/JawUpper"]
+transform = Transform3D(0.985, -0.174, 0, -0.174, -0.985, 0, 0, 0, -1, 0.098, -0.068, 0.285)
+mesh = SubResource("Mesh_fang_long")
+
+[node name="FangU_L2" type="MeshInstance3D" parent="VisualRoot/JawUpper"]
+transform = Transform3D(0.966, 0.259, 0, 0.259, -0.966, 0, 0, 0, -1, -0.155, -0.055, 0.235)
+mesh = SubResource("Mesh_fang_short")
+
+[node name="FangU_R2" type="MeshInstance3D" parent="VisualRoot/JawUpper"]
+transform = Transform3D(0.966, -0.259, 0, -0.259, -0.966, 0, 0, 0, -1, 0.155, -0.055, 0.235)
+mesh = SubResource("Mesh_fang_short")
+
+[node name="FangU_L3" type="MeshInstance3D" parent="VisualRoot/JawUpper"]
+transform = Transform3D(0.966, 0.259, 0, 0.259, -0.966, 0, 0, 0, -1, -0.172, -0.05, 0.145)
+mesh = SubResource("Mesh_fang_short")
+
+[node name="FangU_R3" type="MeshInstance3D" parent="VisualRoot/JawUpper"]
+transform = Transform3D(0.966, -0.259, 0, -0.259, -0.966, 0, 0, 0, -1, 0.172, -0.05, 0.145)
+mesh = SubResource("Mesh_fang_short")
+
+[node name="JawLower" type="Node3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.27, -0.12)
+
+[node name="LowerJawStone" type="MeshInstance3D" parent="VisualRoot/JawLower"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.035, 0.175)
+mesh = SubResource("Mesh_lower_jaw_block")
+
+[node name="LowerGum" type="MeshInstance3D" parent="VisualRoot/JawLower"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.015, 0.185)
+mesh = SubResource("Mesh_gum_strip")
+
+[node name="PharaohBeardStub" type="MeshInstance3D" parent="VisualRoot/JawLower"]
+transform = Transform3D(0.9, 0, 0, 0, 1.35, 0, 0, 0, 0.9, 0, -0.13, 0.305)
+mesh = SubResource("Mesh_gold_trim")
+
+[node name="FangL_C" type="MeshInstance3D" parent="VisualRoot/JawLower"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.058, 0.31)
+mesh = SubResource("Mesh_fang_short")
+
+[node name="FangL_L1" type="MeshInstance3D" parent="VisualRoot/JawLower"]
+transform = Transform3D(0.985, 0.174, 0, -0.174, 0.985, 0, 0, 0, 1, -0.068, 0.068, 0.302)
+mesh = SubResource("Mesh_fang_long")
+
+[node name="FangL_R1" type="MeshInstance3D" parent="VisualRoot/JawLower"]
+transform = Transform3D(0.985, -0.174, 0, 0.174, 0.985, 0, 0, 0, 1, 0.068, 0.068, 0.302)
+mesh = SubResource("Mesh_fang_long")
+
+[node name="FangL_L2" type="MeshInstance3D" parent="VisualRoot/JawLower"]
+transform = Transform3D(0.966, 0.259, 0, -0.259, 0.966, 0, 0, 0, 1, -0.132, 0.056, 0.265)
+mesh = SubResource("Mesh_fang_short")
+
+[node name="FangL_R2" type="MeshInstance3D" parent="VisualRoot/JawLower"]
+transform = Transform3D(0.966, -0.259, 0, 0.259, 0.966, 0, 0, 0, 1, 0.132, 0.056, 0.265)
+mesh = SubResource("Mesh_fang_short")
+
+[node name="FangL_L3" type="MeshInstance3D" parent="VisualRoot/JawLower"]
+transform = Transform3D(0.94, 0.342, 0, -0.342, 0.94, 0, 0, 0, 1, -0.165, 0.052, 0.19)
+mesh = SubResource("Mesh_fang_short")
+
+[node name="FangL_R3" type="MeshInstance3D" parent="VisualRoot/JawLower"]
+transform = Transform3D(0.94, -0.342, 0, 0.342, 0.94, 0, 0, 0, 1, 0.165, 0.052, 0.19)
+mesh = SubResource("Mesh_fang_short")
