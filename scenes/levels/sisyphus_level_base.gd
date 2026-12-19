@@ -23,8 +23,10 @@ const MilestoneMascotScript := preload("res://scenes/levels/milestone_mascot.gd"
 @export var enable_rolling_hazards: bool = true
 @export var enable_slip_zones: bool = true
 @export var enable_off_path_death: bool = true
-@export var off_path_margin: float = 16.0
-@export var fall_depth_margin: float = 15.0
+@export var off_path_margin: float = 0.95
+@export var fall_depth_margin: float = 3.2
+@export var pad_edge_margin: float = 0.50
+@export var off_path_death_reason: String = "STEPPED OFF THE PATH! BACK TO THE DUAT!"
 
 const LEVEL_TERRAIN_DETAIL_SHADER := preload("res://scenes/levels/level_terrain_detail.gdshader")
 const ThemedMonsterScript := preload("res://scenes/levels/themed_level_monster.gd")
@@ -44,7 +46,7 @@ var _wheelbarrows: Array[Node3D] = []
 var _summit_pos: Vector3 = Vector3(0.0, 175.0, -545.0)
 var _summit_emitted: bool = false
 var _off_path_emitted: bool = false
-var _off_path_grace: float = 1.5
+var _off_path_grace: float = 0.65
 
 # Spine lookup arrays sampled uniformly along Z from Z_START (-5.0) to -total_length - 5.0
 const Z_START: float = -5.0
@@ -143,6 +145,11 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 	pass
 
 
+## Override in subclasses if a level has any extra walkable bridge/platform outside the main ribbon.
+func _is_point_on_custom_safe_zone(_p: Vector3) -> bool:
+	return false
+
+
 func configure_player(player_node: Node3D) -> void:
 	_player_node = player_node
 	for m in _mascots:
@@ -167,7 +174,7 @@ func get_summit_position() -> Vector3:
 func reset_course_state() -> void:
 	_summit_emitted = false
 	_off_path_emitted = false
-	_off_path_grace = 1.6
+	_off_path_grace = 0.65
 
 	if is_instance_valid(_hazards_root):
 		for child in _hazards_root.get_children():
@@ -203,14 +210,17 @@ func reset_course_state() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	if not enable_off_path_death or _off_path_emitted:
-		return
-	if _off_path_grace > 0.0:
-		_off_path_grace -= delta
+	if not enable_off_path_death:
 		return
 	if _player_node == null or not is_instance_valid(_player_node):
 		return
 	if _player_node.has_method("get_player_state") and int(_player_node.get_player_state()) != 0:
+		_off_path_emitted = false
+		return
+	if _off_path_emitted or _summit_emitted:
+		return
+	if _off_path_grace > 0.0:
+		_off_path_grace -= delta
 		return
 
 	var torso := _player_node.get_node_or_null("Torso") as Node3D
@@ -220,18 +230,40 @@ func _physics_process(delta: float) -> void:
 	if not p.is_finite():
 		return
 
-	# Safe on StartPad or near SummitPad
-	if p.z > Z_START - 1.0 and absf(p.x) < 11.0 and p.y > -4.0:
+	if _is_point_on_custom_safe_zone(p):
 		return
 
+	# 1. StartPad exact bounds: X in [-(hw + 1.5), +(hw + 1.5)], Z in [Z_START (-5.0), +7.0], top Y = 0.0
+	if p.z > Z_START:
+		var start_half_w := path_half_width + 1.5 + pad_edge_margin
+		var start_back_z := 7.0 + pad_edge_margin
+		if absf(p.x) > start_half_w or p.z > start_back_z or p.y < -1.8:
+			_trigger_off_path_death()
+		return
+
+	# 2. SummitPad exact bounds: X in [sx ± (hw + 3.0)], Z in [sz - 18.0, sz], top Y = sy
+	if p.z < _summit_pos.z:
+		var summit_half_w := path_half_width + 3.0 + pad_edge_margin
+		var summit_back_z := _summit_pos.z - 18.0 - pad_edge_margin
+		if absf(p.x - _summit_pos.x) > summit_half_w or p.z < summit_back_z or p.y < _summit_pos.y - 2.2:
+			_trigger_off_path_death()
+		return
+
+	# 3. Main climbing ribbon: exact instant death barrier just past the path edge/curb!
 	var spine := sample_spine(p.z)
 	var cx := float(spine["x"])
 	var sy := float(spine["y"])
 	var hw := float(spine["half_width"])
 
 	if p.y < sy - fall_depth_margin or absf(p.x - cx) > hw + off_path_margin:
-		_off_path_emitted = true
-		player_left_main_path.emit("TUMBLED OFF THE HILL! BACK TO THE DUAT!")
+		_trigger_off_path_death()
+
+
+func _trigger_off_path_death() -> void:
+	if _off_path_emitted:
+		return
+	_off_path_emitted = true
+	player_left_main_path.emit(off_path_death_reason)
 
 
 ## Core builder called by every subclass inside _build_level().
@@ -250,6 +282,10 @@ func build_long_hill(cfg: Dictionary) -> void:
 	total_height = float(cfg.get("height", total_height))
 	path_half_width = float(cfg.get("half_width", path_half_width))
 	ground_friction = float(cfg.get("friction", ground_friction))
+	off_path_margin = float(cfg.get("off_path_margin", off_path_margin))
+	fall_depth_margin = float(cfg.get("fall_depth_margin", fall_depth_margin))
+	pad_edge_margin = float(cfg.get("pad_edge_margin", pad_edge_margin))
+	off_path_death_reason = str(cfg.get("off_path_death_reason", off_path_death_reason))
 	_phys_ground.friction = ground_friction
 
 	var milestones_cfg: Array = cfg.get("milestones", [])
