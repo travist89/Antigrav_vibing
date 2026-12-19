@@ -1,0 +1,92 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://scenes/obstacles/pyramid_patrol_npc.gd" id="1_npc"]
+
+[sub_resource type="StandardMaterial3D" id="Mat_linen"]
+albedo_color = Color(0.86, 0.81, 0.68, 1)
+roughness = 0.94
+
+[sub_resource type="StandardMaterial3D" id="Mat_wrap_dark"]
+albedo_color = Color(0.68, 0.62, 0.49, 1)
+roughness = 0.95
+
+[sub_resource type="StandardMaterial3D" id="Mat_glow_eye"]
+albedo_color = Color(0.32, 1.0, 0.48, 1)
+emission_enabled = true
+emission = Color(0.25, 0.95, 0.4, 1)
+emission_energy_multiplier = 2.0
+
+[sub_resource type="CapsuleShape3D" id="Shape_body"]
+radius = 0.48
+height = 1.9
+
+[sub_resource type="SphereShape3D" id="Shape_hit"]
+radius = 0.85
+
+[sub_resource type="CapsuleMesh" id="Mesh_torso"]
+material = SubResource("Mat_linen")
+radius = 0.42
+height = 1.25
+
+[sub_resource type="SphereMesh" id="Mesh_head"]
+material = SubResource("Mat_linen")
+radius = 0.34
+height = 0.68
+
+[sub_resource type="CapsuleMesh" id="Mesh_arm"]
+material = SubResource("Mat_wrap_dark")
+radius = 0.13
+height = 0.95
+
+[sub_resource type="SphereMesh" id="Mesh_eye"]
+material = SubResource("Mat_glow_eye")
+radius = 0.065
+height = 0.13
+
+[node name="MummyNPC" type="AnimatableBody3D"]
+collision_layer = 1
+collision_mask = 6
+script = ExtResource("1_npc")
+move_axis = Vector3(1, 0, 0)
+patrol_distance = 3.4
+move_speed = 1.65
+bob_amplitude = 0.18
+bob_frequency = 6.5
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, 0)
+shape = SubResource("Shape_body")
+
+[node name="HitArea" type="Area3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, 0)
+collision_layer = 0
+collision_mask = 6
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="HitArea"]
+shape = SubResource("Shape_hit")
+
+[node name="VisualRoot" type="Node3D" parent="."]
+
+[node name="Torso" type="MeshInstance3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.95, 0)
+mesh = SubResource("Mesh_torso")
+
+[node name="Head" type="MeshInstance3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.72, 0)
+mesh = SubResource("Mesh_head")
+
+[node name="LeftEye" type="MeshInstance3D" parent="VisualRoot/Head"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.12, 0.04, 0.29)
+mesh = SubResource("Mesh_eye")
+
+[node name="RightEye" type="MeshInstance3D" parent="VisualRoot/Head"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.12, 0.04, 0.29)
+mesh = SubResource("Mesh_eye")
+
+[node name="LeftArm" type="MeshInstance3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, -0.46, 1.28, 0.45)
+mesh = SubResource("Mesh_arm")
+
+[node name="RightArm" type="MeshInstance3D" parent="VisualRoot"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0.46, 1.28, 0.45)
+mesh = SubResource("Mesh_arm")
