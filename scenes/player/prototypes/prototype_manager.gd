@@ -5,12 +5,21 @@ const PROTO_2 = preload("res://scenes/player/prototypes/proto_2_veiny_olympian.g
 const PROTO_3 = preload("res://scenes/player/prototypes/proto_3_spartan_pisa.gd")
 const PROTO_4 = preload("res://scenes/player/prototypes/proto_4_surface_mesh_colossus.gd")
 const PROTO_5 = preload("res://scenes/player/prototypes/proto_5_golden_demigod.gd")
+const YOUNG_BUILDER = preload("res://scenes/player/prototypes/young_variant_builder.gd")
+
+enum AgeStage {
+	YOUNG = 0,
+	MIDDLE_AGE = 1,
+	OLD = 2,
+}
 
 const PROTOS := [null, PROTO_1, PROTO_2, PROTO_3, PROTO_4, PROTO_5]
 
 
-static func apply_prototype(player: Node3D, index: int) -> Dictionary:
+static func apply_prototype(player: Node3D, index: int, age_stage: int = AgeStage.MIDDLE_AGE) -> Dictionary:
 	var clamped := clampi(index, 0, PROTOS.size() - 1)
+	if age_stage == AgeStage.YOUNG:
+		return YOUNG_BUILDER.apply_young_variant(player, clamped)
 	var torso: Node3D = player.get_node_or_null("Torso")
 	var thigh: Node3D = player.get_node_or_null("GiantThigh")
 	var shin: Node3D = player.get_node_or_null("BrokenShin")

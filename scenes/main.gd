@@ -19,6 +19,8 @@ const ArtManagerScript = preload("res://scenes/art/art_manager.gd")
 
 var _art_manager: Variant = null
 var _active_art_index: int = 7
+var _active_prototype_index: int = 1
+var _active_age_stage: int = PrototypeManager.AgeStage.MIDDLE_AGE
 var _art_defaults_captured: bool = false
 var _in_respawn: bool = false
 var _duat_env: Environment = null
@@ -81,6 +83,8 @@ func _ready() -> void:
 		debug_menu.bind_scene(self, player, weather_fx_root, art_names)
 		debug_menu.control_scheme_requested.connect(_on_control_scheme_selected)
 		debug_menu.prototype_requested.connect(_on_prototype_selected)
+		if debug_menu.has_signal("age_model_requested"):
+			debug_menu.age_model_requested.connect(_on_age_model_selected)
 		debug_menu.art_style_requested.connect(_on_art_style_selected)
 		debug_menu.floating_switchers_toggled.connect(_set_floating_switchers_visible)
 		# Keep screen clean by default — all options live inside MasterDebugMenu [~ / F12]
@@ -109,12 +113,27 @@ func _set_floating_switchers_visible(show_panels: bool) -> void:
 		art_switcher.visible = show_panels
 
 
+func _on_age_model_selected(age_stage: int, model_index: int) -> void:
+	var stage_changed := (age_stage != _active_age_stage)
+	_active_age_stage = age_stage
+	_active_prototype_index = model_index
+	if player != null and player.has_method("set_age_stage"):
+		var ctrl_info: Dictionary = player.set_age_stage(_active_age_stage)
+		if hud != null:
+			hud.set_controls_help(str(ctrl_info.get("name", "")), str(ctrl_info.get("help", "")))
+	_on_prototype_selected(_active_prototype_index)
+	if stage_changed and hud != null and hud.has_method("show_transient_alert"):
+		var label := "YOUNG STAGE (NO 3RD LEG — WALK & CRAWL)" if _active_age_stage == PrototypeManager.AgeStage.YOUNG else "MIDDLE AGE STAGE (GIANT 3RD LEG)"
+		hud.show_transient_alert(label)
+
+
 func _on_prototype_selected(index: int) -> void:
-	var info: Dictionary = PrototypeManager.apply_prototype(player, index)
+	_active_prototype_index = index
+	var info: Dictionary = PrototypeManager.apply_prototype(player, index, _active_age_stage)
 	if switcher != null:
 		switcher.set_active_prototype(index, str(info.get("name", "")), str(info.get("tagline", "")))
 	if debug_menu != null:
-		debug_menu.sync_selection(-1, index, -1)
+		debug_menu.sync_selection(-1, index, -1, _active_age_stage)
 
 
 func _on_control_scheme_selected(index: int) -> void:

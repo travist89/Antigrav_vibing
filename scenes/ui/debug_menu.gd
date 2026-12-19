@@ -2,6 +2,7 @@ extends CanvasLayer
 
 signal control_scheme_requested(index: int)
 signal prototype_requested(index: int)
+signal age_model_requested(age_stage: int, model_index: int)
 signal art_style_requested(index: int)
 signal floating_switchers_toggled(show_panels: bool)
 
@@ -26,6 +27,15 @@ const CONTROL_LABELS: Array[String] = [
 	"F10: Diablo Click",
 ]
 
+const YOUNG_MODEL_LABELS: Array[String] = [
+	"0: Young Stubby",
+	"1: Young Marble Greek",
+	"2: Young Olympian",
+	"3: Young Spartan",
+	"4: Young Colossus",
+	"5: Young Golden Demigod",
+]
+
 const MODEL_LABELS: Array[String] = [
 	"0: Original Stubby",
 	"1: Marble Greek + Pisa",
@@ -33,6 +43,15 @@ const MODEL_LABELS: Array[String] = [
 	"3: Spartan 300 + Pisa",
 	"4: Sculpted Colossus",
 	"5: Golden Demigod",
+]
+
+const OLD_MODEL_LABELS: Array[String] = [
+	"0: Old Stubby (Soon)",
+	"1: Old Marble Greek (Soon)",
+	"2: Old Olympian (Soon)",
+	"3: Old Spartan (Soon)",
+	"4: Old Colossus (Soon)",
+	"5: Old Golden Demigod (Soon)",
 ]
 
 var _main_scene: Node3D = null
@@ -54,6 +73,7 @@ var _cycle_speed: float = 0.6
 var _weather_index: int = 0
 var _active_control: int = 0
 var _active_model: int = 1
+var _active_age_stage: int = 1
 var _active_art: int = 7
 var _show_floating_switchers: bool = false
 
@@ -82,6 +102,7 @@ var _cycle_speed_slider: HSlider = null
 
 var _weather_buttons: Array[Button] = []
 var _control_buttons: Array[Button] = []
+var _young_model_buttons: Array[Button] = []
 var _model_buttons: Array[Button] = []
 var _art_buttons: Array[Button] = []
 var _art_grid: GridContainer = null
@@ -119,11 +140,13 @@ func bind_scene(main_scene: Node3D, player: Node3D, weather_root: Node3D, art_na
 	_refresh_highlights()
 
 
-func sync_selection(control_idx: int, model_idx: int, art_idx: int) -> void:
+func sync_selection(control_idx: int, model_idx: int, art_idx: int, age_stage: int = -1) -> void:
 	if control_idx >= 0:
 		_active_control = control_idx
 	if model_idx >= 0:
 		_active_model = model_idx
+	if age_stage >= 0:
+		_active_age_stage = age_stage
 	if art_idx >= 0:
 		_active_art = art_idx
 	_refresh_highlights()
@@ -497,8 +520,34 @@ func _build_models_art_tab() -> ScrollContainer:
 	box.add_theme_constant_override("separation", 6)
 	scroll.add_child(box)
 
+	var y_lbl := Label.new()
+	y_lbl.text = "Young (Starter — No 3rd Leg, Walk & Crawl):"
+	box.add_child(y_lbl)
+
+	var y_grid := GridContainer.new()
+	y_grid.columns = 2
+	y_grid.add_theme_constant_override("h_separation", 6)
+	y_grid.add_theme_constant_override("v_separation", 4)
+	box.add_child(y_grid)
+
+	_young_model_buttons.clear()
+	for i: int in range(YOUNG_MODEL_LABELS.size()):
+		var ybtn := Button.new()
+		ybtn.text = YOUNG_MODEL_LABELS[i]
+		ybtn.focus_mode = Control.FOCUS_NONE
+		ybtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var yidx: int = i
+		ybtn.pressed.connect(func() -> void:
+			_active_age_stage = 0
+			_active_model = yidx
+			age_model_requested.emit(0, yidx)
+			_refresh_highlights()
+		)
+		y_grid.add_child(ybtn)
+		_young_model_buttons.append(ybtn)
+
 	var m_lbl := Label.new()
-	m_lbl.text = "Greek Sisyphus Character Models [Keys 0-5 / Tab]:"
+	m_lbl.text = "Middle Age (Giant 3rd Leg) [Keys 0-5 / Tab]:"
 	box.add_child(m_lbl)
 
 	var m_grid := GridContainer.new()
@@ -515,12 +564,31 @@ func _build_models_art_tab() -> ScrollContainer:
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var idx: int = i
 		btn.pressed.connect(func() -> void:
+			_active_age_stage = 1
 			_active_model = idx
-			prototype_requested.emit(idx)
+			age_model_requested.emit(1, idx)
 			_refresh_highlights()
 		)
 		m_grid.add_child(btn)
 		_model_buttons.append(btn)
+
+	var o_lbl := Label.new()
+	o_lbl.text = "Old (Coming Soon):"
+	box.add_child(o_lbl)
+
+	var o_grid := GridContainer.new()
+	o_grid.columns = 2
+	o_grid.add_theme_constant_override("h_separation", 6)
+	o_grid.add_theme_constant_override("v_separation", 4)
+	box.add_child(o_grid)
+
+	for i: int in range(OLD_MODEL_LABELS.size()):
+		var obtn := Button.new()
+		obtn.text = OLD_MODEL_LABELS[i]
+		obtn.focus_mode = Control.FOCUS_NONE
+		obtn.disabled = true
+		obtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		o_grid.add_child(obtn)
 
 	var sep := HSeparator.new()
 	box.add_child(sep)
@@ -814,7 +882,8 @@ func _on_copy_config() -> void:
 func _refresh_highlights() -> void:
 	_apply_btn_list_highlight(_weather_buttons, _weather_index)
 	_apply_btn_list_highlight(_control_buttons, _active_control)
-	_apply_btn_list_highlight(_model_buttons, _active_model)
+	_apply_btn_list_highlight(_young_model_buttons, _active_model if _active_age_stage == 0 else -1)
+	_apply_btn_list_highlight(_model_buttons, _active_model if _active_age_stage == 1 else -1)
 	_apply_btn_list_highlight(_art_buttons, _active_art)
 
 

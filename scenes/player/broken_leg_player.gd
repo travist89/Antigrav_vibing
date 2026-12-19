@@ -25,6 +25,14 @@ const SCHEME_CLASSES := [
 	SCHEME_10,
 ]
 
+const YOUNG_WALK_CRAWL_SCRIPT = preload("res://scenes/player/controls/young_walk_crawl.gd")
+
+enum AgeStage {
+	YOUNG = 0,
+	MIDDLE_AGE = 1,
+	OLD = 2,
+}
+
 enum PlayerState {
 	CLIMBING = 0,
 	SKY_LAUNCH_DEATH = 1,
@@ -89,6 +97,9 @@ var _joint_cache: Array[Dictionary] = []
 var _is_dismembered: bool = false
 var _pending_joint_reattach: bool = false
 var _last_teleport_xform: Transform3D = Transform3D.IDENTITY
+var _age_stage: int = AgeStage.MIDDLE_AGE
+var _saved_adult_scheme_index: int = 0
+var _third_leg_collision_cache: Dictionary = {}
 var _red_fx_root: Node3D = null
 var _red_particles: Array[Dictionary] = []
 var _physics_gibs: Array[RigidBody3D] = []
@@ -125,6 +136,12 @@ func _ready() -> void:
 			"linear": body.linear_damp,
 			"angular": body.angular_damp,
 		}
+	for leg_body in [giant_thigh, broken_shin, giant_foot]:
+		if is_instance_valid(leg_body):
+			_third_leg_collision_cache[leg_body] = {
+				"layer": leg_body.collision_layer,
+				"mask": leg_body.collision_mask,
+			}
 	_start_y = torso.global_position.y
 	_cache_rig_joints()
 
@@ -140,11 +157,87 @@ func _apply_masses() -> void:
 
 
 func _all_bodies() -> Array[RigidBody3D]:
+	if _age_stage == AgeStage.YOUNG:
+		return [torso]
 	return [torso, giant_thigh, broken_shin, giant_foot]
+
+
+func get_age_stage() -> int:
+	return _age_stage
+
+
+func set_age_stage(stage: int) -> Dictionary:
+	var clamped_stage := clampi(stage, AgeStage.YOUNG, AgeStage.OLD)
+	if clamped_stage == _age_stage:
+		if _age_stage == AgeStage.YOUNG:
+			return {
+				"name": str(YOUNG_WALK_CRAWL_SCRIPT.get_display_name()),
+				"help": str(YOUNG_WALK_CRAWL_SCRIPT.get_controls_help()),
+			}
+		return set_control_scheme(maxi(0, _scheme_index))
+
+	_age_stage = clamped_stage
+
+	if _age_stage == AgeStage.YOUNG:
+		# Save adult scheme so toggling back restores it seamlessly.
+		_saved_adult_scheme_index = maxi(0, _scheme_index)
+		_set_third_leg_enabled(false)
+		if _active_scheme != null:
+			_active_scheme.deactivate(self)
+		hide_tether()
+		_active_scheme = YOUNG_WALK_CRAWL_SCRIPT.new()
+		_active_scheme.activate(self)
+		return {
+			"name": str(YOUNG_WALK_CRAWL_SCRIPT.get_display_name()),
+			"help": str(YOUNG_WALK_CRAWL_SCRIPT.get_controls_help()),
+		}
+	else:
+		_set_third_leg_enabled(true)
+		return set_control_scheme(_saved_adult_scheme_index)
+
+
+func _set_third_leg_enabled(enabled: bool) -> void:
+	var leg_bodies: Array[RigidBody3D] = [giant_thigh, broken_shin, giant_foot]
+	if not enabled:
+		_pending_joint_reattach = false
+		for entry in _joint_cache:
+			var joint: Joint3D = entry.get("joint") as Joint3D
+			if is_instance_valid(joint):
+				joint.node_a = NodePath("")
+				joint.node_b = NodePath("")
+		for lb in leg_bodies:
+			if not is_instance_valid(lb):
+				continue
+			lb.freeze = true
+			lb.collision_layer = 0
+			lb.collision_mask = 0
+			lb.visible = false
+			lb.linear_velocity = Vector3.ZERO
+			lb.angular_velocity = Vector3.ZERO
+	else:
+		for lb in leg_bodies:
+			if not is_instance_valid(lb):
+				continue
+			lb.visible = true
+			lb.freeze = false
+			var cached: Dictionary = _third_leg_collision_cache.get(lb, {})
+			if not cached.is_empty():
+				lb.collision_layer = int(cached["layer"])
+				lb.collision_mask = int(cached["mask"])
+		# Snap full rig & joints cleanly at the player's current Torso position before re-attaching joints.
+		var cur_torso_xform := Transform3D(Basis.IDENTITY, torso.global_position + Vector3(0.0, 0.35, 0.0))
+		_teleport_rig_to(cur_torso_xform, Vector3.ZERO)
+		_pending_joint_reattach = true
 
 
 func set_control_scheme(index: int) -> Dictionary:
 	var clamped := clampi(index, 0, SCHEME_CLASSES.size() - 1)
+	_saved_adult_scheme_index = clamped
+	if _age_stage == AgeStage.YOUNG:
+		return {
+			"name": str(YOUNG_WALK_CRAWL_SCRIPT.get_display_name()),
+			"help": str(YOUNG_WALK_CRAWL_SCRIPT.get_controls_help()),
+		}
 	if _active_scheme != null:
 		_active_scheme.deactivate(self)
 	hide_tether()
@@ -487,10 +580,15 @@ func _detach_rig_for_explosion() -> void:
 		if is_instance_valid(joint):
 			joint.node_a = NodePath("")
 			joint.node_b = NodePath("")
-	for part_name in ["Head", "LeftArm", "RightArm", "NormalStubbyLeftLeg", "NormalStubbyRightLeg"]:
-		var part_node := torso.get_node_or_null(part_name) as Node3D
-		if is_instance_valid(part_node):
-			part_node.visible = false
+	if _age_stage == AgeStage.YOUNG:
+		var vs := torso.get_node_or_null("VisualSkin") as Node3D
+		if is_instance_valid(vs):
+			vs.visible = false
+	else:
+		for part_name in ["Head", "LeftArm", "RightArm", "NormalStubbyLeftLeg", "NormalStubbyRightLeg"]:
+			var part_node := torso.get_node_or_null(part_name) as Node3D
+			if is_instance_valid(part_node):
+				part_node.visible = false
 
 
 func _spawn_physics_explosion_pieces(origin: Vector3) -> void:
@@ -904,6 +1002,11 @@ func _restore_dismembered_parts() -> void:
 	if not _is_dismembered:
 		return
 	_is_dismembered = false
+	if _age_stage == AgeStage.YOUNG:
+		var vs := torso.get_node_or_null("VisualSkin") as Node3D
+		if is_instance_valid(vs):
+			vs.visible = true
+		return
 	for part_name in ["Head", "LeftArm", "RightArm", "NormalStubbyLeftLeg", "NormalStubbyRightLeg"]:
 		var part_node := torso.get_node_or_null(part_name) as Node3D
 		if is_instance_valid(part_node):
@@ -914,7 +1017,7 @@ func _restore_dismembered_parts() -> void:
 
 func _finish_joint_reattach() -> void:
 	_pending_joint_reattach = false
-	if _is_dismembered:
+	if _is_dismembered or _age_stage == AgeStage.YOUNG:
 		return
 	# Re-snap all bodies & joints to their exact aligned spawn transforms before connecting joints (zero 450m pivot!).
 	_teleport_rig_to(_last_teleport_xform, Vector3.ZERO)
@@ -1004,4 +1107,6 @@ func notify_summit_reached() -> void:
 
 
 func get_focus_point() -> Vector3:
+	if _age_stage == AgeStage.YOUNG:
+		return torso.global_position + Vector3(0.0, 0.42, 0.0)
 	return torso.global_position.lerp(broken_shin.global_position, 0.25) + Vector3(0.0, 0.65, 0.0)
