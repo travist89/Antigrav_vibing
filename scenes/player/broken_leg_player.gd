@@ -1,12 +1,29 @@
 extends Node3D
 class_name BrokenLegPlayer
 
-const SCHEME_1 = preload("res://scenes/player/controls/scheme_1_pisa_vault.gd")
-const SCHEME_2 = preload("res://scenes/player/controls/scheme_2_arcade_throw.gd")
-const SCHEME_3 = preload("res://scenes/player/controls/scheme_3_slingshot_pogo.gd")
-const SCHEME_4 = preload("res://scenes/player/controls/scheme_4_ragdoll_climb.gd")
+const SCHEME_01 = preload("res://scenes/player/controls/simple_01_getting_over_it.gd")
+const SCHEME_02 = preload("res://scenes/player/controls/simple_02_golf_putt.gd")
+const SCHEME_03 = preload("res://scenes/player/controls/simple_03_qwop_rhythm.gd")
+const SCHEME_04 = preload("res://scenes/player/controls/simple_04_mario_arcade.gd")
+const SCHEME_05 = preload("res://scenes/player/controls/simple_05_chained_tug.gd")
+const SCHEME_06 = preload("res://scenes/player/controls/simple_06_pogostuck.gd")
+const SCHEME_07 = preload("res://scenes/player/controls/simple_07_angry_birds.gd")
+const SCHEME_08 = preload("res://scenes/player/controls/simple_08_spiderman_swing.gd")
+const SCHEME_09 = preload("res://scenes/player/controls/simple_09_fall_guys_dive.gd")
+const SCHEME_10 = preload("res://scenes/player/controls/simple_10_diablo_click.gd")
 
-const SCHEME_CLASSES := [SCHEME_1, SCHEME_2, SCHEME_3, SCHEME_4]
+const SCHEME_CLASSES := [
+	SCHEME_01,
+	SCHEME_02,
+	SCHEME_03,
+	SCHEME_04,
+	SCHEME_05,
+	SCHEME_06,
+	SCHEME_07,
+	SCHEME_08,
+	SCHEME_09,
+	SCHEME_10,
+]
 
 ## Exposed physics tuning parameters for rapid squad playtesting.
 @export_group("Body & Third Leg Masses")
