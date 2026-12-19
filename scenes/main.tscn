@@ -6,6 +6,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="4_hud"]
 [ext_resource type="PackedScene" path="res://scenes/ui/prototype_switcher.tscn" id="5_switcher"]
 [ext_resource type="PackedScene" path="res://scenes/ui/control_switcher.tscn" id="6_ctrl_switcher"]
+[ext_resource type="PackedScene" path="res://scenes/ui/art_switcher.tscn" id="7_art_switcher"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMat_main"]
 sky_top_color = Color(0.26, 0.52, 0.85, 1)
@@ -42,3 +43,7 @@ shadow_enabled = true
 [node name="PrototypeSwitcher" parent="." instance=ExtResource("5_switcher")]
 
 [node name="ControlSwitcher" parent="." instance=ExtResource("6_ctrl_switcher")]
+
+[node name="ArtSwitcher" parent="." instance=ExtResource("7_art_switcher")]
+
+[node name="ArtFxRoot" type="Node3D" parent="."]
