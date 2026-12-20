@@ -7,6 +7,7 @@ const SkyboxLoader = preload("res://scenes/scenery/skybox_loader.gd")
 const PersonaCardPopupScript = preload("res://scenes/ui/persona_card_popup.gd")
 const TitleScreenScript = preload("res://scenes/ui/title_screen.gd")
 const MustardCutsceneScript = preload("res://scenes/finale/mustard_heaven_cutscene.gd")
+const AgeTransitionCutsceneScript = preload("res://scenes/ui/age_transition_cutscene.gd")
 const DEFAULT_CONTROL_SCHEME_INDEX: int = 3
 
 @onready var player: Node3D = $BrokenLegPlayer
@@ -37,9 +38,16 @@ var _duat_saved_dir_light: Dictionary = {}
 var _persona_card: CanvasLayer = null
 var _title_screen: CanvasLayer = null
 var _mustard_cutscene: Node3D = null
+var _age_cutscene: Node3D = null
 var _in_title_screen: bool = false
 var _in_cutscene: bool = false
+var _in_age_cutscene: bool = false
+var _pending_age_level_index: int = -1
+var _age_cutscene_return_to_title: bool = false
 var _last_title_preview_map: int = -1
+var _has_last_checkpoint: bool = false
+var _last_checkpoint_pos: Vector3 = Vector3.ZERO
+var _last_checkpoint_title: String = ""
 
 
 func _ready() -> void:
@@ -52,6 +60,12 @@ func _ready() -> void:
 	add_child(_mustard_cutscene)
 	if _mustard_cutscene.has_signal("cutscene_finished"):
 		_mustard_cutscene.cutscene_finished.connect(_on_mustard_cutscene_finished)
+
+	_age_cutscene = AgeTransitionCutsceneScript.new()
+	_age_cutscene.name = "AgeTransitionCutscene"
+	add_child(_age_cutscene)
+	if _age_cutscene.has_signal("transition_finished"):
+		_age_cutscene.transition_finished.connect(_on_age_transition_finished)
 
 	_title_screen = TitleScreenScript.new()
 	_title_screen.name = "TitleScreen"
@@ -146,18 +160,24 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey:
 		var ke := event as InputEventKey
 		if ke.pressed and not ke.echo:
-			if ke.keycode == KEY_F8 and not _in_cutscene:
+			if ke.keycode == KEY_F7 and not _in_cutscene and not _in_age_cutscene:
+				var from_age: int = PrototypeManager.AgeStage.YOUNG if _active_age_stage == PrototypeManager.AgeStage.YOUNG else PrototypeManager.AgeStage.MIDDLE_AGE
+				var to_age: int = PrototypeManager.AgeStage.MIDDLE_AGE if _active_age_stage == PrototypeManager.AgeStage.YOUNG else PrototypeManager.AgeStage.OLD
+				_start_age_transition_cutscene(from_age, to_age, -1)
+				get_viewport().set_input_as_handled()
+				return
+			elif ke.keycode == KEY_F8 and not _in_cutscene and not _in_age_cutscene:
 				if _in_title_screen and is_instance_valid(_title_screen) and _title_screen.has_method("close_title_screen"):
 					_in_title_screen = false
 					_title_screen.close_title_screen()
 				_on_mustard_mary_ascent_completed()
 				get_viewport().set_input_as_handled()
 				return
-			elif ke.keycode == KEY_F9 and not _in_title_screen:
+			elif ke.keycode == KEY_F9 and not _in_title_screen and not _in_age_cutscene:
 				_open_title_screen()
 				get_viewport().set_input_as_handled()
 				return
-			if not _in_title_screen and not _in_cutscene and _level_manager != null:
+			if not _in_title_screen and not _in_cutscene and not _in_age_cutscene and _level_manager != null:
 				var count: int = int(_level_manager.get_level_count())
 				if ke.keycode == KEY_PAGEDOWN:
 					_on_level_selected((_active_level_index + 1) % count)
@@ -391,9 +411,24 @@ func _respawn_from_afterlife(fade_from_whiteout: bool = false) -> void:
 		if hill != null and hill.has_method("reset_course_state"):
 			hill.reset_course_state()
 
-	# 4. Respawn player cleanly back to StartPad.
+	# 4. Respawn player cleanly back to StartPad (or last reached checkpoint).
 	if player != null and player.has_method("respawn_to_hill_start"):
 		player.respawn_to_hill_start()
+
+	var respawned_at_checkpoint := false
+	if _has_last_checkpoint and _last_checkpoint_pos.is_finite() and player != null:
+		var torso := player.get_node_or_null("Torso") as RigidBody3D
+		if is_instance_valid(torso):
+			var target_origin := _last_checkpoint_pos + Vector3(0.0, 1.35, 3.0)
+			var delta_shift := target_origin - torso.global_position
+			for part_name: String in ["Torso", "GiantThigh", "BrokenShin", "GiantFoot"]:
+				var body: RigidBody3D = player.get_node_or_null(part_name) as RigidBody3D
+				if is_instance_valid(body):
+					body.sleeping = false
+					body.linear_velocity = Vector3.ZERO
+					body.angular_velocity = Vector3.ZERO
+					body.global_position += delta_shift
+			respawned_at_checkpoint = true
 
 	# 5. Restore active [M] art style on Level 0 (Egypt) & clear transient HUD alerts.
 	if not restored_custom and _art_defaults_captured and _art_manager != null and art_fx_root != null:
@@ -403,6 +438,8 @@ func _respawn_from_afterlife(fade_from_whiteout: bool = false) -> void:
 
 	if hud != null and hud.has_method("clear_transient_alerts"):
 		hud.clear_transient_alerts()
+	if respawned_at_checkpoint and hud != null and hud.has_method("show_transient_alert"):
+		hud.show_transient_alert("RESPAWNED AT CHECKPOINT: %s!" % _last_checkpoint_title, 4.0)
 
 	if fade_from_whiteout and afterlife_overlay != null and afterlife_overlay.has_method("play_whiteout_fade_out"):
 		afterlife_overlay.play_whiteout_fade_out(1.1)
@@ -517,6 +554,22 @@ func _on_level_selected(index: int) -> void:
 		if player != null:
 			player.visible = true
 			player.process_mode = Node.PROCESS_MODE_INHERIT
+	if _in_age_cutscene:
+		_in_age_cutscene = false
+		_pending_age_level_index = -1
+		_age_cutscene_return_to_title = false
+		if is_instance_valid(_age_cutscene) and _age_cutscene.has_method("stop_transition"):
+			_age_cutscene.stop_transition()
+		if hud != null:
+			hud.visible = true
+		if player != null:
+			player.visible = true
+			player.process_mode = Node.PROCESS_MODE_INHERIT
+			var cam_rig := player.get_node_or_null("CameraRig")
+			if is_instance_valid(cam_rig):
+				var cam := cam_rig.find_child("Camera3D", true, false) as Camera3D
+				if is_instance_valid(cam):
+					cam.current = true
 	if not _art_defaults_captured and _art_manager != null:
 		_art_manager.capture_defaults(self)
 		_art_defaults_captured = true
@@ -539,6 +592,9 @@ func _on_level_selected(index: int) -> void:
 	)
 	_active_level_index = int(_level_manager.get_active_index())
 	_advancing_level = false
+	_has_last_checkpoint = false
+	_last_checkpoint_pos = Vector3.ZERO
+	_last_checkpoint_title = ""
 
 	# ALWAYS auto-sync the player's Lifecycle Age Stage & default leg scale to match the selected level!
 	if info.has("age_stage"):
@@ -590,7 +646,18 @@ func _on_custom_level_summit() -> void:
 		var timer := get_tree().create_timer(3.2)
 		timer.timeout.connect(func() -> void:
 			if _advancing_level and is_inside_tree():
-				_on_level_selected(next_idx)
+				var stages: Array[int] = LevelManagerScript.LEVEL_AGE_STAGES
+				var has_age_up: bool = (
+					_active_level_index >= 0
+					and _active_level_index < stages.size()
+					and next_idx >= 0
+					and next_idx < stages.size()
+					and stages[next_idx] > stages[_active_level_index]
+				)
+				if has_age_up:
+					_start_age_transition_cutscene(stages[_active_level_index], stages[next_idx], next_idx)
+				else:
+					_on_level_selected(next_idx)
 		)
 	else:
 		if hud != null and hud.has_method("show_transient_alert"):
@@ -598,6 +665,16 @@ func _on_custom_level_summit() -> void:
 
 
 func _on_milestone_reached(milestone_idx: int, title: String, mascot_name: String, message: String) -> void:
+	if _level_manager != null and _level_manager.has_method("get_active_milestones"):
+		var milestones: Array = _level_manager.get_active_milestones()
+		for m: Dictionary in milestones:
+			if int(m.get("index", -1)) == milestone_idx:
+				var m_pos: Variant = m.get("pos", null)
+				if m_pos is Vector3 and (m_pos as Vector3).is_finite():
+					_last_checkpoint_pos = m_pos as Vector3
+					_last_checkpoint_title = title
+					_has_last_checkpoint = true
+				break
 	if hud != null and hud.has_method("show_transient_alert"):
 		hud.show_transient_alert("MILESTONE %d: %s\n%s: \"%s\"" % [milestone_idx, title, mascot_name, message], 6.0)
 
@@ -634,8 +711,16 @@ func _on_age_powerup_selected(powerup: Dictionary) -> void:
 func _open_title_screen() -> void:
 	_in_title_screen = true
 	_in_cutscene = false
+	_in_age_cutscene = false
+	_pending_age_level_index = -1
+	_age_cutscene_return_to_title = false
+	_has_last_checkpoint = false
+	_last_checkpoint_pos = Vector3.ZERO
+	_last_checkpoint_title = ""
 	if is_instance_valid(_mustard_cutscene) and _mustard_cutscene.has_method("stop_cutscene"):
 		_mustard_cutscene.stop_cutscene()
+	if is_instance_valid(_age_cutscene) and _age_cutscene.has_method("stop_transition"):
+		_age_cutscene.stop_transition()
 	if _level_manager != null and _level_manager.has_method("hide_active_level_for_afterlife"):
 		_level_manager.hide_active_level_for_afterlife(self)
 	if hud != null:
@@ -722,6 +807,66 @@ func _on_mustard_mary_ascent_completed() -> void:
 func _on_mustard_cutscene_finished() -> void:
 	_in_cutscene = false
 	_open_title_screen()
+
+
+func _start_age_transition_cutscene(from_age: int, to_age: int, next_level_index: int = -1) -> void:
+	if _in_age_cutscene or _in_cutscene:
+		return
+	_age_cutscene_return_to_title = _in_title_screen and next_level_index < 0
+	if _in_title_screen:
+		_in_title_screen = false
+		if is_instance_valid(_title_screen) and _title_screen.has_method("close_title_screen"):
+			_title_screen.close_title_screen()
+	_in_age_cutscene = true
+	_pending_age_level_index = next_level_index
+	if _level_manager != null and _level_manager.has_method("hide_active_level_for_afterlife"):
+		_level_manager.hide_active_level_for_afterlife(self)
+	if hud != null:
+		hud.visible = false
+	if _persona_card != null and _persona_card.has_method("hide_card"):
+		_persona_card.hide_card()
+	if player != null:
+		player.visible = false
+		player.process_mode = Node.PROCESS_MODE_DISABLED
+	if is_instance_valid(_age_cutscene) and _age_cutscene.has_method("start_transition"):
+		_age_cutscene.start_transition(_active_prototype_index, from_age, to_age)
+
+
+func _on_age_transition_finished() -> void:
+	_in_age_cutscene = false
+	var target_level := _pending_age_level_index
+	_pending_age_level_index = -1
+	var return_to_title := _age_cutscene_return_to_title
+	_age_cutscene_return_to_title = false
+
+	if return_to_title:
+		_open_title_screen()
+		return
+
+	if hud != null:
+		hud.visible = true
+	if player != null:
+		player.visible = true
+		player.process_mode = Node.PROCESS_MODE_INHERIT
+		var cam_rig := player.get_node_or_null("CameraRig")
+		if is_instance_valid(cam_rig):
+			var cam := cam_rig.find_child("Camera3D", true, false) as Camera3D
+			if is_instance_valid(cam):
+				cam.current = true
+
+	if target_level >= 0:
+		_on_level_selected(target_level)
+	else:
+		# Restoring active level after F7 preview.
+		var restored_custom := false
+		if _level_manager != null:
+			restored_custom = bool(_level_manager.restore_active_level_after_afterlife(self))
+		if not restored_custom:
+			if hill != null:
+				hill.visible = true
+				hill.process_mode = Node.PROCESS_MODE_INHERIT
+			if art_fx_root != null:
+				art_fx_root.visible = true
 
 
 func _on_mouse_sensitivity_changed(value: float) -> void:

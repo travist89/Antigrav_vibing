@@ -1,5 +1,7 @@
 extends "res://scenes/levels/sisyphus_level_base.gd"
 
+const YoungMeleePickupScript := preload("res://scenes/levels/young_melee_pickup.gd")
+
 ## Level 8: 8. Jack's Skyward Beanstalk
 ## 590m of colossal mossy vines, giant porcelain teacups, golden harps & cloud castles!
 ## Mascot: Sir Goosey the Golden Goose.
@@ -995,6 +997,19 @@ func _populate_level_hazards(parent: Node3D) -> void:
 			"hit_radius": 1.0,
 		})
 		guard_count += 1
+
+	# 6. Spawn all 5 varied Young Melee Weapon pickups along the Beanstalk so Young can smash biters!
+	var weapon_ts: Array[float] = [0.045, 0.215, 0.445, 0.675, 0.855]
+	var weapon_ids: Array[String] = ["slap_stick", "vine_staff", "toy_katana", "oak_mallet", "frying_pan"]
+	for w_i in range(weapon_ts.size()):
+		var wz := Z_START - weapon_ts[w_i] * total_length
+		var wsp := sample_spine(wz)
+		var w_side := -1.0 if (w_i % 2 == 0) else 1.0
+		var wx := float(wsp["x"]) + w_side * minf(2.2, float(wsp["half_width"]) * 0.38)
+		var wy := sample_surface_y(wx, wz)
+		var wid: String = weapon_ids[w_i % weapon_ids.size()]
+		var pickup: Node3D = YoungMeleePickupScript.spawn_pickup(parent, Vector3(wx, wy, wz), wid, _player_node)
+		_terrain_toys.append(pickup)
 
 
 func _create_giant_hornet_visual(idx: int) -> Node3D:

@@ -268,23 +268,29 @@ func _physics_process(delta: float) -> void:
 	if _is_point_on_custom_safe_zone(p):
 		return
 
-	# 1. StartPad exact bounds: X in [-(hw + 1.5), +(hw + 1.5)], Z in [Z_START (-5.0), +7.0], top Y = 0.0
+	var torso_grounded := bool(_player_node.is_torso_grounded()) if _player_node.has_method("is_torso_grounded") else false
+	var outer_ground_y := sample_surface_y(p.x, p.z)
+	var touching_outside_ground := torso_grounded or (p.y <= outer_ground_y + 1.05)
+
+	# 1. StartPad bounds: ground-only off-path death (jumping high over the edge is allowed!)
 	if p.z > Z_START:
 		var start_half_w := path_half_width + 1.5 + pad_edge_margin
 		var start_back_z := 7.0 + pad_edge_margin
-		if absf(p.x) > start_half_w or p.z > start_back_z or p.y < -1.8:
+		var outside_start := absf(p.x) > start_half_w or p.z > start_back_z
+		if (outside_start and touching_outside_ground) or p.y < -6.0:
 			_trigger_off_path_death()
 		return
 
-	# 2. SummitPad exact bounds: X in [sx ± (hw + 3.0)], Z in [sz - 18.0, sz], top Y = sy
+	# 2. SummitPad bounds: ground-only off-path death
 	if p.z < _summit_pos.z:
 		var summit_half_w := path_half_width + 3.0 + pad_edge_margin
 		var summit_back_z := _summit_pos.z - 18.0 - pad_edge_margin
-		if absf(p.x - _summit_pos.x) > summit_half_w or p.z < summit_back_z or p.y < _summit_pos.y - 2.2:
+		var outside_summit := absf(p.x - _summit_pos.x) > summit_half_w or p.z < summit_back_z
+		if (outside_summit and touching_outside_ground) or p.y < _summit_pos.y - 8.0:
 			_trigger_off_path_death()
 		return
 
-	# 3. Main climbing ribbon: exact instant death barrier just past the path edge/curb!
+	# 3. Main climbing ribbon: ground-only off-path death — soaring wide or flying high is allowed!
 	var spine := sample_spine(p.z)
 	var cx := float(spine["x"])
 	var sy := float(spine["y"])
@@ -297,8 +303,15 @@ func _physics_process(delta: float) -> void:
 			effective_fall_margin = maxf(fall_depth_margin, 13.5)
 			break
 
-	if p.y < sy - effective_fall_margin or absf(p.x - cx) > hw + off_path_margin:
+	# Deep abyss / chasm bottom fall check
+	if p.y < sy - maxf(effective_fall_margin, 9.5):
 		_trigger_off_path_death()
+		return
+
+	var is_outside_xz := absf(p.x - cx) > hw + off_path_margin
+	if is_outside_xz:
+		if touching_outside_ground or p.y < sy - maxf(effective_fall_margin, 8.5):
+			_trigger_off_path_death()
 
 
 func _trigger_off_path_death() -> void:

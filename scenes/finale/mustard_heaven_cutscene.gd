@@ -9,8 +9,14 @@ extends Node3D
 signal cutscene_finished()
 
 const HighPolyMeshKit := preload("res://scenes/levels/high_poly_mesh_kit.gd")
+const PLAYER_SCENE := preload("res://scenes/player/broken_leg_player.tscn")
+const PrototypeManager := preload("res://scenes/player/prototypes/prototype_manager.gd")
 
 const STAGE_ORIGIN := Vector3(0.0, 620.0, 0.0)
+const PLAYER_HIP_LOCAL_POS := Vector3(0.0, 0.82, 0.16)
+const PLAYER_RIG_GROUND_OFFSET_Y := -0.42
+const OLD_LEG_SCALE := 0.72
+const OLD_LEG_YAW := -0.32
 const FADE_IN_DURATION := 2.2
 const QUOTE_DURATION := 4.5
 const PORTAL_WALK_DURATION := 3.4
@@ -58,6 +64,8 @@ var _jesus_right_arm: Node3D = null
 var _jesus_halo: MeshInstance3D = null
 var _player_root: Node3D = null
 var _player_body: Node3D = null
+var _player_rig: Node3D = null
+var _leg_part_baselines: Dictionary = {}
 var _portal_root: Node3D = null
 var _portal_plane: MeshInstance3D = null
 var _portal_shader_mat: ShaderMaterial = null
@@ -97,19 +105,21 @@ func start_cutscene(model_index: int = 0) -> void:
 		_build_scene()
 		_build_ui()
 		_built = true
-	else:
-		_rebuild_player_figure(_model_index)
+
+	_apply_player_model(_model_index)
 
 	global_position = STAGE_ORIGIN
 	_stage_root.visible = true
 	_ui_layer.visible = true
 
-	# Reset character & portal transforms
+	# Reset character & portal transforms (broken_leg_player faces -Z toward Mustard Jesus)
 	_jesus_root.position = Vector3(0.0, 0.0, -3.2)
 	_jesus_root.rotation = Vector3.ZERO
 	_player_root.position = Vector3(0.0, 0.0, 4.2)
-	_player_root.rotation = Vector3(0.0, PI, 0.0)
+	_player_root.rotation = Vector3.ZERO
 	_player_root.scale = Vector3.ONE
+	if _player_body != null:
+		_player_body.position = Vector3.ZERO
 	if _portal_light != null:
 		_portal_light.light_energy = 5.0
 	if _portal_shader_mat != null:
@@ -478,7 +488,7 @@ func _build_scene() -> void:
 	_build_sunbeams_and_motes()
 	_build_mustard_portal()
 	_build_mustard_jesus()
-	_rebuild_player_figure(_model_index)
+	_build_player_rig()
 
 
 func _build_sky_dome() -> void:
@@ -1066,7 +1076,7 @@ func _build_jesus_arm(side: float, robe_mat: StandardMaterial3D, skin_mat: Stand
 	return arm_root
 
 
-func _rebuild_player_figure(model_index: int) -> void:
+func _build_player_rig() -> void:
 	if _player_root != null and is_instance_valid(_player_root):
 		_stage_root.remove_child(_player_root)
 		_player_root.queue_free()
@@ -1074,110 +1084,101 @@ func _rebuild_player_figure(model_index: int) -> void:
 	_player_root = Node3D.new()
 	_player_root.name = "OldStagePlayerOnCloud"
 	_player_root.position = Vector3(0.0, 0.0, 4.2)
-	_player_root.rotation = Vector3(0.0, PI, 0.0)
+	_player_root.rotation = Vector3.ZERO
 	_stage_root.add_child(_player_root)
 
 	_player_body = Node3D.new()
 	_player_body.name = "PlayerBody"
 	_player_root.add_child(_player_body)
 
-	# Palette adapts subtly to the player's chosen model_index while staying clearly Old-stage
-	var shirt_colors: Array[Color] = [
-		Color(0.92, 0.44, 0.14), # 0: Classic Stubby Orange
-		Color(0.88, 0.87, 0.84), # 1: Marble Greek
-		Color(0.76, 0.56, 0.42), # 2: Veiny Olympian
-		Color(0.68, 0.14, 0.16), # 3: Spartan Crimson
-		Color(0.38, 0.44, 0.54), # 4: Colossus Slate
-		Color(0.96, 0.78, 0.22), # 5: Golden Demigod
-	]
-	var shorts_colors: Array[Color] = [
-		Color(0.18, 0.34, 0.68),
-		Color(0.76, 0.74, 0.70),
-		Color(0.28, 0.22, 0.18),
-		Color(0.66, 0.50, 0.20),
-		Color(0.24, 0.28, 0.34),
-		Color(0.94, 0.92, 0.84),
-	]
-	var idx := clampi(model_index, 0, shirt_colors.size() - 1)
+	var inst := PLAYER_SCENE.instantiate() as Node3D
+	if inst == null:
+		return
 
-	var shirt_mat := _make_mat(shirt_colors[idx], 0.64, 0.05)
-	var shorts_mat := _make_mat(shorts_colors[idx], 0.70, 0.04)
-	var skin_mat := _make_mat(Color(0.90, 0.74, 0.62), 0.60, 0.02)
-	var silver_hair_mat := _make_mat(Color(0.86, 0.88, 0.92), 0.52, 0.06)
-	var cast_mat := _make_mat(Color(0.95, 0.94, 0.90), 0.82, 0.02)
-	var mustard_stain_mat := _make_mat(Color(0.90, 0.72, 0.16), 0.60, 0.04)
-	var shoe_mat := _make_mat(Color(0.24, 0.18, 0.14), 0.66, 0.04)
+	# Strip gameplay script so zero player physics/input/HUD logic runs in the cutscene.
+	inst.set_script(null)
+	inst.name = "CutscenePlayerRig"
+	inst.process_mode = Node.PROCESS_MODE_DISABLED
+	inst.position = Vector3(0.0, PLAYER_RIG_GROUND_OFFSET_Y, 0.0)
 
-	# Two stubby normal legs
-	for side in [-1.0, 1.0]:
-		var leg := CapsuleMesh.new()
-		leg.radius = 0.11
-		leg.height = 0.48
-		_add_mesh(_player_body, leg, shorts_mat, Vector3(side * 0.20, 0.32, 0.0))
+	# Remove gameplay-only helper nodes (joints, camera rig, grab tether/marker).
+	for drop_name in [
+		"HipJoint",
+		"BrokenKneeJoint",
+		"AnkleJoint",
+		"CameraRig",
+		"GrabTether",
+		"GrabTargetMarker",
+	]:
+		var drop_node := inst.get_node_or_null(drop_name)
+		if drop_node != null:
+			inst.remove_child(drop_node)
+			drop_node.queue_free()
 
-		var shoe := CapsuleMesh.new()
-		shoe.radius = 0.095
-		shoe.height = 0.22
-		var sh := _add_mesh(_player_body, shoe, shoe_mat, Vector3(side * 0.20, 0.08, 0.08))
-		sh.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	# Freeze all RigidBody3D segments cleanly so Jolt physics never moves them.
+	for body_name in ["Torso", "GiantThigh", "BrokenShin", "GiantFoot"]:
+		var rb := inst.get_node_or_null(body_name) as RigidBody3D
+		if rb != null:
+			rb.freeze = true
+			rb.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+			rb.gravity_scale = 0.0
+			rb.collision_layer = 0
+			rb.collision_mask = 0
+			rb.sleeping = true
 
-	# Iconic absurdly large plaster-cast third leg resting forward/between legs
-	var third_thigh := CapsuleMesh.new()
-	third_thigh.radius = 0.22
-	third_thigh.height = 0.95
-	var tt := _add_mesh(_player_body, third_thigh, cast_mat, Vector3(0.0, 0.42, 0.42))
-	tt.rotation_degrees = Vector3(62.0, 0.0, 0.0)
+	_player_body.add_child(inst)
+	_player_rig = inst
 
-	var third_shin := CapsuleMesh.new()
-	third_shin.radius = 0.24
-	third_shin.height = 1.05
-	var ts := _add_mesh(_player_body, third_shin, cast_mat, Vector3(0.0, 0.26, 1.05))
-	ts.rotation_degrees = Vector3(84.0, 0.0, 0.0)
+	# Cache baseline transforms for the 3rd leg parts relative to the hip pivot.
+	_leg_part_baselines.clear()
+	for part_name in ["GiantThigh", "BrokenShin", "GiantFoot"]:
+		var part := _player_rig.get_node_or_null(part_name) as Node3D
+		if part != null:
+			_leg_part_baselines[part_name] = {
+				"offset": part.position - PLAYER_HIP_LOCAL_POS,
+				"basis": part.basis,
+			}
 
-	# Golden mustard ribbon / badge of honor around the giant cast
-	var cast_band := _add_mesh(_player_body, HighPolyMeshKit.make_torus(0.245, 0.04, 18, 10), mustard_stain_mat, Vector3(0.0, 0.28, 0.95))
-	cast_band.rotation_degrees = Vector3(0.0, 0.0, 0.0)
 
-	var third_foot := HighPolyMeshKit.make_beveled_box(Vector3(0.46, 0.32, 0.56), 0.08)
-	_add_mesh(_player_body, third_foot, cast_mat, Vector3(0.0, 0.22, 1.56))
+func _apply_player_model(model_index: int) -> void:
+	if not is_instance_valid(_player_rig):
+		return
 
-	# Stubby, slightly hunched Old-stage torso
-	var torso := CapsuleMesh.new()
-	torso.radius = 0.31
-	torso.height = 0.72
-	var t_inst := _add_mesh(_player_body, torso, shirt_mat, Vector3(0.0, 0.88, 0.04))
-	t_inst.rotation_degrees = Vector3(8.0, 0.0, 0.0)
-	t_inst.scale = Vector3(1.08, 1.0, 0.92)
+	var clamped := clampi(model_index, 0, 5)
+	PrototypeManager.apply_prototype(_player_rig, clamped, PrototypeManager.AgeStage.OLD)
+	_apply_old_leg_scale(OLD_LEG_SCALE)
 
-	# Stubby arms resting slightly out in awe
-	for side in [-1.0, 1.0]:
-		var arm := CapsuleMesh.new()
-		arm.radius = 0.095
-		arm.height = 0.50
-		var a_inst := _add_mesh(_player_body, arm, skin_mat, Vector3(side * 0.38, 0.86, 0.06))
-		a_inst.rotation_degrees = Vector3(-12.0, 0.0, side * 18.0)
 
-	# Old-stage Head (silver hair ring + silver mustache, tilted slightly upward toward Mustard Jesus)
-	var head_pivot := Node3D.new()
-	head_pivot.position = Vector3(0.0, 1.38, 0.10)
-	head_pivot.rotation_degrees = Vector3(-10.0, 0.0, 0.0)
-	_player_body.add_child(head_pivot)
+func _apply_old_leg_scale(leg_scale: float) -> void:
+	if not is_instance_valid(_player_rig):
+		return
 
-	var head := SphereMesh.new()
-	head.radius = 0.23
-	head.height = 0.46
-	_add_mesh(head_pivot, head, skin_mat, Vector3.ZERO)
+	var yaw_basis := Basis(Vector3.UP, OLD_LEG_YAW)
+	var clamped_scale := clampf(leg_scale, 0.35, 2.2)
 
-	# Silver-white elderly hair tufts on sides & back (classic silver-age crown)
-	var back_tuft := _add_mesh(head_pivot, HighPolyMeshKit.make_torus(0.20, 0.065, 20, 10), silver_hair_mat, Vector3(0.0, 0.05, -0.02))
-	back_tuft.rotation_degrees = Vector3(82.0, 0.0, 0.0)
+	for part_name in ["GiantThigh", "BrokenShin", "GiantFoot"]:
+		var part := _player_rig.get_node_or_null(part_name) as Node3D
+		if part == null:
+			continue
+		part.visible = true
 
-	# Distinguished silver-white mustache & brows
-	var stache := CapsuleMesh.new()
-	stache.radius = 0.036
-	stache.height = 0.18
-	var st_inst := _add_mesh(head_pivot, stache, silver_hair_mat, Vector3(0.0, -0.04, 0.21))
-	st_inst.rotation_degrees = Vector3(0.0, 0.0, 90.0)
+		if _leg_part_baselines.has(part_name):
+			var base_entry: Dictionary = _leg_part_baselines[part_name]
+			var base_offset: Vector3 = base_entry["offset"]
+			var base_basis: Basis = base_entry["basis"]
+			part.position = PLAYER_HIP_LOCAL_POS + (yaw_basis * (base_offset * clamped_scale))
+			part.basis = yaw_basis * base_basis
+
+		for child in part.get_children():
+			if child is Node3D and not (child is CollisionShape3D) and not (child is Joint3D):
+				var n3d := child as Node3D
+				if not n3d.has_meta("_cutscene_base_scale"):
+					n3d.set_meta("_cutscene_base_scale", n3d.scale)
+					n3d.set_meta("_cutscene_base_pos", n3d.position)
+				var b_scale: Vector3 = n3d.get_meta("_cutscene_base_scale", Vector3.ONE)
+				var b_pos: Vector3 = n3d.get_meta("_cutscene_base_pos", Vector3.ZERO)
+				n3d.scale = b_scale * clamped_scale
+				n3d.position = b_pos * clamped_scale
 
 
 func _add_mesh(parent: Node3D, mesh: Mesh, mat: Material, pos: Vector3) -> MeshInstance3D:

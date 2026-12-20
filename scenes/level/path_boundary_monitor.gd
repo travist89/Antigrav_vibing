@@ -77,17 +77,32 @@ func _physics_process(delta: float) -> void:
 		_off_path_timer = 0.0
 		return
 
-	# Off main path: immediate trigger if falling off a cliff, out of terrain bounds,
-	# or dropping below the start-pad plane off-pad.
-	if not in_bounds or torso_pos.y < off_pad_floor_y:
-		_emit_off_path("LAUNCHED INTO THE HEAVENS!", torso_pos)
+	var torso_grounded: bool = bool(_player_node.is_torso_grounded()) if _player_node.has_method("is_torso_grounded") else false
+	var touching_outside_ground: bool = torso_grounded or (in_bounds and torso_pos.y <= surface_y + 1.05)
+
+	# Deep abyss fall below the start-pad plane or far below the cliffside.
+	if torso_pos.y < minf(off_pad_floor_y, -6.0):
+		_emit_off_path("PLUNGED INTO THE ABYSS!", torso_pos)
 		return
 
-	if torso_pos.y < (surface_y - drop_grace):
+	if in_bounds and torso_pos.y < (surface_y - maxf(drop_grace, 8.5)):
 		_emit_off_path("PLUNGED OFF THE CLIFFSIDE!", torso_pos)
 		return
 
-	# Laterally outside the sacred path while near ground level: apply 0.15s grace buffer.
+	# Out of terrain bounds: only trigger if grounded or fallen deep (no mid-air/high-altitude barriers).
+	if not in_bounds:
+		if torso_grounded or torso_pos.y < -6.0:
+			_emit_off_path("FELL OFF THE SACRED PATH!", torso_pos)
+		else:
+			_off_path_timer = 0.0
+		return
+
+	# Airborne above the terrain outside the path: allowed! Only die on landing/walking outside.
+	if not touching_outside_ground:
+		_off_path_timer = 0.0
+		return
+
+	# Laterally outside the sacred path while touching ground: apply brief grace buffer.
 	_off_path_timer += delta
 	if _off_path_timer >= lateral_grace_duration:
 		_emit_off_path("FELL OFF THE SACRED PATH!", torso_pos)

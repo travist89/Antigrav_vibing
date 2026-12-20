@@ -1,5 +1,7 @@
 extends "res://scenes/levels/sisyphus_level_base.gd"
 
+const YoungMeleePickupScript := preload("res://scenes/levels/young_melee_pickup.gd")
+
 ## Level 3: 3. Endless Grassy Knoll
 ## Emerald Highlands — 550m of rolling sunlit meadows, windmills, rustic stone arches & sheep!
 
@@ -832,6 +834,19 @@ func _populate_level_hazards(parent: Node3D) -> void:
 			"tug_force": 35.0,
 			"cooldown": 2.6,
 		})
+
+	# 6. Spawn all 5 varied Young Melee Weapon pickups along Grassy Knoll so Young can smash biters!
+	var weapon_ts: Array[float] = [0.045, 0.205, 0.435, 0.655, 0.845]
+	var weapon_ids: Array[String] = ["slap_stick", "oak_mallet", "toy_katana", "frying_pan", "vine_staff"]
+	for w_i in range(weapon_ts.size()):
+		var wz := Z_START - weapon_ts[w_i] * total_length
+		var wsp := sample_spine(wz)
+		var w_side := -1.0 if (w_i % 2 == 0) else 1.0
+		var wx := float(wsp["x"]) + w_side * minf(2.2, float(wsp["half_width"]) * 0.38)
+		var wy := sample_surface_y(wx, wz)
+		var wid: String = weapon_ids[w_i % weapon_ids.size()]
+		var pickup: Node3D = YoungMeleePickupScript.spawn_pickup(parent, Vector3(wx, wy, wz), wid, _player_node)
+		_terrain_toys.append(pickup)
 
 
 func _create_badger_visual(idx: int) -> Node3D:

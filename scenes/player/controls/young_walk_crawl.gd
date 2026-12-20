@@ -38,7 +38,7 @@ static func get_display_name() -> String:
 static func get_controls_help() -> String:
 	return (
 		"WASD: Move  |  Q / E: Roll Left / Right  |  Hold & Release SPACE: Charged Leap!\n"
-		+ "Hold SHIFT / LMB: Gecko Crawl  |  RMB Drag: Camera  |  R: Respawn"
+		+ "LMB: Swing Weapon (when equipped)  |  Hold SHIFT: Gecko Crawl  |  RMB Drag: Camera  |  R: Respawn"
 	)
 
 
@@ -64,9 +64,9 @@ func deactivate(player: Node3D) -> void:
 
 func handle_input(_player: Node3D, event: InputEvent) -> void:
 	var is_space := false
-	if event.is_action("brace") or event.is_action("heave_leg"):
+	if event.is_action("heave_leg"):
 		is_space = true
-	elif event is InputEventKey and (event as InputEventKey).keycode == KEY_SPACE:
+	elif event is InputEventKey and ((event as InputEventKey).keycode == KEY_SPACE or (event as InputEventKey).physical_keycode == KEY_SPACE):
 		is_space = true
 	if is_space:
 		if event.is_pressed() and not event.is_echo():
@@ -76,6 +76,12 @@ func handle_input(_player: Node3D, event: InputEvent) -> void:
 			if _coyote_timer > 0.0 and _jump_cooldown <= 0.0 and _player != null:
 				_fire_charged_leap(_player)
 			_leap_charge = 0.0
+	elif event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed and _player != null:
+			if _player.has_method("has_young_melee_weapon") and bool(_player.has_young_melee_weapon()):
+				if _player.has_method("swing_young_melee_weapon"):
+					_player.swing_young_melee_weapon()
 	elif event is InputEventKey:
 		var ke := event as InputEventKey
 		if ke.pressed and not ke.echo and _player != null:
@@ -149,8 +155,10 @@ func step_physics(player: Node3D, delta: float) -> Dictionary:
 	var move_dir := _get_camera_relative_input(player)
 	var is_moving := move_dir.length_squared() > 0.01
 
-	# Crawl when holding Shift or Left Mouse Button (or pressing uphill while slow on a steep slope).
-	var manual_crawl := Input.is_key_pressed(KEY_SHIFT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	# Crawl whenever holding SHIFT (unarmed OR with weapon!), LMB when unarmed, or pressing uphill while slow on a steep slope.
+	var has_weapon := player.has_method("has_young_melee_weapon") and bool(player.has_young_melee_weapon())
+	var shift_held := Input.is_key_pressed(KEY_SHIFT) or Input.is_physical_key_pressed(KEY_SHIFT) or Input.is_action_pressed("brace")
+	var manual_crawl := shift_held or (not has_weapon and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))
 	var horiz_speed := Vector2(torso.linear_velocity.x, torso.linear_velocity.z).length()
 	var steep_auto_crawl := is_moving and grounded and move_dir.z < -0.35 and horiz_speed < 2.2
 	var is_crawling := (manual_crawl or steep_auto_crawl) and not _charging_leap
@@ -182,14 +190,21 @@ func step_physics(player: Node3D, delta: float) -> Dictionary:
 		torso.apply_torque(cam_fwd * (-roll_axis * 44.0 * torso.mass))
 		torso.apply_central_force(cam_right * (roll_axis * 26.0 * torso.mass))
 
-	# Keep torso upright (or pitched forward into a crawl) smoothly without spinning out (paused during Q/E roll!).
+	# Keep torso upright (or pitched forward into a crawl) smoothly using quaternion error (zero Euler warp!).
 	if _roll_timer <= 0.0:
-		var desired_pitch := lerpf(0.0, -0.82, _crawl_blend)
+		var desired_pitch := lerpf(0.0, -0.88, _crawl_blend)
 		var desired_basis := Basis.from_euler(Vector3(desired_pitch, _facing_yaw, 0.0))
-		var rot_err := (desired_basis * torso.global_transform.basis.inverse()).get_euler()
-		var upright_torque := (rot_err * 32.0 - torso.angular_velocity * 6.5) * torso.mass
+		var cur_q := torso.global_transform.basis.orthonormalized().get_rotation_quaternion()
+		var des_q := desired_basis.orthonormalized().get_rotation_quaternion()
+		var diff_q := des_q * cur_q.inverse()
+		if diff_q.w < 0.0:
+			diff_q = -diff_q
+		var rot_err := diff_q.get_axis() * diff_q.get_angle()
+		if not rot_err.is_finite():
+			rot_err = Vector3.ZERO
+		var upright_torque := (rot_err * 36.0 - torso.angular_velocity * 7.0) * torso.mass
 		if upright_torque.is_finite():
-			torso.apply_torque(upright_torque.limit_length(85.0))
+			torso.apply_torque(upright_torque.limit_length(95.0))
 
 	# Movement force (walk vs high-traction crawl; boosted by Young Persona + Persistent Age Powerup!).
 	var mech := str(player.get_meta("young_mechanic", ""))
@@ -244,6 +259,7 @@ func _animate_young_limbs(player: Node3D, delta: float, is_moving: bool, is_craw
 
 	var swing := sin(_stride_phase) * (0.92 if is_crawling else 0.72) if is_moving else 0.0
 	var reach_forward := lerpf(0.0, 1.25, _crawl_blend)
+	anim_root.position.y = lerpf(anim_root.position.y, lerpf(0.0, -0.18, _crawl_blend), clampf(delta * 12.0, 0.0, 1.0))
 
 	var l_arm := anim_root.get_node_or_null("LeftArmPivot") as Node3D
 	var r_arm := anim_root.get_node_or_null("RightArmPivot") as Node3D
@@ -267,6 +283,7 @@ func _reset_anim_pose(player: Node3D) -> void:
 	var anim_root := torso.get_node_or_null("VisualSkin/YoungAnimRoot") as Node3D
 	if anim_root == null:
 		return
+	anim_root.position.y = 0.0
 	for n in ["LeftArmPivot", "RightArmPivot", "LeftLegPivot", "RightLegPivot"]:
 		var p := anim_root.get_node_or_null(n) as Node3D
 		if p != null:

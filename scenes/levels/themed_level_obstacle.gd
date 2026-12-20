@@ -220,8 +220,8 @@ func _enforce_obstacle_no_clip() -> void:
 
 
 func _launch_player_geyser() -> void:
-	## Exploitable Geyser Sky-Vault! Enter from the downhill side (z >= home.z - 0.35)
-	## to ride a massive UPHILL sky-vault (+25m shortcut!); hit the wrong side for a wild tumble!
+	## Punishing Geyser / Water Fountain blast! Sends torso + all 3rd-leg rigid bodies
+	## soaring sky-high with chaotic sideways/downhill scatter (no HP damage).
 	if _hit_cooldown > 0.0 or not _is_player_climbing():
 		return
 	var torso := _get_player_torso()
@@ -230,37 +230,23 @@ func _launch_player_geyser() -> void:
 	var dist_xz := Vector2(torso.global_position.x - _home_pos.x, torso.global_position.z - _home_pos.z).length()
 	var dy := torso.global_position.y - _home_pos.y
 	if dist_xz <= maxf(zone_radius, 2.8) and dy >= -1.2 and dy <= 6.5:
-		_hit_cooldown = 0.72
-		var entered_downhill := torso.global_position.z >= _home_pos.z - 0.35
-		if entered_downhill:
-			var pwr_g := str(_player.get_active_age_powerup_id()) if (is_instance_valid(_player) and _player.has_method("get_active_age_powerup_id")) else ""
-			var g_mult := 1.40 if pwr_g == "lucky_breeze" else 1.0
-			var up_mag := clampf(knock_impulse * 2.55, 42.0, 66.0) * g_mult
-			var fwd_mag := clampf(knock_impulse * 1.45, 22.0, 38.0) * g_mult
-			for rb in _get_all_player_bodies():
-				var mass_scale := clampf(rb.mass / 3.8, 0.78, 1.45)
-				var imp := Vector3(0.0, up_mag, -fwd_mag) * mass_scale
-				if imp.is_finite():
-					rb.sleeping = false
-					rb.apply_central_impulse(imp)
-			if _player.has_method("trigger_trick_callout"):
-				_player.trigger_trick_callout("GEYSER SKY-VAULT!", 1.7)
-			if _player.has_method("trigger_impact_crunch"):
-				_player.trigger_impact_crunch(_home_pos, 0.8)
-		else:
-			var side_sign := 1.0 if sin(_time * 7.3 + _phase) >= 0.0 else -1.0
-			var up_mag := clampf(knock_impulse * 2.75, 46.0, 72.0)
-			var side_mag := clampf(knock_impulse * 1.15, 16.0, 30.0)
-			var back_mag := clampf(knock_impulse * 0.85, 12.0, 22.0)
-			for rb in _get_all_player_bodies():
-				var mass_scale := clampf(rb.mass / 3.8, 0.75, 1.55)
-				var imp := Vector3(side_sign * side_mag, up_mag, back_mag) * mass_scale
-				if imp.is_finite():
-					rb.sleeping = false
-					rb.apply_central_impulse(imp)
-				var spin := Vector3(side_sign * 13.0, 9.5, -side_sign * 12.0) * mass_scale
-				if spin.is_finite():
-					rb.apply_torque_impulse(spin)
+		_hit_cooldown = 0.85
+		var vy := clampf(26.0 + knock_impulse * 0.35, 28.0, 38.0)
+		var vx := randf_range(-11.0, 11.0)
+		var vz := randf_range(5.0, 11.5)
+		var launch_vel := Vector3(vx, vy, vz)
+		for rb in _get_all_player_bodies():
+			if launch_vel.is_finite():
+				rb.sleeping = false
+				rb.linear_velocity = launch_vel
+		var spin_sign := 1.0 if vx >= 0.0 else -1.0
+		var spin := Vector3(spin_sign * 14.0, 10.5, -spin_sign * 13.0)
+		if spin.is_finite():
+			torso.apply_torque_impulse(spin)
+		if _player.has_method("trigger_trick_callout"):
+			_player.trigger_trick_callout("GEYSER LAUNCHED!", 1.7)
+		if _player.has_method("trigger_impact_crunch"):
+			_player.trigger_impact_crunch(_home_pos, 0.9)
 
 
 func _check_knock_player(dir: Vector3, center: Vector3 = _home_pos) -> void:
@@ -287,6 +273,9 @@ func _check_knock_player(dir: Vector3, center: Vector3 = _home_pos) -> void:
 			_player.trigger_trick_callout("BIG YEETUS VAULT!", 1.65)
 			if _player.has_method("trigger_impact_crunch"):
 				_player.trigger_impact_crunch(center, 0.8)
+		if kind != ObstacleKind.GEYSER_BOUNCE and kind != ObstacleKind.WIND_CONVEYOR:
+			if _player.has_method("take_hazard_damage"):
+				_player.take_hazard_damage("moving_obstacle")
 
 
 func _apply_punishing_wind_vortex() -> void:
