@@ -117,7 +117,20 @@ func reset_sailing_pose() -> void:
 	_base_position = Vector3.ZERO
 	_sail_yaw = 0.0
 	_sail_bank = 0.0
+	_deck_velocity = Vector3.ZERO
+	# CRITICAL Jolt AnimatableBody3D teleport: disable sync_to_physics for the snap so
+	# Jolt moves the deck collider to (0,0,0) IMMEDIATELY on the same frame with zero
+	# phantom sweep velocity (otherwise Death #2 spawns over empty water!).
+	var was_sync := sync_to_physics
+	sync_to_physics = false
 	transform = Transform3D(Basis.IDENTITY, Vector3.ZERO)
+	force_update_transform()
+	var rid := get_rid()
+	if rid.is_valid():
+		PhysicsServer3D.body_set_state(rid, PhysicsServer3D.BODY_STATE_TRANSFORM, global_transform)
+		PhysicsServer3D.body_set_state(rid, PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY, Vector3.ZERO)
+		PhysicsServer3D.body_set_state(rid, PhysicsServer3D.BODY_STATE_ANGULAR_VELOCITY, Vector3.ZERO)
+	sync_to_physics = was_sync
 	if is_instance_valid(_helm_wheel_pivot):
 		_helm_wheel_pivot.rotation.z = 0.0
 	if is_instance_valid(_helm_prompt):

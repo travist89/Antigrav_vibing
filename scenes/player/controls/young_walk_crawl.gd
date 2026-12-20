@@ -12,9 +12,9 @@ const GROUND_ACCEL: float = 115.0
 const CRAWL_ACCEL: float = 155.0
 const AIR_ACCEL: float = 42.0
 const STOP_ACCEL: float = 95.0
-const MIN_LEAP_UP: float = 15.0
-const MAX_LEAP_UP: float = 32.0
-const MAX_LEAP_FWD: float = 13.5
+const MIN_LEAP_UP: float = 16.5
+const MAX_LEAP_UP: float = 34.0
+const MAX_LEAP_FWD: float = 18.5
 const CHARGE_TIME_MAX: float = 0.72
 
 const COYOTE_TIME: float = 0.16
@@ -27,6 +27,8 @@ var _leap_charge: float = 0.0
 var _stride_phase: float = 0.0
 var _crawl_blend: float = 0.0
 var _facing_yaw: float = 0.0
+var _roll_cooldown: float = 0.0
+var _roll_timer: float = 0.0
 
 
 static func get_display_name() -> String:
@@ -35,8 +37,8 @@ static func get_display_name() -> String:
 
 static func get_controls_help() -> String:
 	return (
-		"WASD: Move  |  Hold & Release SPACE: Charged Leap!  |  Hold SHIFT / LMB: Gecko Crawl\n"
-		+ "Ride Geysers & Tailwinds!  |  RMB Drag: Camera  |  R: Respawn"
+		"WASD: Move  |  Q / E: Roll Left / Right  |  Hold & Release SPACE: Charged Leap!\n"
+		+ "Hold SHIFT / LMB: Gecko Crawl  |  RMB Drag: Camera  |  R: Respawn"
 	)
 
 
@@ -74,6 +76,13 @@ func handle_input(_player: Node3D, event: InputEvent) -> void:
 			if _coyote_timer > 0.0 and _jump_cooldown <= 0.0 and _player != null:
 				_fire_charged_leap(_player)
 			_leap_charge = 0.0
+	elif event is InputEventKey:
+		var ke := event as InputEventKey
+		if ke.pressed and not ke.echo and _player != null:
+			if ke.keycode == KEY_Q:
+				_trigger_young_roll(_player, -1.0)
+			elif ke.keycode == KEY_E:
+				_trigger_young_roll(_player, 1.0)
 
 
 func _fire_charged_leap(player: Node3D) -> void:
@@ -95,6 +104,27 @@ func _fire_charged_leap(player: Node3D) -> void:
 		player.trigger_trick_callout("FULL-CHARGE LEAP!", 1.35)
 
 
+func _trigger_young_roll(player: Node3D, dir_sign: float) -> void:
+	if _roll_cooldown > 0.0:
+		return
+	var torso: RigidBody3D = player.torso
+	if torso == null or not is_instance_valid(torso):
+		return
+	var cam_rig: Node3D = player.camera_rig
+	var cam_basis: Basis = cam_rig.get_flat_basis() if (cam_rig != null and cam_rig.has_method("get_flat_basis")) else Basis.IDENTITY
+	var cam_right := cam_basis.x
+	cam_right.y = 0.0
+	cam_right = cam_right.normalized() if cam_right.length_squared() > 0.01 else Vector3.RIGHT
+	var cam_fwd := -cam_basis.z
+	cam_fwd.y = 0.0
+	cam_fwd = cam_fwd.normalized() if cam_fwd.length_squared() > 0.01 else Vector3.FORWARD
+
+	torso.apply_central_impulse((cam_right * (dir_sign * 7.8) + Vector3.UP * 3.8) * torso.mass)
+	torso.apply_torque_impulse(cam_fwd * (-dir_sign * 15.0 * torso.mass))
+	_roll_cooldown = 0.42
+	_roll_timer = 0.45
+
+
 func step_physics(player: Node3D, delta: float) -> Dictionary:
 	var torso: RigidBody3D = player.torso
 	if torso == null or not is_instance_valid(torso):
@@ -108,6 +138,8 @@ func step_physics(player: Node3D, delta: float) -> Dictionary:
 
 	var pwr_id := str(player.get_active_age_powerup_id()) if player.has_method("get_active_age_powerup_id") else ""
 	_jump_cooldown = maxf(0.0, _jump_cooldown - delta)
+	_roll_cooldown = maxf(0.0, _roll_cooldown - delta)
+	_roll_timer = maxf(0.0, _roll_timer - delta)
 	if _charging_leap and _coyote_timer > 0.0:
 		var chg_spd := 1.45 if pwr_id == "rubber_knees" else 1.0
 		_leap_charge = minf(CHARGE_TIME_MAX, _leap_charge + delta * chg_spd)
@@ -131,13 +163,33 @@ func step_physics(player: Node3D, delta: float) -> Dictionary:
 		var target_yaw := atan2(-move_dir.x, -move_dir.z)
 		_facing_yaw = lerp_angle(_facing_yaw, target_yaw, clampf(delta * 10.0, 0.0, 1.0))
 
-	# Keep torso upright (or pitched forward into a crawl) smoothly without spinning out.
-	var desired_pitch := lerpf(0.0, -0.82, _crawl_blend)
-	var desired_basis := Basis.from_euler(Vector3(desired_pitch, _facing_yaw, 0.0))
-	var rot_err := (desired_basis * torso.global_transform.basis.inverse()).get_euler()
-	var upright_torque := (rot_err * 32.0 - torso.angular_velocity * 6.5) * torso.mass
-	if upright_torque.is_finite():
-		torso.apply_torque(upright_torque.limit_length(85.0))
+	# Q / E Roll mechanic for Young character!
+	var roll_axis := 0.0
+	if Input.is_key_pressed(KEY_Q):
+		roll_axis -= 1.0
+	if Input.is_key_pressed(KEY_E):
+		roll_axis += 1.0
+	if absf(roll_axis) > 0.1:
+		_roll_timer = maxf(_roll_timer, 0.22)
+		var cam_rig: Node3D = player.camera_rig
+		var cam_basis: Basis = cam_rig.get_flat_basis() if (cam_rig != null and cam_rig.has_method("get_flat_basis")) else Basis.IDENTITY
+		var cam_fwd := -cam_basis.z
+		cam_fwd.y = 0.0
+		cam_fwd = cam_fwd.normalized() if cam_fwd.length_squared() > 0.01 else Vector3.FORWARD
+		var cam_right := cam_basis.x
+		cam_right.y = 0.0
+		cam_right = cam_right.normalized() if cam_right.length_squared() > 0.01 else Vector3.RIGHT
+		torso.apply_torque(cam_fwd * (-roll_axis * 44.0 * torso.mass))
+		torso.apply_central_force(cam_right * (roll_axis * 26.0 * torso.mass))
+
+	# Keep torso upright (or pitched forward into a crawl) smoothly without spinning out (paused during Q/E roll!).
+	if _roll_timer <= 0.0:
+		var desired_pitch := lerpf(0.0, -0.82, _crawl_blend)
+		var desired_basis := Basis.from_euler(Vector3(desired_pitch, _facing_yaw, 0.0))
+		var rot_err := (desired_basis * torso.global_transform.basis.inverse()).get_euler()
+		var upright_torque := (rot_err * 32.0 - torso.angular_velocity * 6.5) * torso.mass
+		if upright_torque.is_finite():
+			torso.apply_torque(upright_torque.limit_length(85.0))
 
 	# Movement force (walk vs high-traction crawl; boosted by Young Persona + Persistent Age Powerup!).
 	var mech := str(player.get_meta("young_mechanic", ""))

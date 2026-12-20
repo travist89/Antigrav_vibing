@@ -33,6 +33,8 @@ var _vault_charge: float = 0.0
 var _vault_cooldown: float = 0.0
 var _coyote_timer: float = 0.0
 var _punt_cooldown: float = 0.0
+var _roll_cooldown: float = 0.0
+var _roll_timer: float = 0.0
 var _foot_mat: PhysicsMaterial = null
 var _was_foot_grounded: bool = false
 
@@ -43,9 +45,9 @@ static func get_display_name() -> String:
 
 static func get_controls_help() -> String:
 	return (
-		"WASD: Move / Balance Chariot  |  LMB Drag/Flick: Swing 3rd Leg (Hook & Punt!)\n"
+		"WASD: Move / Balance Chariot  |  Q / E: Roll Left / Right  |  LMB Drag: Swing 3rd Leg\n"
 		+ "Hold & Release SPACE: Pole-Vault / Ledge-Slingshot  |  SHIFT: Cast-Anchor\n"
-		+ "F: Chariot  |  E: Chariot Battering Ram  |  RMB Drag: Camera  |  R: Respawn"
+		+ "F: Chariot  |  E (in Chariot): Battering Ram  |  RMB Drag: Camera  |  R: Respawn"
 	)
 
 
@@ -78,6 +80,8 @@ func _reset_state() -> void:
 	_vault_cooldown = 0.0
 	_coyote_timer = 0.0
 	_punt_cooldown = 0.0
+	_roll_cooldown = 0.0
+	_roll_timer = 0.0
 	_was_foot_grounded = false
 
 
@@ -100,9 +104,15 @@ func handle_input(player: Node3D, event: InputEvent) -> void:
 				if player != null:
 					_release_vault(player)
 				_vault_charge = 0.0
+		elif ke.keycode == KEY_Q and ke.pressed and not ke.echo:
+			if player != null and not player.is_wheelbarrow_active():
+				_trigger_roll_burst(player, -1.0)
 		elif ke.keycode == KEY_E and ke.pressed and not ke.echo:
-			if player != null and player.has_method("launch_chariot_ram"):
-				player.launch_chariot_ram()
+			if player != null:
+				if player.is_wheelbarrow_active() and player.has_method("launch_chariot_ram"):
+					player.launch_chariot_ram()
+				elif not player.is_wheelbarrow_active():
+					_trigger_roll_burst(player, 1.0)
 	elif event.is_action_pressed("reset_player", false):
 		_reset_state()
 
@@ -110,6 +120,8 @@ func handle_input(player: Node3D, event: InputEvent) -> void:
 func step_physics(player: Node3D, delta: float) -> Dictionary:
 	_vault_cooldown = maxf(0.0, _vault_cooldown - delta)
 	_punt_cooldown = maxf(0.0, _punt_cooldown - delta)
+	_roll_cooldown = maxf(0.0, _roll_cooldown - delta)
+	_roll_timer = maxf(0.0, _roll_timer - delta)
 
 	var torso: RigidBody3D = player.torso
 	var thigh: RigidBody3D = player.giant_thigh
@@ -258,8 +270,31 @@ func step_physics(player: Node3D, delta: float) -> Dictionary:
 		if swing_vel.length() >= PUNT_MIN_SPEED and leg_scale >= 0.45:
 			_check_cast_punt(player, hit_pos, foot.global_position, swing_vel, leg_scale)
 
-	# 5. Soft upright helper so torso stays readable without robbing ragdoll tumbles
-	if not is_anchoring and (torso_grounded or chariot_active):
+	# 4b. Continuous Q / E Rolling along the ground!
+	var roll_axis := 0.0
+	if not chariot_active:
+		if Input.is_key_pressed(KEY_Q):
+			roll_axis -= 1.0
+		if Input.is_key_pressed(KEY_E):
+			roll_axis += 1.0
+		if absf(roll_axis) > 0.1:
+			_roll_timer = maxf(_roll_timer, 0.22)
+			var cam_fwd := -cam_basis.z
+			cam_fwd.y = 0.0
+			cam_fwd = cam_fwd.normalized() if cam_fwd.length_squared() > 0.01 else Vector3.FORWARD
+			var cam_right := cam_basis.x
+			cam_right.y = 0.0
+			cam_right = cam_right.normalized() if cam_right.length_squared() > 0.01 else Vector3.RIGHT
+			# Spin around forward axis + roll sideways!
+			var spin_dir := -roll_axis
+			torso.apply_torque(cam_fwd * (spin_dir * 42.0 * torso.mass))
+			torso.apply_central_force(cam_right * (roll_axis * 24.0 * torso.mass))
+			thigh.apply_central_force(cam_right * (roll_axis * 16.0 * thigh.mass))
+			shin.apply_central_force(cam_right * (roll_axis * 12.0 * shin.mass))
+			foot.apply_central_force(cam_right * (roll_axis * 10.0 * foot.mass))
+
+	# 5. Soft upright helper so torso stays readable without robbing ragdoll tumbles or Q/E rolls
+	if not is_anchoring and _roll_timer <= 0.0 and (torso_grounded or chariot_active):
 		var up := torso.global_transform.basis.y
 		if up.dot(Vector3.UP) > 0.2:
 			torso.apply_torque(up.cross(Vector3.UP) * 14.0 - torso.angular_velocity * 1.8)
@@ -357,13 +392,16 @@ func _release_vault(player: Node3D) -> void:
 		size_power *= 1.28
 	elif pwr_id == "golden_cane_vault":
 		size_power *= 1.42
-	var up_imp := lerpf(21.0, 48.0, pow(ratio, 0.85)) * size_power
-	var fwd_imp := lerpf(7.5, 28.0, ratio) * size_power * (1.35 if pwr_id == "rocket_vault" else 1.0)
+	var up_vel := lerpf(8.0, 14.2, pow(ratio, 0.82)) * size_power
+	var fwd_vel := lerpf(4.8, 11.2, ratio) * size_power * (1.35 if pwr_id == "rocket_vault" else 1.0)
+	var vault_vel := Vector3(move_dir.x * fwd_vel, up_vel, move_dir.z * fwd_vel)
 
-	torso.apply_central_impulse(Vector3(move_dir.x * fwd_imp, up_imp, move_dir.z * fwd_imp))
-	thigh.apply_central_impulse(Vector3(move_dir.x * fwd_imp * 0.72, up_imp * 0.84, move_dir.z * fwd_imp * 0.72))
-	shin.apply_central_impulse(Vector3(move_dir.x * fwd_imp * 0.65, up_imp * 0.76, move_dir.z * fwd_imp * 0.65))
-	foot.apply_central_impulse(Vector3(move_dir.x * fwd_imp * 0.58, up_imp * 0.68, move_dir.z * fwd_imp * 0.58))
+	# Apply proportional velocity impulse to EVERY body by its mass so the heavy 3rd leg
+	# flies WITH you instead of dragging you backward into chasms!
+	torso.apply_central_impulse(vault_vel * torso.mass)
+	thigh.apply_central_impulse(vault_vel * thigh.mass * 0.92)
+	shin.apply_central_impulse(vault_vel * shin.mass * 0.88)
+	foot.apply_central_impulse(vault_vel * foot.mass * 0.85)
 
 	_vault_cooldown = VAULT_COOLDOWN
 	_coyote_timer = 0.0
@@ -372,6 +410,38 @@ func _release_vault(player: Node3D) -> void:
 			player.trigger_trick_callout("MEGA POLE-VAULT!" if leg_scale >= 1.3 else "CAST POLE-VAULT!", 1.45)
 		if player.has_method("trigger_impact_crunch"):
 			player.trigger_impact_crunch(foot.global_position, 0.65)
+
+
+func _trigger_roll_burst(player: Node3D, dir_sign: float) -> void:
+	if _roll_cooldown > 0.0:
+		return
+	var torso: RigidBody3D = player.torso
+	var thigh: RigidBody3D = player.giant_thigh
+	var shin: RigidBody3D = player.broken_shin
+	var foot: RigidBody3D = player.giant_foot
+	if not is_instance_valid(torso):
+		return
+	var cam_rig: Node3D = player.camera_rig
+	var cam_basis: Basis = cam_rig.get_flat_basis() if (cam_rig != null and cam_rig.has_method("get_flat_basis")) else Basis.IDENTITY
+	var cam_right := cam_basis.x
+	cam_right.y = 0.0
+	cam_right = cam_right.normalized() if cam_right.length_squared() > 0.01 else Vector3.RIGHT
+	var cam_fwd := -cam_basis.z
+	cam_fwd.y = 0.0
+	cam_fwd = cam_fwd.normalized() if cam_fwd.length_squared() > 0.01 else Vector3.FORWARD
+
+	var roll_vel := cam_right * (dir_sign * 7.2) + Vector3.UP * 3.4
+	torso.apply_central_impulse(roll_vel * torso.mass)
+	torso.apply_torque_impulse(cam_fwd * (-dir_sign * 14.0 * torso.mass))
+	if is_instance_valid(thigh):
+		thigh.apply_central_impulse(roll_vel * thigh.mass * 0.85)
+	if is_instance_valid(shin):
+		shin.apply_central_impulse(roll_vel * shin.mass * 0.80)
+	if is_instance_valid(foot):
+		foot.apply_central_impulse(roll_vel * foot.mass * 0.75)
+
+	_roll_cooldown = 0.45
+	_roll_timer = 0.45
 
 
 func _check_cast_punt(player: Node3D, hit_pos: Vector3, foot_pos: Vector3, swing_vel: Vector3, leg_scale: float) -> void:
