@@ -28,7 +28,9 @@ const SCHEME_CLASSES := [
 
 const DEFAULT_SCHEME_INDEX: int = 3
 const YOUNG_WALK_CRAWL_SCRIPT = preload("res://scenes/player/controls/young_walk_crawl.gd")
+const YOUNG_HEALTH_HUD_SCRIPT = preload("res://scenes/ui/young_health_hud.gd")
 const AgePowerupCatalog := preload("res://scenes/afterlife/age_powerup_catalog.gd")
+const YoungMeleePickup := preload("res://scenes/levels/young_melee_pickup.gd")
 
 enum AgeStage {
 	YOUNG = 0,
@@ -58,6 +60,16 @@ enum PlayerState {
 @export var sky_launch_duration: float = 2.1
 @export var death_explosion_speed: float = 3.8
 @export var death_explosion_up_pop: float = 3.2
+
+@export_group("Health & Melee")
+@export var max_hp: int = 100
+@export var damage_invuln_duration: float = 1.15
+@export var young_max_hp: int = 3
+@export var young_bite_invuln_duration: float = 1.25
+@export var young_melee_swing_duration: float = 0.28
+@export var young_melee_swing_cooldown: float = 0.36
+@export var young_melee_direct_range: float = 2.4
+@export var young_melee_glancing_range: float = 3.6
 
 signal stats_updated(
 	altitude: float,
@@ -133,6 +145,18 @@ var _dust_puffs: Array[Dictionary] = []
 var _dust_mat: StandardMaterial3D = null
 var _age_powerups: Dictionary = {}  # age_stage (int) -> active powerup Dictionary (persists for that Age!)
 
+# Unified Health (all 3 Ages) & Young Melee Weapon state
+var _hp: int = 100
+var _max_hp: int = 100
+var _damage_invuln_timer: float = 0.0
+var _young_health_hud: CanvasLayer = null
+var _young_melee_weapon_id: String = ""
+var _young_melee_weapon_name: String = ""
+var _young_melee_spec: Dictionary = {}
+var _melee_weapon_pivot: Node3D = null
+var _melee_swing_timer: float = 0.0
+var _melee_swing_cooldown_timer: float = 0.0
+
 
 func _ready() -> void:
 	_apply_masses()
@@ -167,6 +191,16 @@ func _ready() -> void:
 		set_control_scheme(DEFAULT_SCHEME_INDEX)
 	_apply_third_leg_scale_visuals(get_third_leg_scale())
 
+	if not is_in_group("players"):
+		add_to_group("players")
+	_max_hp = maxi(1, max_hp)
+	_hp = _max_hp
+	_damage_invuln_timer = 0.0
+	_young_health_hud = YOUNG_HEALTH_HUD_SCRIPT.new()
+	_young_health_hud.name = "YoungHealthHud"
+	add_child(_young_health_hud)
+	_sync_young_hud(false)
+
 
 func _apply_masses() -> void:
 	torso.mass = torso_mass
@@ -188,6 +222,8 @@ func get_age_stage() -> int:
 func set_age_stage(stage: int) -> Dictionary:
 	var clamped_stage := clampi(stage, AgeStage.YOUNG, AgeStage.OLD)
 	if clamped_stage == _age_stage:
+		_reset_young_health()
+		_sync_young_hud(false)
 		if _age_stage == AgeStage.YOUNG:
 			return {
 				"name": str(YOUNG_WALK_CRAWL_SCRIPT.get_display_name()),
@@ -196,6 +232,7 @@ func set_age_stage(stage: int) -> Dictionary:
 		return set_control_scheme(_scheme_index if _scheme_index >= 0 else DEFAULT_SCHEME_INDEX)
 
 	_age_stage = clamped_stage
+	_reset_young_health()
 
 	if _age_stage == AgeStage.YOUNG:
 		# Save adult scheme so toggling back restores it seamlessly.
@@ -206,15 +243,18 @@ func set_age_stage(stage: int) -> Dictionary:
 		hide_tether()
 		_active_scheme = YOUNG_WALK_CRAWL_SCRIPT.new()
 		_active_scheme.activate(self)
+		_sync_young_hud(false)
 		return {
 			"name": str(YOUNG_WALK_CRAWL_SCRIPT.get_display_name()),
 			"help": str(YOUNG_WALK_CRAWL_SCRIPT.get_controls_help()),
 		}
 	else:
+		_clear_young_melee_weapon()
 		_elixir_timer = 0.0
 		_base_third_leg_scale = 0.48 if _age_stage == AgeStage.OLD else 1.35
 		_set_third_leg_enabled(true)
 		_apply_third_leg_scale_visuals(get_third_leg_scale())
+		_sync_young_hud(false)
 		var restore_idx: int = _saved_adult_scheme_index if _saved_adult_scheme_index >= 0 else DEFAULT_SCHEME_INDEX
 		return set_control_scheme(restore_idx)
 
@@ -234,7 +274,9 @@ func set_third_leg_scale(scale_mult: float) -> void:
 
 
 func apply_size_elixir(target_scale: float = 1.6, duration: float = 15.0) -> void:
+	refill_health()
 	if _age_stage == AgeStage.YOUNG:
+		trigger_trick_callout("FULL HEAL!", 2.0)
 		return
 	var pwr := get_active_age_powerup_id()
 	var is_shrink := target_scale < 1.0
@@ -246,9 +288,9 @@ func apply_size_elixir(target_scale: float = 1.6, duration: float = 15.0) -> voi
 	_elixir_timer = maxf(1.0, final_dur)
 	_apply_third_leg_scale_visuals(_elixir_scale)
 	if is_shrink:
-		trigger_trick_callout("WANK IT! COMPACT 3RD LEG (%.0fs)!" % final_dur, 2.2)
+		trigger_trick_callout("WANK IT! COMPACT 3RD LEG (%.0fs) & FULL HEAL!" % final_dur, 2.4)
 	else:
-		trigger_trick_callout("ED PILL! MASSIVE 3RD LEG (%.0fs)!" % final_dur, 2.2)
+		trigger_trick_callout("ED PILL! MASSIVE 3RD LEG (%.0fs) & FULL HEAL!" % final_dur, 2.4)
 
 
 func set_active_age_powerup(powerup: Dictionary) -> void:
@@ -569,6 +611,7 @@ func _physics_process(delta: float) -> void:
 
 	_update_red_fx(delta)
 	_update_juice_fx(delta)
+	_update_young_combat(delta)
 
 	match _player_state:
 		PlayerState.SKY_LAUNCH_DEATH:
@@ -1017,6 +1060,9 @@ func enter_afterlife_ferry(spawn_xform: Transform3D) -> void:
 
 	_teleport_rig_to(spawn_xform, Vector3.ZERO)
 	_restore_dismembered_parts()
+	_reset_young_health()
+	_clear_young_melee_weapon()
+	_sync_young_hud(false)
 
 
 func on_water_grabbed() -> void:
@@ -1439,6 +1485,9 @@ func respawn_to_hill_start() -> void:
 	var start_xform: Transform3D = _spawn_transforms.get(torso, torso.global_transform)
 	_teleport_rig_to(start_xform, Vector3.ZERO)
 	_restore_dismembered_parts()
+	_reset_young_health()
+	_clear_young_melee_weapon()
+	_sync_young_hud(false)
 
 
 func _teleport_rig_to(target_torso_xform: Transform3D, initial_vel: Vector3) -> void:
@@ -1493,3 +1542,247 @@ func get_focus_point() -> Vector3:
 	if _age_stage == AgeStage.YOUNG:
 		return torso.global_position + Vector3(0.0, 0.42, 0.0)
 	return torso.global_position.lerp(broken_shin.global_position, 0.25) + Vector3(0.0, 0.65, 0.0)
+
+
+# --- Unified Health (All 3 Ages) & Young On-Map Melee Weapon ---
+
+func _reset_young_health() -> void:
+	_max_hp = maxi(1, max_hp)
+	_hp = _max_hp
+	_damage_invuln_timer = 0.0
+
+
+func refill_health() -> void:
+	_max_hp = maxi(1, max_hp)
+	_hp = _max_hp
+	_damage_invuln_timer = 0.0
+	_sync_young_hud(false, true)
+
+
+func get_hp() -> int:
+	return _hp
+
+
+func get_max_hp() -> int:
+	return _max_hp
+
+
+func _sync_young_hud(damaged: bool = false, healed: bool = false) -> void:
+	if _young_health_hud == null or not is_instance_valid(_young_health_hud):
+		return
+	var show_hud := (_player_state == PlayerState.CLIMBING or _player_state == PlayerState.SKY_LAUNCH_DEATH)
+	if _young_health_hud.has_method("set_young_visible"):
+		_young_health_hud.set_young_visible(show_hud)
+	if _young_health_hud.has_method("set_age_stage"):
+		_young_health_hud.set_age_stage(_age_stage)
+	if _young_health_hud.has_method("update_health"):
+		_young_health_hud.update_health(_hp, _max_hp, damaged, healed)
+	if _young_health_hud.has_method("update_weapon"):
+		_young_health_hud.update_weapon(_young_melee_weapon_name)
+
+
+func take_hazard_damage(source: String, custom_amount: int = -1) -> void:
+	if _player_state != PlayerState.CLIMBING:
+		return
+	if _damage_invuln_timer > 0.0:
+		return
+
+	var dmg: int = 25
+	if custom_amount >= 0:
+		if custom_amount == 0:
+			return
+		dmg = custom_amount
+	elif source == "biter":
+		match _age_stage:
+			AgeStage.YOUNG:
+				dmg = 34
+			AgeStage.MIDDLE_AGE:
+				dmg = 6
+			AgeStage.OLD:
+				dmg = 20
+			_:
+				dmg = 25
+	elif source == "moving_obstacle":
+		match _age_stage:
+			AgeStage.YOUNG:
+				dmg = 34
+			AgeStage.MIDDLE_AGE:
+				dmg = 34
+			AgeStage.OLD:
+				dmg = 50
+			_:
+				dmg = 34
+
+	_hp = maxi(0, _hp - dmg)
+	_damage_invuln_timer = maxf(0.25, damage_invuln_duration)
+	_sync_young_hud(true, false)
+	if is_instance_valid(torso):
+		trigger_impact_crunch(torso.global_position, 0.55)
+	if _hp <= 0:
+		var reason := "DEVOURED BY BITERS!" if source == "biter" else "KNOCKED OUT!"
+		trigger_trick_callout(reason, 2.2)
+		trigger_sky_launch_death(reason)
+	else:
+		trigger_trick_callout("OUCH! -%d HP (%d/%d)" % [dmg, _hp, _max_hp], 1.6)
+
+
+func take_young_bite_damage(_amount: int = 1) -> void:
+	take_hazard_damage("biter")
+
+
+func has_young_melee_weapon() -> bool:
+	return _age_stage == AgeStage.YOUNG and not _young_melee_weapon_id.is_empty()
+
+
+func equip_young_melee_weapon(weapon_id_or_name: String = "slap_stick") -> void:
+	if _age_stage != AgeStage.YOUNG:
+		return
+	var spec: Dictionary = YoungMeleePickup.get_weapon_spec(weapon_id_or_name)
+	_young_melee_spec = spec
+	_young_melee_weapon_id = str(spec.get("id", "slap_stick"))
+	_young_melee_weapon_name = str(spec.get("name", "SLAP STICK"))
+	_melee_swing_timer = 0.0
+	_melee_swing_cooldown_timer = 0.0
+	_build_young_melee_bat_visual(_young_melee_weapon_id)
+	var tag := str(spec.get("tag", "[LMB] TO SWING!"))
+	trigger_trick_callout("EQUIPPED %s! %s" % [_young_melee_weapon_name, tag], 2.4)
+	_sync_young_hud(false)
+
+
+func _clear_young_melee_weapon() -> void:
+	_young_melee_weapon_id = ""
+	_young_melee_weapon_name = ""
+	_young_melee_spec = {}
+	_melee_swing_timer = 0.0
+	_melee_swing_cooldown_timer = 0.0
+	if is_instance_valid(_melee_weapon_pivot):
+		_melee_weapon_pivot.queue_free()
+	_melee_weapon_pivot = null
+
+
+func _build_young_melee_bat_visual(weapon_id: String = "slap_stick") -> void:
+	if not is_instance_valid(torso):
+		return
+	if is_instance_valid(_melee_weapon_pivot):
+		_melee_weapon_pivot.queue_free()
+
+	_melee_weapon_pivot = Node3D.new()
+	_melee_weapon_pivot.name = "YoungMeleeWeaponPivot"
+	_melee_weapon_pivot.position = Vector3(0.46, 0.06, -0.26)
+	_melee_weapon_pivot.rotation = Vector3(-0.25, -0.20, -0.35)
+	torso.add_child(_melee_weapon_pivot)
+
+	var weapon_mesh: Node3D = YoungMeleePickup.build_weapon_mesh(weapon_id)
+	_melee_weapon_pivot.add_child(weapon_mesh)
+
+
+func swing_young_melee_weapon() -> bool:
+	if _age_stage != AgeStage.YOUNG or _player_state != PlayerState.CLIMBING:
+		return false
+	if _young_melee_weapon_id.is_empty():
+		return false
+	if _melee_swing_cooldown_timer > 0.0:
+		return true
+
+	var swing_dur := maxf(0.14, float(_young_melee_spec.get("swing_duration", young_melee_swing_duration)))
+	var swing_cd := maxf(swing_dur, float(_young_melee_spec.get("cooldown", young_melee_swing_cooldown)))
+	_melee_swing_timer = swing_dur
+	_melee_swing_cooldown_timer = swing_cd
+	_perform_young_melee_hit_check()
+	return true
+
+
+func _perform_young_melee_hit_check() -> void:
+	if not is_inside_tree() or not is_instance_valid(torso):
+		return
+	var origin := torso.global_position
+	var fwd := -torso.global_transform.basis.z
+	fwd.y = 0.0
+	if fwd.length_squared() < 0.01:
+		fwd = Vector3.FORWARD
+	else:
+		fwd = fwd.normalized()
+
+	var weapon_dmg := maxi(1, int(_young_melee_spec.get("damage", 1)))
+	var weapon_kb := maxf(10.0, float(_young_melee_spec.get("knockback", 24.0)))
+	var weapon_reach := maxf(2.0, float(_young_melee_spec.get("reach", young_melee_glancing_range)))
+
+	var kills := 0
+	var any_hit := false
+	var knocked_off := false
+	var enraged_patrol := false
+
+	for node in get_tree().get_nodes_in_group("themed_monsters"):
+		if not (node is Node3D) or not is_instance_valid(node):
+			continue
+		var m := node as Node3D
+		if not m.has_method("take_melee_hit"):
+			continue
+		var is_latched := m.has_method("is_latched_to_player") and bool(m.is_latched_to_player())
+		var dist := origin.distance_to(m.global_position)
+		if not is_latched and dist > weapon_reach:
+			continue
+
+		var hit_dir := m.global_position - origin
+		hit_dir.y = 0.0
+		if hit_dir.length_squared() < 0.04:
+			hit_dir = fwd
+		else:
+			hit_dir = hit_dir.normalized()
+
+		var res_var: Variant = m.take_melee_hit(hit_dir, weapon_dmg, weapon_kb)
+		if res_var is Dictionary:
+			var res := res_var as Dictionary
+			if bool(res.get("hit", false)):
+				any_hit = true
+				if bool(res.get("was_latched", false)):
+					knocked_off = true
+				if bool(res.get("killed", false)):
+					kills += 1
+				if bool(res.get("enraged", false)):
+					enraged_patrol = true
+
+	if kills > 0:
+		trigger_impact_crunch(origin + fwd * 1.1, 0.82)
+		trigger_trick_callout("BITER SMASHED!" if kills == 1 else "%d BITERS SMASHED!" % kills, 1.8)
+	elif enraged_patrol:
+		trigger_impact_crunch(origin + fwd * 1.1, 0.65)
+	elif any_hit:
+		trigger_impact_crunch(origin + fwd * 1.1, 0.55)
+		trigger_trick_callout("SWATTED OFF! WHACK AGAIN!" if knocked_off else "WHACK! HUGE KNOCKBACK!", 1.4)
+
+
+func _update_young_combat(delta: float) -> void:
+	if _damage_invuln_timer > 0.0:
+		_damage_invuln_timer = maxf(0.0, _damage_invuln_timer - delta)
+	if _melee_swing_cooldown_timer > 0.0:
+		_melee_swing_cooldown_timer = maxf(0.0, _melee_swing_cooldown_timer - delta)
+
+	if is_instance_valid(_melee_weapon_pivot):
+		_melee_weapon_pivot.visible = (_age_stage == AgeStage.YOUNG) and not _is_dismembered and not _young_melee_weapon_id.is_empty()
+		_melee_weapon_pivot.position = Vector3(0.46, 0.06, -0.26)
+		var idle_rot := Vector3(-0.25, -0.20, -0.35)
+		if _melee_swing_timer > 0.0:
+			_melee_swing_timer = maxf(0.0, _melee_swing_timer - delta)
+			var dur := maxf(0.14, float(_young_melee_spec.get("swing_duration", young_melee_swing_duration)))
+			var progress := clampf(1.0 - (_melee_swing_timer / dur), 0.0, 1.0)
+			# Smooth continuous swing arc (windup -> sweep -> follow-through -> return) with zero snaps or jitter.
+			var target_rot: Vector3
+			if progress < 0.65:
+				var s := smoothstep(0.0, 0.65, progress)
+				target_rot = Vector3(
+					lerpf(-0.25, -1.30, sin(s * PI * 0.85)),
+					lerpf(-0.95, 1.45, s),
+					lerpf(-0.35, -0.82, sin(s * PI))
+				)
+			else:
+				var r := smoothstep(0.65, 1.0, progress)
+				var peak_rot := Vector3(
+					lerpf(-0.25, -1.30, sin(0.85 * PI)),
+					1.45,
+					-0.35
+				)
+				target_rot = peak_rot.lerp(idle_rot, r)
+			_melee_weapon_pivot.rotation = _melee_weapon_pivot.rotation.lerp(target_rot, clampf(delta * 26.0, 0.0, 1.0))
+		else:
+			_melee_weapon_pivot.rotation = _melee_weapon_pivot.rotation.lerp(idle_rot, clampf(delta * 12.0, 0.0, 1.0))

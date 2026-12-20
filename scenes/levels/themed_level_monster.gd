@@ -35,6 +35,7 @@ enum State {
 @export var hit_radius: float = 1.05
 @export var shake_linear_threshold: float = 11.5
 @export var bleed_interval: float = 0.16
+@export var melee_max_hp: int = 2
 
 var _level_ref: Node3D = null
 var _player: Node3D = null
@@ -49,12 +50,25 @@ var _punted_timer: float = 0.0
 var _punt_vel: Vector3 = Vector3.ZERO
 var _respawn_timer: float = 0.0
 var _is_dead: bool = false
+var _melee_hp: int = 2
+var _hit_recoil_timer: float = 0.0
+var _knock_timer: float = 0.0
+var _knock_vel: Vector3 = Vector3.ZERO
+var _aggro_timer: float = 0.0
+var _enraged_mat: StandardMaterial3D = null
+var _orig_materials: Dictionary = {}
+var _enraged_flash_active: bool = false
 var _latched_body: RigidBody3D = null
 var _latch_local_offset: Vector3 = Vector3.ZERO
 var _visual_root: Node3D = null
 var _body: StaticBody3D = null
 var _body_layer: int = 1
 var _solid_radius: float = 0.65
+
+
+func _ready() -> void:
+	if not is_in_group("themed_monsters"):
+		add_to_group("themed_monsters")
 
 
 func setup(level_node: Node3D, visual: Node3D, home_pos: Vector3, cfg: Dictionary = {}) -> void:
@@ -73,6 +87,8 @@ func setup(level_node: Node3D, visual: Node3D, home_pos: Vector3, cfg: Dictionar
 	tug_force = float(cfg.get("tug_force", 34.0))
 	knockback_impulse = float(cfg.get("knockback_impulse", 18.0))
 	hit_radius = float(cfg.get("hit_radius", 0.95 if behavior == MonsterBehavior.BITER else 1.45))
+	melee_max_hp = maxi(1, int(cfg.get("melee_hp", 2)))
+	_melee_hp = melee_max_hp
 
 	if is_instance_valid(_visual_root):
 		_visual_root.queue_free()
@@ -164,6 +180,12 @@ func reset_monster() -> void:
 	_punted_timer = 0.0
 	_respawn_timer = 0.0
 	_is_dead = false
+	_melee_hp = melee_max_hp
+	_hit_recoil_timer = 0.0
+	_knock_timer = 0.0
+	_knock_vel = Vector3.ZERO
+	_aggro_timer = 0.0
+	_set_enraged_flash(false)
 	_punt_vel = Vector3.ZERO
 	visible = true
 	rotation = Vector3.ZERO
@@ -171,24 +193,90 @@ func reset_monster() -> void:
 	_set_body_solid(true)
 
 
+func is_latched_to_player() -> bool:
+	return _state == State.LATCHED and not _is_dead
+
+
+func take_melee_hit(hit_dir: Vector3, damage: int = 1, knockback_force: float = 24.0) -> Dictionary:
+	## Called when a Young player swings a melee weapon (1–2 hits to kill biters, huge knockback!).
+	## Hurting a PATROL guardian enrages it so it flashes red, chases at 1.65x speed, and slams the player!
+	if _is_dead or _punted_timer > 0.0 or _respawn_timer > 0.0:
+		return {"hit": false, "killed": false, "was_latched": false, "enraged": false, "name": monster_name}
+
+	var was_latched := (_state == State.LATCHED)
+	if was_latched:
+		_latched_body = null
+		_latch_timer = 0.0
+		_state = State.COOLDOWN
+		_cooldown_timer = maxf(bite_cooldown, 1.5)
+		_set_body_solid(true)
+
+	var flat_dir := Vector3(hit_dir.x, 0.0, hit_dir.z)
+	if flat_dir.length_squared() < 0.01:
+		flat_dir = Vector3(0.0, 0.0, -1.0)
+	else:
+		flat_dir = flat_dir.normalized()
+
+	var kb := maxf(12.0, knockback_force)
+
+	if behavior == MonsterBehavior.BITER:
+		_melee_hp -= maxi(1, damage)
+		if _melee_hp <= 0:
+			var launch := flat_dir * maxf(kb * 1.35, 32.0) + Vector3.UP * 16.5
+			receive_cast_punt(launch)
+			if is_instance_valid(_player) and _player.has_method("spawn_red_burst"):
+				_player.spawn_red_burst(global_position + Vector3(0.0, 0.35, 0.0), 18, 5.0)
+			return {"hit": true, "killed": true, "was_latched": was_latched, "enraged": false, "name": monster_name}
+
+		# Non-lethal hit: dramatic backward & upward flying knockback for 0.45s + red splatter!
+		_state = State.COOLDOWN
+		_cooldown_timer = 1.05
+		_hit_recoil_timer = 0.36
+		_knock_vel = flat_dir * kb + Vector3.UP * 11.5
+		_knock_timer = 0.45
+		_set_body_solid(false)
+		if is_instance_valid(_player) and _player.has_method("spawn_red_burst"):
+			_player.spawn_red_burst(global_position + Vector3(0.0, 0.35, 0.0), 10, 3.4)
+		return {"hit": true, "killed": false, "was_latched": was_latched, "enraged": false, "name": monster_name}
+
+	# PATROL guardian hurt -> ENRAGED AGGRO MODE (flashes angry red, chases at 1.65x speed & slams!).
+	var was_enraged := _aggro_timer > 0.0
+	_aggro_timer = 7.5
+	_cooldown_timer = minf(_cooldown_timer, 0.30)
+	_hit_recoil_timer = 0.28
+	_knock_vel = flat_dir * (kb * 0.42) + Vector3.UP * 5.2
+	_knock_timer = 0.24
+	_set_body_solid(false)
+	if is_instance_valid(_player) and _player.has_method("spawn_red_burst"):
+		_player.spawn_red_burst(global_position + Vector3(0.0, 0.45, 0.0), 8, 3.2)
+	if not was_enraged and is_instance_valid(_player) and _player.has_method("trigger_trick_callout"):
+		_player.trigger_trick_callout("PATROL ENRAGED!", 2.2)
+	return {"hit": true, "killed": false, "was_latched": false, "enraged": true, "name": monster_name}
+
+
 func receive_cast_punt(impulse: Vector3) -> bool:
 	## Smacking a BITER with the 3rd leg KILLS it permanently for this run (with red splatter + launch)!
-	## Smacking a PATROL monster punts it flying and temporarily knocks it out of the way.
+	## Smacking a PATROL monster punts it flying and triggers ENRAGED AGGRO MODE when it recovers!
 	if _is_dead or _punted_timer > 0.0 or _respawn_timer > 0.0:
 		return false
 	_state = State.PATROL
 	_latched_body = null
 	_latch_timer = 0.0
+	_knock_timer = 0.0
+	_knock_vel = Vector3.ZERO
 	_set_body_solid(false)
 	_punt_vel = impulse.limit_length(58.0)
 	_punted_timer = 1.65
 	if is_instance_valid(_player) and _player.has_method("spawn_red_burst"):
-		_player.spawn_red_burst(global_position + Vector3(0.0, 0.3, 0.0), 10, false)
+		_player.spawn_red_burst(global_position + Vector3(0.0, 0.3, 0.0), 10, 3.8)
 	if behavior == MonsterBehavior.BITER:
 		_is_dead = true
 		_respawn_timer = 0.0
 		return true
-	_respawn_timer = 6.0
+	_aggro_timer = 7.5
+	_respawn_timer = 1.8
+	if is_instance_valid(_player) and _player.has_method("trigger_trick_callout"):
+		_player.trigger_trick_callout("PATROL ENRAGED!", 2.2)
 	return false
 
 
@@ -214,8 +302,37 @@ func _physics_process(delta: float) -> void:
 	if _respawn_timer > 0.0:
 		_respawn_timer = maxf(0.0, _respawn_timer - delta)
 		if _respawn_timer <= 0.0:
+			var keep_aggro := _aggro_timer
 			reset_monster()
+			if keep_aggro > 0.0 and behavior == MonsterBehavior.PATROL_KNOCKBACK:
+				_aggro_timer = 7.5
 		return
+
+	if _knock_timer > 0.0:
+		_knock_timer = maxf(0.0, _knock_timer - delta)
+		_knock_vel.y -= 28.0 * delta
+		var next_pos := global_position + _knock_vel * delta
+		var gy := _sample_ground_y(next_pos.x, next_pos.z, next_pos.y)
+		if next_pos.y <= gy:
+			next_pos.y = gy + 0.06
+			_knock_vel.y = maxf(0.0, -_knock_vel.y * 0.25)
+			_knock_vel.x *= 0.72
+			_knock_vel.z *= 0.72
+		if next_pos.is_finite():
+			global_position = next_pos
+		if is_instance_valid(_visual_root):
+			_visual_root.rotation.x = -0.52 * clampf(_knock_timer / 0.45, 0.0, 1.0)
+		if _knock_timer <= 0.0:
+			_knock_vel = Vector3.ZERO
+			global_position.y = _sample_ground_y(global_position.x, global_position.z, global_position.y) + 0.06
+			_set_body_solid(true)
+		return
+
+	if _aggro_timer > 0.0:
+		_aggro_timer = maxf(0.0, _aggro_timer - delta)
+		_set_enraged_flash(_aggro_timer > 0.0 and sin(_anim_time * 18.0) > 0.0)
+	elif _enraged_flash_active:
+		_set_enraged_flash(false)
 
 	if not _is_player_climbing():
 		if _state == State.LATCHED:
@@ -244,9 +361,13 @@ func _physics_process(delta: float) -> void:
 		_enforce_no_clip()
 
 	# Lively bob/wiggle animation on the visual mesh.
+	if _hit_recoil_timer > 0.0:
+		_hit_recoil_timer = maxf(0.0, _hit_recoil_timer - delta)
 	if is_instance_valid(_visual_root):
 		var spd := 12.0 if _state == State.LATCHED else (8.0 if _state == State.CHASE else 4.5)
 		_visual_root.position.y = absf(sin(_anim_time * spd + _phase)) * (0.14 if behavior == MonsterBehavior.BITER else 0.10)
+		var recoil_tilt := (_hit_recoil_timer / 0.26) * 0.55 if _hit_recoil_timer > 0.0 else 0.0
+		_visual_root.rotation.x = -recoil_tilt
 		_visual_root.rotation.z = sin(_anim_time * spd * 0.8 + _phase) * (0.18 if _state == State.LATCHED else 0.08)
 
 
@@ -324,18 +445,33 @@ func _enforce_no_clip() -> void:
 
 
 func _step_patrol_knockback(delta: float, target_body: RigidBody3D) -> void:
-	_step_patrol(delta)
+	var is_enraged := _aggro_timer > 0.0
+	if is_enraged:
+		var to_t := target_body.global_position - global_position
+		var flat_to := Vector3(to_t.x, 0.0, to_t.z)
+		if flat_to.length_squared() > 0.04:
+			var chase_dir := flat_to.normalized()
+			var next_p := global_position + chase_dir * (move_speed * 1.65 * delta)
+			next_p.y = _sample_ground_y(next_p.x, next_p.z, next_p.y)
+			if next_p.is_finite():
+				global_position = next_p
+			_face_dir(chase_dir)
+	else:
+		_step_patrol(delta)
+
 	if _cooldown_timer > 0.0:
 		return
+	var contact_range := maxf(hit_radius, _solid_radius + (0.80 if is_enraged else 0.65))
 	var dist := global_position.distance_to(target_body.global_position)
-	if dist <= maxf(hit_radius, _solid_radius + 0.65):
-		_cooldown_timer = bite_cooldown
+	if dist <= contact_range:
+		_cooldown_timer = 1.45 if is_enraged else bite_cooldown
 		var push_dir := (target_body.global_position - global_position)
 		push_dir.y = 0.0
 		if push_dir.length_squared() < 0.01:
 			push_dir = Vector3(0.0, 0.0, 1.0)
-		push_dir = (push_dir.normalized() + Vector3(0.0, 0.58, 0.35)).normalized()
-		var imp := push_dir * clampf(knockback_impulse * 1.25, 10.0, 52.0)
+		push_dir = (push_dir.normalized() + Vector3(0.0, 0.62 if is_enraged else 0.58, 0.35)).normalized()
+		var kb_mult := 1.65 if is_enraged else 1.25
+		var imp := push_dir * clampf(knockback_impulse * kb_mult, 12.0, 56.0)
 		# Apply knockback across ALL active player rigid bodies so the heavy third leg doesn't anchor them!
 		for prop in ["torso", "giant_thigh", "broken_shin", "giant_foot"]:
 			var c: Variant = _player.get(prop)
@@ -345,7 +481,42 @@ func _step_patrol_knockback(delta: float, target_body: RigidBody3D) -> void:
 					rb.sleeping = false
 					rb.apply_central_impulse(imp * (0.65 if rb != target_body else 1.0))
 		if is_instance_valid(_player) and _player.has_method("spawn_red_burst"):
-			_player.spawn_red_burst(target_body.global_position, 10, 3.2)
+			_player.spawn_red_burst(target_body.global_position, 14 if is_enraged else 10, 3.8 if is_enraged else 3.2)
+		if is_instance_valid(_player) and _player.has_method("take_hazard_damage"):
+			_player.take_hazard_damage("moving_obstacle")
+		if is_enraged and is_instance_valid(_player) and _player.has_method("trigger_trick_callout"):
+			_player.trigger_trick_callout("PATROL ENRAGED!", 1.8)
+
+
+func _set_enraged_flash(active: bool) -> void:
+	if active == _enraged_flash_active:
+		return
+	_enraged_flash_active = active
+	if not is_instance_valid(_visual_root):
+		return
+	if active:
+		if _enraged_mat == null:
+			_enraged_mat = StandardMaterial3D.new()
+			_enraged_mat.albedo_color = Color(1.0, 0.14, 0.10)
+			_enraged_mat.roughness = 0.35
+			_enraged_mat.emission_enabled = true
+			_enraged_mat.emission = Color(1.0, 0.10, 0.06)
+			_enraged_mat.emission_energy_multiplier = 2.0
+		var stack: Array[Node] = [_visual_root]
+		while not stack.is_empty():
+			var n: Node = stack.pop_back()
+			for ch in n.get_children():
+				stack.append(ch)
+			if n is MeshInstance3D:
+				var mi := n as MeshInstance3D
+				if not _orig_materials.has(mi):
+					_orig_materials[mi] = mi.material_override
+				mi.material_override = _enraged_mat
+	else:
+		for key in _orig_materials.keys():
+			if key is MeshInstance3D and is_instance_valid(key):
+				(key as MeshInstance3D).material_override = _orig_materials[key]
+		_orig_materials.clear()
 
 
 func _step_patrol(delta: float) -> void:
@@ -377,6 +548,8 @@ func _enter_latch(target_body: RigidBody3D) -> void:
 	_latch_local_offset = off
 	if is_instance_valid(_player) and _player.has_method("spawn_red_burst"):
 		_player.spawn_red_burst(global_position, 8, 2.8)
+	if is_instance_valid(_player) and _player.has_method("take_hazard_damage"):
+		_player.take_hazard_damage("biter")
 
 
 func _detach() -> void:

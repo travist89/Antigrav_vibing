@@ -1,7 +1,7 @@
 extends Node3D
 
 ## In-Engine 3D Portrait Studio Stage for the Title Screen.
-## Placed high above the gameplay world (Y = 900.0) so it never collides with levels.
+## Positioned at the active live map's world vantage point via set_world_vantage().
 ## Frames the real player model on the right 2/3 of the viewport, facing the camera,
 ## and auto-cycles Young -> Adult -> Old every 10 seconds with RNG 3rd-leg scale for Adult/Old.
 
@@ -12,6 +12,8 @@ const PLAYER_SCENE := preload("res://scenes/player/broken_leg_player.tscn")
 const PROTOTYPE_MANAGER := preload("res://scenes/player/prototypes/prototype_manager.gd")
 
 const STAGE_WORLD_OFFSET := Vector3(0.0, 0.0, 0.0)
+const PORTRAIT_CAM_OFFSET := Vector3(-1.15, 1.55, 4.15)
+const PORTRAIT_LOOK_OFFSET := Vector3(-0.78, 1.15, 0.0)
 const HIP_LOCAL_POS := Vector3(0.0, 0.82, 0.16)
 const LEG_SHOWCASE_YAW := -0.78  # Angles the giant 3rd leg out into clear camera view.
 const BASE_FACING_YAW := PI - 0.22  # Faces the character directly toward the left-offset camera.
@@ -78,14 +80,7 @@ func activate_stage(model_index: int = 1) -> void:
 
 func set_world_vantage(world_pos: Vector3) -> void:
 	position = world_pos
-	if is_instance_valid(_studio_camera):
-		_studio_camera.look_at_from_position(
-			world_pos + Vector3(-1.15, 1.55, 4.15),
-			world_pos + Vector3(-0.78, 1.15, 0.0),
-			Vector3.UP
-		)
-		if _stage_active:
-			_studio_camera.current = true
+	_update_camera_framing()
 
 
 func deactivate_stage() -> void:
@@ -206,11 +201,7 @@ func _build_camera() -> void:
 	_studio_camera.far = 1600.0
 	_studio_camera.current = false
 	add_child(_studio_camera)
-	_studio_camera.look_at_from_position(
-		position + Vector3(-1.15, 1.55, 4.15),
-		position + Vector3(-0.78, 1.15, 0.0),
-		Vector3.UP
-	)
+	_update_camera_framing()
 
 
 func _build_preview_rig() -> void:
@@ -330,21 +321,19 @@ func _apply_preview_leg_visibility_and_scale(is_visible: bool, leg_scale: float)
 
 
 func _update_camera_framing() -> void:
-	if _studio_camera == null:
+	if not is_instance_valid(_studio_camera):
+		return
+	if not is_inside_tree() or not _studio_camera.is_inside_tree():
 		return
 
-	# Pull camera slightly back when RNG leg is massive so the full comedy silhouette fits!
-	var extra_dist := 0.0
-	if _age_stage != 0:
-		extra_dist = maxf(0.0, (_leg_scale - 1.0) * 1.15)
-	var cam_pos := Vector3(-1.05 - extra_dist * 0.2, 1.98 + extra_dist * 0.14, 3.85 + extra_dist)
-	var look_target := Vector3(-0.68, 1.56, 0.0)
-	if _age_stage == 0:
-		cam_pos = Vector3(-0.88, 1.82, 3.25)
-		look_target = Vector3(-0.56, 1.48, 0.0)
-
+	# Always anchor the portrait camera to the stage's current world vantage (global_position)
+	# so Main Menu and Character Selector share the exact same close-up framing and switching
+	# models or age stages never moves the camera away from the character.
+	var stage_origin := global_position
 	_studio_camera.look_at_from_position(
-		STAGE_WORLD_OFFSET + cam_pos,
-		STAGE_WORLD_OFFSET + look_target,
+		stage_origin + PORTRAIT_CAM_OFFSET,
+		stage_origin + PORTRAIT_LOOK_OFFSET,
 		Vector3.UP
 	)
+	if _stage_active:
+		_studio_camera.current = true

@@ -35,6 +35,8 @@ var _coyote_timer: float = 0.0
 var _punt_cooldown: float = 0.0
 var _roll_cooldown: float = 0.0
 var _roll_timer: float = 0.0
+var _roll_hit_cooldown: float = 0.0
+var _last_roll_dir: float = 1.0
 var _foot_mat: PhysicsMaterial = null
 var _was_foot_grounded: bool = false
 
@@ -82,6 +84,8 @@ func _reset_state() -> void:
 	_punt_cooldown = 0.0
 	_roll_cooldown = 0.0
 	_roll_timer = 0.0
+	_roll_hit_cooldown = 0.0
+	_last_roll_dir = 1.0
 	_was_foot_grounded = false
 
 
@@ -122,6 +126,7 @@ func step_physics(player: Node3D, delta: float) -> Dictionary:
 	_punt_cooldown = maxf(0.0, _punt_cooldown - delta)
 	_roll_cooldown = maxf(0.0, _roll_cooldown - delta)
 	_roll_timer = maxf(0.0, _roll_timer - delta)
+	_roll_hit_cooldown = maxf(0.0, _roll_hit_cooldown - delta)
 
 	var torso: RigidBody3D = player.torso
 	var thigh: RigidBody3D = player.giant_thigh
@@ -164,16 +169,13 @@ func step_physics(player: Node3D, delta: float) -> Dictionary:
 	var horiz_speed := Vector2(torso.linear_velocity.x, torso.linear_velocity.z).length()
 
 	if chariot_active:
-		# Chariot mode: active forward drive + A/D lean balance torque on the Chariot!
-		player.set_torso_grip(0.20, 0.30)
+		# Chariot mode: rock-solid arcade war-chariot driving (WASD steer/drive, SPACE surge, E ram)!
+		player.set_torso_grip(0.15, 0.25)
 		var wb: Node3D = player.get_active_wheelbarrow()
 		if is_instance_valid(wb) and wb.has_method("apply_rider_control"):
 			var steer_x := Input.get_axis("move_left", "move_right")
 			var drive_z := Input.get_axis("move_back", "move_forward")
 			wb.apply_rider_control(steer_x, drive_z, cam_basis)
-		if is_moving:
-			var push := move_dir * (CHARIOT_SPEED * 6.2)
-			torso.apply_central_force(push)
 	elif is_anchoring:
 		# Cast-Anchor / Cast-Sled: slam giant foot down to brake a tumble OR surf steep slopes!
 		player.set_torso_grip(0.45, 0.9)
@@ -279,6 +281,7 @@ func step_physics(player: Node3D, delta: float) -> Dictionary:
 			roll_axis += 1.0
 		if absf(roll_axis) > 0.1:
 			_roll_timer = maxf(_roll_timer, 0.22)
+			_last_roll_dir = signf(roll_axis)
 			var cam_fwd := -cam_basis.z
 			cam_fwd.y = 0.0
 			cam_fwd = cam_fwd.normalized() if cam_fwd.length_squared() > 0.01 else Vector3.FORWARD
@@ -292,6 +295,9 @@ func step_physics(player: Node3D, delta: float) -> Dictionary:
 			thigh.apply_central_force(cam_right * (roll_axis * 16.0 * thigh.mass))
 			shin.apply_central_force(cam_right * (roll_axis * 12.0 * shin.mass))
 			foot.apply_central_force(cam_right * (roll_axis * 10.0 * foot.mass))
+
+		if _roll_timer > 0.0 and _roll_hit_cooldown <= 0.0:
+			_check_roll_crush(player, cam_basis)
 
 	# 5. Soft upright helper so torso stays readable without robbing ragdoll tumbles or Q/E rolls
 	if not is_anchoring and _roll_timer <= 0.0 and (torso_grounded or chariot_active):
@@ -442,6 +448,44 @@ func _trigger_roll_burst(player: Node3D, dir_sign: float) -> void:
 
 	_roll_cooldown = 0.45
 	_roll_timer = 0.45
+	_last_roll_dir = signf(dir_sign) if absf(dir_sign) > 0.01 else 1.0
+
+
+func _check_roll_crush(player: Node3D, cam_basis: Basis) -> void:
+	var tree := player.get_tree()
+	var torso: RigidBody3D = player.torso
+	if tree == null or not is_instance_valid(torso):
+		return
+	var roll_dir := cam_basis.x * _last_roll_dir
+	roll_dir.y = 0.0
+	roll_dir = roll_dir.normalized() if roll_dir.length_squared() > 0.01 else Vector3.RIGHT * _last_roll_dir
+
+	var any_hit := false
+	var last_hit_pos := torso.global_position
+	for m in tree.get_nodes_in_group("themed_monsters"):
+		if not (m is Node3D) or not is_instance_valid(m):
+			continue
+		var mn := m as Node3D
+		if not mn.visible:
+			continue
+		if mn.global_position.distance_to(torso.global_position) > 2.6:
+			continue
+		if not mn.has_method("take_melee_hit"):
+			continue
+		var res_var: Variant = mn.take_melee_hit(roll_dir, 1)
+		var did_hit := true
+		if res_var is Dictionary:
+			did_hit = bool((res_var as Dictionary).get("hit", true))
+		if did_hit:
+			any_hit = true
+			last_hit_pos = mn.global_position
+
+	if any_hit:
+		_roll_hit_cooldown = 0.25
+		if player.has_method("trigger_impact_crunch"):
+			player.trigger_impact_crunch(last_hit_pos, 0.85)
+		if player.has_method("trigger_trick_callout"):
+			player.trigger_trick_callout("ROLL CRUSH!", 1.5)
 
 
 func _check_cast_punt(player: Node3D, hit_pos: Vector3, foot_pos: Vector3, swing_vel: Vector3, leg_scale: float) -> void:
