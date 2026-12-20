@@ -108,9 +108,6 @@ var _auto_cycle_check: CheckButton = null
 var _cycle_speed_slider: HSlider = null
 var _cycle_speed_val_label: Label = null
 
-var _master_vol_label: Label = null
-var _master_vol_slider: HSlider = null
-var _mute_check: CheckButton = null
 var _floating_check: CheckButton = null
 
 var _weather_buttons: Array[Button] = []
@@ -243,20 +240,6 @@ func _toggle_drawer() -> void:
 	_refresh_toggle_btn()
 	if _is_open:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		_sync_audio_controls()
-
-
-func _sync_audio_controls() -> void:
-	var bus_idx: int = AudioServer.get_bus_index("Master")
-	if bus_idx < 0:
-		return
-	if _mute_check != null:
-		_mute_check.set_pressed_no_signal(AudioServer.is_bus_mute(bus_idx))
-	if _master_vol_slider != null:
-		var db: float = clampf(AudioServer.get_bus_volume_db(bus_idx), -30.0, 6.0)
-		_master_vol_slider.set_value_no_signal(db)
-		if _master_vol_label != null:
-			_master_vol_label.text = "Master Volume: %+.0f dB" % db
 
 
 func _build_styles() -> void:
@@ -1073,68 +1056,23 @@ func _build_physics_tab() -> ScrollContainer:
 # --- Tab 6: Audio & UI ---
 
 func _build_audio_ui_tab() -> ScrollContainer:
-	var tab: Dictionary = _create_tab_scroll("Audio & UI")
+	var tab: Dictionary = _create_tab_scroll("UI & Config")
 	var scroll: ScrollContainer = tab["scroll"] as ScrollContainer
 	var content: VBoxContainer = tab["content"] as VBoxContainer
 
 	var audio_card: Dictionary = _create_section_card(
 		content,
-		"Audio & Voice Packs",
-		"Adjust master gain, toggle mute, or reload custom squad oof clips."
+		"Audio (Reset for Overhaul)",
+		"All legacy audio has been removed while we record fresh sounds. See AUDIO_PLAN.md for the recording checklist."
 	)
 	var audio_body: VBoxContainer = audio_card["body"] as VBoxContainer
 
-	_master_vol_label = Label.new()
-	_master_vol_label.text = "Master Volume: +0 dB"
-	_master_vol_label.add_theme_font_size_override("font_size", 12)
-	_master_vol_label.add_theme_color_override("font_color", COL_TEXT_NORMAL)
-	audio_body.add_child(_master_vol_label)
-
-	_master_vol_slider = HSlider.new()
-	_master_vol_slider.min_value = -30.0
-	_master_vol_slider.max_value = 6.0
-	_master_vol_slider.step = 1.0
-	_master_vol_slider.value = 0.0
-	_master_vol_slider.focus_mode = Control.FOCUS_NONE
-	_master_vol_slider.value_changed.connect(func(db: float) -> void:
-		var bus_idx: int = AudioServer.get_bus_index("Master")
-		if bus_idx >= 0:
-			AudioServer.set_bus_volume_db(bus_idx, db)
-		if _master_vol_label != null:
-			_master_vol_label.text = "Master Volume: %+.0f dB" % db
-	)
-	audio_body.add_child(_master_vol_slider)
-
-	_mute_check = CheckButton.new()
-	_mute_check.text = "Mute All Audio [V]"
-	_mute_check.focus_mode = Control.FOCUS_NONE
-	_mute_check.toggled.connect(func(on: bool) -> void:
-		var bus_idx: int = AudioServer.get_bus_index("Master")
-		var sfx: Node = get_node_or_null("/root/SfxManager")
-		if sfx != null and sfx.has_method("toggle_mute"):
-			var currently_muted: bool = bus_idx >= 0 and AudioServer.is_bus_mute(bus_idx)
-			if currently_muted != on:
-				sfx.toggle_mute()
-		elif bus_idx >= 0:
-			AudioServer.set_bus_mute(bus_idx, on)
-		_set_status("Audio muted" if on else "Audio unmuted")
-	)
-	audio_body.add_child(_mute_check)
-
-	var test_voice_btn := Button.new()
-	test_voice_btn.text = "Reload & Test Voice Line [Shift+V]"
-	test_voice_btn.focus_mode = Control.FOCUS_NONE
-	_style_action_button(test_voice_btn)
-	test_voice_btn.pressed.connect(func() -> void:
-		var sfx: Node = get_node_or_null("/root/SfxManager")
-		if sfx != null:
-			if sfx.has_method("reload_voice_packs"):
-				var cnt: int = int(sfx.reload_voice_packs())
-				_set_status("Loaded %d custom voice clips!" % cnt)
-			if sfx.has_method("play_voice"):
-				sfx.play_voice("grunts", 1.0)
-	)
-	audio_body.add_child(test_voice_btn)
+	var audio_note := Label.new()
+	audio_note.text = "Status: Silent build — ready for fresh recorded SFX, dragging loops, NPCs, weather & voice lines."
+	audio_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	audio_note.add_theme_font_size_override("font_size", 12)
+	audio_note.add_theme_color_override("font_color", COL_TEXT_NORMAL)
+	audio_body.add_child(audio_note)
 
 	var ui_card: Dictionary = _create_section_card(
 		content,

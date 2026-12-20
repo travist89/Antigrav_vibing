@@ -329,12 +329,6 @@ func _trigger_greeting() -> void:
 	if first_visit:
 		mascot_greeted.emit(milestone_index, milestone_title, mascot_name, quote)
 		_apply_persona_effect()
-		var sfx := get_node_or_null("/root/SfxManager")
-		if sfx != null:
-			if sfx.has_method("play_sfx"):
-				sfx.play_sfx("summit_fanfare" if milestone_index >= 6 else "wheelbarrow_dock")
-			elif sfx.has_method("play_voice"):
-				sfx.play_voice("grunts", 0.75)
 
 
 func _apply_persona_effect() -> void:
