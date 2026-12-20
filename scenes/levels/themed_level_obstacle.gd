@@ -220,8 +220,8 @@ func _enforce_obstacle_no_clip() -> void:
 
 
 func _launch_player_geyser() -> void:
-	## Punishing geyser / steam vent / lightning / bounce launch across ALL player bodies —
-	## blasts you high into the air with sideways risk of blowing you off the climb!
+	## Exploitable Geyser Sky-Vault! Enter from the downhill side (z >= home.z - 0.35)
+	## to ride a massive UPHILL sky-vault (+25m shortcut!); hit the wrong side for a wild tumble!
 	if _hit_cooldown > 0.0 or not _is_player_climbing():
 		return
 	var torso := _get_player_torso()
@@ -230,20 +230,35 @@ func _launch_player_geyser() -> void:
 	var dist_xz := Vector2(torso.global_position.x - _home_pos.x, torso.global_position.z - _home_pos.z).length()
 	var dy := torso.global_position.y - _home_pos.y
 	if dist_xz <= maxf(zone_radius, 2.8) and dy >= -1.2 and dy <= 6.5:
-		_hit_cooldown = 0.65
-		var side_sign := 1.0 if sin(_time * 7.3 + _phase) >= 0.0 else -1.0
-		var up_mag := clampf(knock_impulse * 2.85, 48.0, 76.0)
-		var side_mag := clampf(knock_impulse * 1.25, 18.0, 32.0)
-		var back_mag := clampf(knock_impulse * 0.90, 12.0, 24.0)
-		for rb in _get_all_player_bodies():
-			var mass_scale := clampf(rb.mass / 3.8, 0.75, 1.55)
-			var imp := Vector3(side_sign * side_mag, up_mag, back_mag) * mass_scale
-			if imp.is_finite():
-				rb.sleeping = false
-				rb.apply_central_impulse(imp)
-			var spin := Vector3(side_sign * 13.0, 9.5, -side_sign * 12.0) * mass_scale
-			if spin.is_finite():
-				rb.apply_torque_impulse(spin)
+		_hit_cooldown = 0.72
+		var entered_downhill := torso.global_position.z >= _home_pos.z - 0.35
+		if entered_downhill:
+			var up_mag := clampf(knock_impulse * 2.55, 42.0, 66.0)
+			var fwd_mag := clampf(knock_impulse * 1.45, 22.0, 38.0)
+			for rb in _get_all_player_bodies():
+				var mass_scale := clampf(rb.mass / 3.8, 0.78, 1.45)
+				var imp := Vector3(0.0, up_mag, -fwd_mag) * mass_scale
+				if imp.is_finite():
+					rb.sleeping = false
+					rb.apply_central_impulse(imp)
+			if _player.has_method("trigger_trick_callout"):
+				_player.trigger_trick_callout("GEYSER SKY-VAULT!", 1.7)
+			if _player.has_method("trigger_impact_crunch"):
+				_player.trigger_impact_crunch(_home_pos, 0.8)
+		else:
+			var side_sign := 1.0 if sin(_time * 7.3 + _phase) >= 0.0 else -1.0
+			var up_mag := clampf(knock_impulse * 2.75, 46.0, 72.0)
+			var side_mag := clampf(knock_impulse * 1.15, 16.0, 30.0)
+			var back_mag := clampf(knock_impulse * 0.85, 12.0, 22.0)
+			for rb in _get_all_player_bodies():
+				var mass_scale := clampf(rb.mass / 3.8, 0.75, 1.55)
+				var imp := Vector3(side_sign * side_mag, up_mag, back_mag) * mass_scale
+				if imp.is_finite():
+					rb.sleeping = false
+					rb.apply_central_impulse(imp)
+				var spin := Vector3(side_sign * 13.0, 9.5, -side_sign * 12.0) * mass_scale
+				if spin.is_finite():
+					rb.apply_torque_impulse(spin)
 
 
 func _check_knock_player(dir: Vector3, center: Vector3 = _home_pos) -> void:
@@ -254,19 +269,27 @@ func _check_knock_player(dir: Vector3, center: Vector3 = _home_pos) -> void:
 		return
 	if torso.global_position.distance_to(center) <= zone_radius:
 		_hit_cooldown = 0.75
-		var base_imp := dir.normalized() * clampf(knock_impulse * 1.45, 12.0, 48.0)
+		# Big Yeetus! If player approaches a sweeper from downhill, timing the swing launches them UPHILL!
+		var launch_dir := dir.normalized()
+		var yeetus_boost := kind == ObstacleKind.SWEEPER_BAR and torso.global_position.z > center.z + 0.15
+		if yeetus_boost:
+			launch_dir = Vector3(launch_dir.x * 0.35, 0.68, -0.75).normalized()
+		var base_imp := launch_dir * clampf(knock_impulse * (1.75 if yeetus_boost else 1.40), 14.0, 52.0)
 		for rb in _get_all_player_bodies():
 			var mass_scale := clampf(rb.mass / 3.8, 0.7, 1.35)
 			var imp := base_imp * mass_scale
 			if imp.is_finite():
 				rb.sleeping = false
 				rb.apply_central_impulse(imp)
+		if yeetus_boost and _player.has_method("trigger_trick_callout"):
+			_player.trigger_trick_callout("BIG YEETUS VAULT!", 1.65)
+			if _player.has_method("trigger_impact_crunch"):
+				_player.trigger_impact_crunch(center, 0.8)
 
 
 func _apply_punishing_wind_vortex() -> void:
-	## Punishing twister / dust devil / blizzard gust / reverse conveyor across ALL player bodies!
-	## Swirling vortices (lateral push_direction) lift the player UPWARD and fling them sideways,
-	## creating real danger of being blown right off the climb.
+	## Risk/Reward Wind & Twister! Center = punishing vortex/headwind;
+	## riding the narrow outer slipstream edge (dist > 58% radius) grants an UPHILL TAILWIND BOOST!
 	if not _is_player_climbing():
 		return
 	var torso := _get_player_torso()
@@ -276,12 +299,17 @@ func _apply_punishing_wind_vortex() -> void:
 	var dist_xz := Vector2(to_p.x, to_p.z).length()
 	var effective_r := maxf(zone_radius * 1.85, 4.5)
 	if dist_xz <= effective_r and to_p.y >= -2.0 and to_p.y <= 14.0:
+		var in_tailwind_lane := dist_xz >= effective_r * 0.62
 		var is_twister := absf(push_direction.x) > 0.30
 		var proximity := clampf(1.0 - (dist_xz / effective_r) * 0.45, 0.45, 1.0)
 		for rb in _get_all_player_bodies():
 			rb.sleeping = false
 			var mass_scale := clampf(rb.mass / 3.8, 0.75, 1.55)
-			if is_twister:
+			if in_tailwind_lane:
+				var boost_f := Vector3(0.0, 26.0, -clampf(push_force * 1.45, 65.0, 145.0)) * mass_scale
+				if boost_f.is_finite():
+					rb.apply_central_force(boost_f.limit_length(185.0))
+			elif is_twister:
 				# Swirling upward tornado lift + violent sideways blow-off force!
 				var swirl_dir := Vector3(-to_p.z, 0.0, to_p.x)
 				swirl_dir = swirl_dir.normalized() if swirl_dir.length_squared() > 0.01 else Vector3.RIGHT
