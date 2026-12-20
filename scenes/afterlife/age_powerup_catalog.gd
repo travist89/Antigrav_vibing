@@ -66,10 +66,10 @@ const ADULT_POWERUPS: Array[Dictionary] = [
 		"color": Color(0.34, 0.96, 0.62),
 	},
 	{
-		"id": "chariot_master",
+		"id": "iron_foot_grip",
 		"age": 1,
-		"name": "CHARIOT MASTER",
-		"short_desc": "+35% Chariot Speed & 2x Balance",
+		"name": "Iron Foot-Grip",
+		"short_desc": "RMB 3rd-leg grab holds onto any ledge with unbreakable grip & stronger slingshot!",
 		"color": Color(1.0, 0.82, 0.22),
 	},
 	{

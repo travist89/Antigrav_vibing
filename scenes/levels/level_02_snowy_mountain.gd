@@ -66,7 +66,7 @@ func _build_level() -> void:
 					"RADICAL CLIMB, DUDE! EVEN THE MOUNTAIN GOATS ARE TAKING NOTES!",
 					"KEEP MOVING UP 2. FROSTBITE PEAK (SNOWY MOUNTAIN)!",
 					"SISYPHUS NEVER QUIT — AND NEITHER WILL YOU!",
-					"FRESH WHEELBARROW AT CAMP — LOAD THAT FROSTED MONOLITH!",
+					"HOT COCOA AT BASE CAMP — KEEP HEAVING THAT FROSTED MONOLITH!",
 				],
 			},
 			{
@@ -794,6 +794,27 @@ func _add_snowy_pine(
 	add_pine_tier(tree, Vector3(0.0, 5.66 * qs, 0.0), 0.04 * qs, 0.86 * qs, 1.08 * qs, snow_cap_mat, 7, Vector3(0.0, 48.0, 0.0), "snow")
 
 
+func _nudge_z_outside_chasms(raw_z: float, pad: float = 6.0) -> float:
+	var z_min := Z_START - 0.945 * total_length
+	var z_max := Z_START - 0.045 * total_length
+	var res := clampf(raw_z, z_min, z_max)
+	for _pass in range(4):
+		var shifted := false
+		for ch in _planned_chasms:
+			var lo := float(ch["z_end"]) - pad
+			var hi := float(ch["z_start"]) + pad
+			if res >= lo and res <= hi:
+				var dist_lo := absf(res - lo)
+				var dist_hi := absf(hi - res)
+				res = (hi + 1.5) if (dist_hi <= dist_lo) else (lo - 1.5)
+				res = clampf(res, z_min, z_max)
+				shifted = true
+				break
+		if not shifted:
+			break
+	return res
+
+
 func _populate_level_hazards(_parent: Node3D) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2501
@@ -823,7 +844,7 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 	var ice_wall_col := Color(0.76, 0.93, 1.0)
 	var ice_crack_col := Color(0.18, 0.94, 1.0)
 	for w_idx in range(ice_wall_ts.size()):
-		var wz: float = clampf(Z_START - ice_wall_ts[w_idx] * total_length, z_min, z_max)
+		var wz: float = _nudge_z_outside_chasms(Z_START - ice_wall_ts[w_idx] * total_length, 6.0)
 		var wsp := sample_spine(wz)
 		var whw := float(wsp["half_width"])
 		var wx := float(wsp["x"])
@@ -842,39 +863,41 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 			_terrain_toys.append(wall)
 		used_obs_zs.append(wz)
 		# Preceding ED Pill (Size-Up 3rd leg!) downhill (+Z) so the player can smash straight through
-		var pill_z := wz + 9.2
+		var pill_z := _nudge_z_outside_chasms(wz + 9.2, 6.0)
 		spawn_ed_pill(pill_z, 0.0)
 		used_obs_zs.append(pill_z)
 		if w_idx == 0:
-			var sign_z := wz + 12.6
+			var sign_z := _nudge_z_outside_chasms(wz + 12.6, 6.0)
 			var ssp := sample_spine(sign_z)
 			var shw := float(ssp["half_width"])
+			var sx := float(ssp["x"]) + shw - 0.9
 			spawn_sign(
 				_course_root,
-				Vector3(float(ssp["x"]) + shw - 0.9, float(ssp["y"]), sign_z),
+				Vector3(sx, sample_surface_y(sx, sign_z), sign_z),
 				"GLACIAL ICE-WALL AHEAD!\nPOP THE ED PILL & SMASH THROUGH!",
 				-18.0
 			)
 
 	# 0B. Cycle 5 Adult Technical Set-Piece: Narrow Ice-Ridge Blizzard Squeeze + Wank It + Cast-Anchor SHIFT Tip!
-	var squeeze_z: float = clampf(Z_START - 0.45 * total_length, z_min, z_max)
+	var squeeze_z: float = _nudge_z_outside_chasms(Z_START - 0.45 * total_length, 12.0)
 	_build_ice_ridge_blizzard_squeeze(squeeze_z)
 	used_obs_zs.append(squeeze_z)
 	used_obs_zs.append(squeeze_z - 5.8)
-	var wank_z := squeeze_z + 9.2
+	var wank_z := _nudge_z_outside_chasms(squeeze_z + 9.2, 6.0)
 	spawn_wank_it(wank_z, 0.0)
 	used_obs_zs.append(wank_z)
-	var tip_z := squeeze_z + 12.6
+	var tip_z := _nudge_z_outside_chasms(squeeze_z + 12.6, 6.0)
 	var tsp := sample_spine(tip_z)
 	var thw := float(tsp["half_width"])
+	var tx := float(tsp["x"]) - thw + 0.9
 	spawn_sign(
 		_course_root,
-		Vector3(float(tsp["x"]) - thw + 0.9, float(tsp["y"]), tip_z),
+		Vector3(tx, sample_surface_y(tx, tip_z), tip_z),
 		"ICE-RIDGE BLIZZARD SQUEEZE!\nGRAB WANK IT TO SHRINK!\nHOLD [SHIFT] TO ANCHOR IN GUSTS!",
 		18.0
 	)
 	# Extra upper-mountain Wank It pickup before the Death Zone gusts
-	var upper_wank_z: float = clampf(Z_START - 0.72 * total_length, z_min, z_max)
+	var upper_wank_z: float = _nudge_z_outside_chasms(Z_START - 0.72 * total_length, 6.0)
 	spawn_wank_it(upper_wank_z, 0.0)
 
 	# 0C. Cycle 5 Exhilarating Avalanche Updraft Geysers (GEYSER_BOUNCE, kind = 2) to vault past icy hazards!
@@ -891,12 +914,13 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 			"zone_radius": 2.85,
 		})
 		if g_idx == 0:
-			var gsign_z := gz + 7.5
+			var gsign_z := _nudge_z_outside_chasms(gz + 7.5, 6.0)
 			var gsp := sample_spine(gsign_z)
 			var ghw := float(gsp["half_width"])
+			var gsx := float(gsp["x"]) - ghw + 0.9
 			spawn_sign(
 				_course_root,
-				Vector3(float(gsp["x"]) - ghw + 0.9, float(gsp["y"]), gsign_z),
+				Vector3(gsx, sample_surface_y(gsx, gsign_z), gsign_z),
 				"AVALANCHE UPDRAFT GEYSERS!\nHIT FROM DOWNHILL TO SKY-VAULT!",
 				18.0
 			)
@@ -934,18 +958,17 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 			"cooldown": 2.4,
 		})
 
-	# 3. 12 Alpine Blizzard Wind Gusts with spinning snow-vortex visuals (WIND_CONVEYOR)
+	# 3. 12 Alpine Blizzard Vortexes launching climbers sky-high (GEYSER_BOUNCE, kind = 2)
 	var wind_ts: Array[float] = progressive_ts(12, 0.07, 0.93, 1.7, 2301)
 	for idx in range(wind_ts.size()):
 		var gz: float = float(place_spaced_obs_z.call(Z_START - wind_ts[idx] * total_length))
 		var dir_sign: float = (1.0 if idx % 2 == 0 else -1.0)
 		var x_off: float = -dir_sign * rng.randf_range(0.18, 0.85) * max_x
 		spawn_themed_obstacle(gz, x_off, _build_blizzard_vortex_visual(), {
-			"kind": 3,
-			"speed": 3.2 + float(idx % 3) * 0.22,
+			"kind": 2,
+			"burst_interval": 2.25 + float(idx % 3) * 0.2,
 			"zone_radius": 3.1,
-			"push_direction": Vector3(dir_sign, 0.08, 0.32),
-			"push_force": 56.0,
+			"knock_impulse": 28.0 + float(idx % 3) * 2.0,
 		})
 		if difficulty_at_z(gz) > 0.6:
 			upper_obs_anchors.append(Vector2(gz, x_off))

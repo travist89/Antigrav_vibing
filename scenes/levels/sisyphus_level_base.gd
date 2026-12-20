@@ -22,7 +22,7 @@ const MilestoneMascotScript := preload("res://scenes/levels/milestone_mascot.gd"
 @export var path_half_width: float = 6.2
 @export var ground_friction: float = 0.88
 @export var enable_rolling_hazards: bool = true
-@export var enable_slip_zones: bool = true
+@export var enable_slip_zones: bool = false
 @export var enable_off_path_death: bool = true
 @export var off_path_margin: float = 0.95
 @export var fall_depth_margin: float = 3.2
@@ -358,17 +358,10 @@ func build_long_hill(cfg: Dictionary) -> void:
 	# 1b. Precompute smooth hill spine with flattened rest terraces at each milestone!
 	_compute_spine()
 
-	# 2. Build StartPad (identical coordinates to Egypt StartPad) + StartWheelbarrow + opening sign.
+	# 2. Build StartPad (identical coordinates to Egypt StartPad) + opening sign.
 	var pad_color: Color = cfg.get("pad_color", cfg.get("path_color", Color(0.55, 0.54, 0.52)))
 	var pad_mat := make_mat(pad_color, float(cfg.get("roughness", 0.88)), float(cfg.get("metallic", 0.0)))
 	add_box(_course_root, Vector3(0.0, -1.0, 1.0), Vector3(path_half_width * 2.0 + 3.0, 2.0, 12.0), pad_mat, Vector3.ZERO, true)
-
-	var start_wb := WHEELBARROW_SCENE.instantiate() as Node3D
-	if start_wb != null:
-		start_wb.name = "StartWheelbarrow"
-		start_wb.position = Vector3(-2.8, 0.02, 1.6)
-		_course_root.add_child(start_wb)
-		_wheelbarrows.append(start_wb)
 
 	var opening_sign := str(cfg.get("opening_sign", "LONG WAY UP!\nDRAG THAT LEG!"))
 	spawn_sign(_course_root, Vector3(path_half_width - 1.2, 0.0, -3.2), opening_sign, -16.0)
@@ -402,14 +395,6 @@ func build_long_hill(cfg: Dictionary) -> void:
 		var mascot_pos := pos + Vector3(-side * (path_half_width - 1.65), 0.0, 0.4)
 		_spawn_milestone_mascot(i + 1, title, mascot_pos, mascot_name, mascot_quote, cheers, mascot_accent, mascot_bubble_h)
 
-		# Checkpoint wheelbarrows on milestones 2 & 4 so you can re-equip mid-climb!
-		if i == 1 or i == 3:
-			var wb := WHEELBARROW_SCENE.instantiate() as Node3D
-			if wb != null:
-				wb.position = pos + Vector3(side * 1.8, 0.14, -1.6)
-				_course_root.add_child(wb)
-				_wheelbarrows.append(wb)
-
 		_build_milestone_landmark(i + 1, title, pos, _props_root)
 		_milestone_records.append({
 			"index": i + 1,
@@ -429,20 +414,13 @@ func build_long_hill(cfg: Dictionary) -> void:
 		"progress": 1.0,
 	})
 
-	# 6. Spawn standard slope hazards (boulders & slip zones).
+	# 6. Spawn standard slope hazards (boulders).
 	if enable_rolling_hazards:
 		var boulder_ts: Array = cfg.get("boulder_ts", [0.22, 0.40, 0.58, 0.76, 0.91])
 		for idx_b in range(boulder_ts.size()):
 			var bt := float(boulder_ts[idx_b])
 			var bz := Z_START - bt * total_length
 			spawn_rolling_boulder_spawner(bz, lerpf(6.5, 4.0, bt), 2 if bt < 0.5 else 3)
-
-	if enable_slip_zones:
-		var slip_ts: Array = cfg.get("slip_ts", [0.20, 0.38, 0.56, 0.74, 0.89])
-		for st_var in slip_ts:
-			var st := float(st_var)
-			var sz := Z_START - st * total_length
-			spawn_slip_zone(sz, lerpf(22.0, 32.0, st))
 
 	# 7. Populate subclass scenic world, strategic terrain toys, bespoke obstacles & ambiance!
 	_populate_level_scenery(_props_root)
@@ -940,12 +918,44 @@ func _on_summit_area_body_entered(body: Node3D) -> void:
 
 # --- Reusable Spawners & Primitives for All 10 Level Subclasses ---
 
+func nudge_z_clear_of_chasms(z: float, clearance_m: float = 5.5) -> float:
+	## Ensures a world Z coordinate is shifted cleanly onto solid ground outside any planned chasm gap.
+	if _planned_chasms.is_empty():
+		return z
+	var out_z := z
+	var min_z := Z_START - total_length + 3.0
+	var max_z := Z_START - 2.0
+	for _pass in range(2):
+		var shifted := false
+		for ch in _planned_chasms:
+			var z_a := float(ch.get("z_start", 0.0))
+			var z_b := float(ch.get("z_end", 0.0))
+			var z_hi := maxf(z_a, z_b) + clearance_m
+			var z_lo := minf(z_a, z_b) - clearance_m
+			if out_z <= z_hi and out_z >= z_lo:
+				if absf(z_hi - out_z) <= absf(out_z - z_lo):
+					out_z = z_hi + 0.5
+				else:
+					out_z = z_lo - 0.5
+				out_z = clampf(out_z, min_z, max_z)
+				shifted = true
+		if not shifted:
+			break
+	return out_z
+
+
 func spawn_sign(parent: Node3D, pos: Vector3, text: String, yaw_deg: float) -> Node3D:
 	var sign_node := FUNNY_SIGN_SCENE.instantiate() as Node3D
 	if sign_node == null:
 		return null
-	var grounded_y := sample_surface_y(pos.x, pos.z) - 0.08
-	sign_node.position = Vector3(pos.x, grounded_y, pos.z)
+	var safe_z := nudge_z_clear_of_chasms(pos.z, 5.5)
+	var safe_x := pos.x
+	if not is_equal_approx(safe_z, pos.z):
+		var old_sp := sample_spine(pos.z)
+		var new_sp := sample_spine(safe_z)
+		safe_x = float(new_sp["x"]) + (pos.x - float(old_sp["x"]))
+	var grounded_y := sample_surface_y(safe_x, safe_z) - 0.08
+	sign_node.position = Vector3(safe_x, grounded_y, safe_z)
 	sign_node.rotation_degrees = Vector3(0.0, yaw_deg, 0.0)
 	if "sign_text" in sign_node:
 		sign_node.sign_text = text
@@ -1044,6 +1054,7 @@ func _scale_obstacle_cfg(cfg: Dictionary, z: float) -> Dictionary:
 
 
 func spawn_themed_biter(z: float, x_offset: float, visual: Node3D, cfg: Dictionary = {}) -> Node3D:
+	z = nudge_z_clear_of_chasms(z, 5.5)
 	var sp := sample_spine(z)
 	var hw := float(sp["half_width"])
 	var final_z := z
@@ -1054,7 +1065,7 @@ func spawn_themed_biter(z: float, x_offset: float, visual: Node3D, cfg: Dictiona
 			if is_instance_valid(visual):
 				visual.queue_free()
 			return null
-		final_z = float(res["z"])
+		final_z = nudge_z_clear_of_chasms(float(res["z"]), 5.5)
 		final_ox = float(res["x_offset"])
 		sp = sample_spine(final_z)
 	var wx := float(sp["x"]) + final_ox
@@ -1071,6 +1082,7 @@ func spawn_themed_biter(z: float, x_offset: float, visual: Node3D, cfg: Dictiona
 
 
 func spawn_themed_patrol(z: float, x_offset: float, visual: Node3D, cfg: Dictionary = {}) -> Node3D:
+	z = nudge_z_clear_of_chasms(z, 5.5)
 	var sp := sample_spine(z)
 	var hw := float(sp["half_width"])
 	var final_z := z
@@ -1081,7 +1093,7 @@ func spawn_themed_patrol(z: float, x_offset: float, visual: Node3D, cfg: Diction
 			if is_instance_valid(visual):
 				visual.queue_free()
 			return null
-		final_z = float(res["z"])
+		final_z = nudge_z_clear_of_chasms(float(res["z"]), 5.5)
 		final_ox = float(res["x_offset"])
 		sp = sample_spine(final_z)
 	var wx := float(sp["x"]) + final_ox
@@ -1098,6 +1110,7 @@ func spawn_themed_patrol(z: float, x_offset: float, visual: Node3D, cfg: Diction
 
 
 func spawn_themed_obstacle(z: float, x_offset: float, visual: Node3D, cfg: Dictionary = {}) -> Node3D:
+	z = nudge_z_clear_of_chasms(z, 5.5)
 	var sp := sample_spine(z)
 	var hw := float(sp["half_width"])
 	var final_z := z
@@ -1109,7 +1122,7 @@ func spawn_themed_obstacle(z: float, x_offset: float, visual: Node3D, cfg: Dicti
 			if is_instance_valid(visual):
 				visual.queue_free()
 			return null
-		final_z = float(res["z"])
+		final_z = nudge_z_clear_of_chasms(float(res["z"]), 5.5)
 		final_ox = float(res["x_offset"])
 		sp = sample_spine(final_z)
 	var wx := float(sp["x"]) + final_ox
@@ -1151,7 +1164,6 @@ func _build_strategic_set_pieces(cfg: Dictionary) -> void:
 		return
 	var accent: Color = cfg.get("mascot_accent", Color(1.0, 0.82, 0.24))
 	var stone_col: Color = cfg.get("shoulder_color", Color(0.45, 0.44, 0.42))
-	var path_col: Color = cfg.get("path_color", Color(0.54, 0.52, 0.49))
 
 	# 1. Chasm takeoff warning rims + Vitality Size-Up Elixirs (no auto-launch pads — pure skill vaulting & ledge-hooking!)
 	var rim_mat := make_mat(accent, 0.25, 0.4, accent, 1.4)
@@ -1163,23 +1175,26 @@ func _build_strategic_set_pieces(cfg: Dictionary) -> void:
 			var hw := float(sp["half_width"])
 			add_beveled_box(_course_root, Vector3(float(sp["x"]), float(sp["y"]) + 0.12, z_lip), Vector3(hw * 1.85, 0.22, 0.55), rim_mat, Vector3.ZERO, 0.05, "metal")
 		if bool(ch.get("needs_elixir", false)) or _level_age_stage == 2:
-			var ez := z_takeoff + 6.8
+			var ez := nudge_z_clear_of_chasms(z_takeoff + 6.8, 5.5)
 			var esp := sample_spine(ez)
-			var elixir := LevelTerrainToys.spawn_size_elixir(_hazards_root, Vector3(float(esp["x"]), float(esp["y"]), ez), 1.72, 16.0, _player_node)
+			var ex := float(esp["x"])
+			var ey := sample_surface_y(ex, ez)
+			var elixir := LevelTerrainToys.spawn_size_elixir(_hazards_root, Vector3(ex, ey, ez), 1.72, 16.0, _player_node)
 			if is_instance_valid(elixir):
 				_terrain_toys.append(elixir)
 
 	# 2. Breakable Cracked Shortcut Walls (with guaranteed Size-Up Elixir before them whenever needed!)
 	var walls: Array[Dictionary] = _blueprint.plan_breakable_walls(1 if _level_age_stage == 0 else 2)
 	for w in walls:
-		var wz: float = float(w["z"])
+		var wz: float = nudge_z_clear_of_chasms(float(w["z"]), 5.5)
 		var wsp := sample_spine(wz)
 		var whw := float(wsp["half_width"])
 		var w_width := (whw * 1.85) if bool(w.get("blocks_full_width", true)) else (whw * 1.05)
 		var wx_off := 0.0 if bool(w.get("blocks_full_width", true)) else (-whw * 0.35)
+		var wall_x := float(wsp["x"]) + wx_off
 		var wall := LevelTerrainToys.spawn_breakable_wall(
 			_hazards_root,
-			Vector3(float(wsp["x"]) + wx_off, float(wsp["y"]), wz),
+			Vector3(wall_x, sample_surface_y(wall_x, wz), wz),
 			w_width,
 			3.8,
 			stone_col,
@@ -1189,38 +1204,15 @@ func _build_strategic_set_pieces(cfg: Dictionary) -> void:
 		if is_instance_valid(wall):
 			_terrain_toys.append(wall)
 		if bool(w.get("needs_elixir", false)):
-			var ez: float = float(w.get("elixir_z", wz + 8.5))
+			var ez: float = nudge_z_clear_of_chasms(float(w.get("elixir_z", wz + 8.5)), 5.5)
 			var esp := sample_spine(ez)
-			var elixir := LevelTerrainToys.spawn_size_elixir(_hazards_root, Vector3(float(esp["x"]), float(esp["y"]), ez), 1.72, 16.0, _player_node)
+			var ex := float(esp["x"])
+			var ey := sample_surface_y(ex, ez)
+			var elixir := LevelTerrainToys.spawn_size_elixir(_hazards_root, Vector3(ex, ey, ez), 1.72, 16.0, _player_node)
 			if is_instance_valid(elixir):
 				_terrain_toys.append(elixir)
 
-	# 3. Elevated Parallel Shortcut Catwalks (registered as safe zones so taking shortcuts never kills you!)
-	var catwalks: Array[Dictionary] = _blueprint.plan_shortcut_catwalks(2)
-	for cw in catwalks:
-		var side: float = float(cw["side"])
-		var z0: float = float(cw["z_start"])
-		var z1: float = float(cw["z_end"])
-		var width: float = float(cw["width"])
-		var elev: float = float(cw.get("elevation_m", 0.55))
-		var pts: Array[Vector3] = []
-		var steps := 7
-		for s in range(steps + 1):
-			var u := float(s) / float(steps)
-			var zz := lerpf(z0, z1, u)
-			var sp := sample_spine(zz)
-			var hw := float(sp["half_width"])
-			# Blend smoothly out onto the side shortcut and back onto the main path!
-			var arch_out := sin(u * PI)
-			var lat := side * (hw + 1.8 * arch_out)
-			pts.append(Vector3(float(sp["x"]) + lat, float(sp["y"]) + elev * arch_out, zz))
-		var cw_res: Dictionary = LevelTerrainToys.spawn_shortcut_catwalk(_course_root, pts, width, path_col.lightened(0.10), accent)
-		var boxes: Array = cw_res.get("safe_boxes", [])
-		for b in boxes:
-			if b is AABB:
-				_shortcut_safe_boxes.append(b as AABB)
-
-	# 4. Strategic "Wank It" Size-Down pickups before Squeeze Gauntlet sections (Adult & Old)!
+	# 3. Strategic "Wank It" Size-Down pickups before Squeeze Gauntlet sections (Adult & Old)!
 	if _level_age_stage != 0 and _blueprint != null:
 		var secs: Array = _blueprint.get("_sections") if _blueprint.get("_sections") != null else []
 		for sec in secs:
@@ -1233,6 +1225,7 @@ func spawn_ed_pill(z: float, x_offset: float = 0.0, target_scale: float = 1.72, 
 	## Places a glowing 3D "ED Pill" (Size-Up) pickup grounded cleanly on the hill.
 	if _level_age_stage == 0:
 		return null
+	z = nudge_z_clear_of_chasms(z, 5.5)
 	var sp := sample_spine(z)
 	var hw := float(sp["half_width"])
 	var ox := clampf(x_offset, -hw + 1.2, hw - 1.2)
@@ -1248,6 +1241,7 @@ func spawn_wank_it(z: float, x_offset: float = 0.0, target_scale: float = 0.48, 
 	## Places a glowing 3D "Wank It" (Size-Down open hand) pickup grounded cleanly on the hill.
 	if _level_age_stage == 0:
 		return null
+	z = nudge_z_clear_of_chasms(z, 5.5)
 	var sp := sample_spine(z)
 	var hw := float(sp["half_width"])
 	var ox := clampf(x_offset, -hw + 1.2, hw - 1.2)
@@ -1352,24 +1346,9 @@ func spawn_rolling_boulder_spawner(z: float, interval: float = 5.2, max_boulders
 	return spawner
 
 
-func spawn_slip_zone(z: float, slide_force: float = 26.0) -> Node3D:
-	var sp := sample_spine(z)
-	var up_n: Vector3 = (sp["normal"] as Vector3).normalized()
-	var fwd_down := -(sp["forward"] as Vector3).normalized()
-	var right_n := up_n.cross(fwd_down).normalized()
-	if right_n.length_squared() < 0.01:
-		right_n = Vector3.RIGHT
-	fwd_down = right_n.cross(up_n).normalized()
-
-	var slip := SLIP_ZONE_SCENE.instantiate() as Node3D
-	if slip == null:
-		return null
-	slip.transform = Transform3D(Basis(right_n, up_n, fwd_down), Vector3(float(sp["x"]), float(sp["y"]) + 0.06, z))
-	slip.scale.x = clampf((float(sp["half_width"]) * 1.35) / 7.5, 0.7, 1.35)
-	if "slide_force" in slip:
-		slip.slide_force = slide_force
-	_hazards_root.add_child(slip)
-	return slip
+func spawn_slip_zone(_z: float, _slide_force: float = 26.0) -> Node3D:
+	# Blue slip/ice rectangles are disabled across all levels.
+	return null
 
 
 const SkyboxLoader = preload("res://scenes/scenery/skybox_loader.gd")

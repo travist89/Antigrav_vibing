@@ -697,6 +697,27 @@ func _resolve_spaced_z(target_z: float, placed_zs: Array[float], min_gap: float)
 	return cand
 
 
+func _nudge_z_outside_chasms(raw_z: float, pad: float = 6.0) -> float:
+	var z_min := Z_START - 0.945 * total_length
+	var z_max := Z_START - 0.045 * total_length
+	var res := clampf(raw_z, z_min, z_max)
+	for _pass in range(4):
+		var shifted := false
+		for ch in _planned_chasms:
+			var lo := float(ch["z_end"]) - pad
+			var hi := float(ch["z_start"]) + pad
+			if res >= lo and res <= hi:
+				var dist_lo := absf(res - lo)
+				var dist_hi := absf(hi - res)
+				res = (hi + 1.5) if (dist_hi <= dist_lo) else (lo - 1.5)
+				res = clampf(res, z_min, z_max)
+				shifted = true
+				break
+		if not shifted:
+			break
+	return res
+
+
 func _populate_level_hazards(_parent: Node3D) -> void:
 	var x_max := maxf(1.5, path_half_width - 1.3)
 	var rng := RandomNumberGenerator.new()
@@ -715,7 +736,7 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 	var martian_orange_crack := Color(1.0, 0.46, 0.12)
 	for b_idx in range(bulkhead_specs.size()):
 		var spec: Dictionary = bulkhead_specs[b_idx]
-		var wz := Z_START - float(spec["t"]) * total_length
+		var wz := _nudge_z_outside_chasms(Z_START - float(spec["t"]) * total_length, 6.0)
 		var wsp := sample_spine(wz)
 		var whw := float(wsp["half_width"])
 		var wcx := float(wsp["x"])
@@ -733,10 +754,10 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 			_terrain_toys.append(wall)
 		placed_obstacle_zs.append(wz)
 		# ED Pill positioned ahead for a full-momentum low-gravity Martian sprint-smash
-		var pill_z := wz + float(spec["pill_dz"])
+		var pill_z := _nudge_z_outside_chasms(wz + float(spec["pill_dz"]), 6.0)
 		spawn_ed_pill(pill_z, float(spec["pill_ox"]), 1.80, 18.0)
 		placed_obstacle_zs.append(pill_z)
-		var sign_z := pill_z + 4.5
+		var sign_z := _nudge_z_outside_chasms(pill_z + 4.5, 6.0)
 		var ssp := sample_spine(sign_z)
 		var sign_side := 1.0 if (b_idx % 2 == 0) else -1.0
 		var sign_x := float(ssp["x"]) + sign_side * (float(ssp["half_width"]) - 0.8)
@@ -745,9 +766,10 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 	# B. Dust-Devil Thermal Vault Chain (low-gravity updraft bounce chains!)
 	var chain_ts: Array[float] = [0.23, 0.252, 0.274, 0.296, 0.56, 0.585]
 	var chain_start_z := Z_START - 0.23 * total_length
-	spawn_ed_pill(chain_start_z + 9.5, 0.0, 1.76, 18.0)
-	placed_obstacle_zs.append(chain_start_z + 9.5)
-	var chain_sign_z := chain_start_z + 14.0
+	var chain_pill_z := _nudge_z_outside_chasms(chain_start_z + 9.5, 6.0)
+	spawn_ed_pill(chain_pill_z, 0.0, 1.76, 18.0)
+	placed_obstacle_zs.append(chain_pill_z)
+	var chain_sign_z := _nudge_z_outside_chasms(chain_start_z + 14.0, 6.0)
 	var csp := sample_spine(chain_sign_z)
 	var cx_sign := float(csp["x"]) - (float(csp["half_width"]) - 0.8)
 	spawn_sign(
@@ -769,11 +791,11 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 		})
 
 	# C. Narrow Canyon Rover Squeeze (t = 0.63) preceded by a Wank It pickup!
-	var squeeze_z := Z_START - 0.63 * total_length
-	var wank_z := squeeze_z + 13.5
+	var squeeze_z := _nudge_z_outside_chasms(Z_START - 0.63 * total_length, 12.5)
+	var wank_z := _nudge_z_outside_chasms(squeeze_z + 13.5, 6.0)
 	spawn_wank_it(wank_z, 0.0, 0.46, 16.0)
 	placed_obstacle_zs.append(wank_z)
-	var sq_sign_z := wank_z + 4.5
+	var sq_sign_z := _nudge_z_outside_chasms(wank_z + 4.5, 6.0)
 	var sq_sp := sample_spine(sq_sign_z)
 	var sq_sign_x := float(sq_sp["x"]) + (float(sq_sp["half_width"]) - 0.8)
 	spawn_sign(
@@ -815,7 +837,7 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 			"cooldown": 2.4,
 		})
 
-	# 3. 12 Swirling Martian Dust Devils (WIND_CONVEYOR, kind = 3) shoving climbers sideways!
+	# 3. 12 Swirling Martian Dust Devils launching climbers sky-high (GEYSER_BOUNCE, kind = 2)!
 	var devil_ts := progressive_ts(12, 0.07, 0.93, 1.7, 9033)
 	for k in range(devil_ts.size()):
 		var z := _resolve_spaced_z(Z_START - devil_ts[k] * total_length, placed_obstacle_zs, 6.5)
@@ -823,11 +845,10 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 		var push_sign := 1.0 if (k % 2 == 0) else -1.0
 		var x_off := -push_sign * rng.randf_range(x_max * 0.20, x_max * 0.80)
 		spawn_themed_obstacle(z, x_off, _create_dust_devil_visual(), {
-			"kind": 3,
-			"speed": 4.4,
-			"zone_radius": 2.8,
-			"push_direction": Vector3(push_sign, 0.08, 0.36),
-			"push_force": 68.0,
+			"kind": 2,
+			"burst_interval": 2.2 + float(k % 3) * 0.2,
+			"zone_radius": 2.9,
+			"knock_impulse": 28.0 + float(k % 4) * 2.0,
 		})
 		if difficulty_at_z(z) > 0.6:
 			upper_obstacle_anchors.append({"z": z, "x": x_off})
@@ -868,7 +889,7 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 		guard_count += 1
 
 	# 6. Escalating Martian Patrol Pressure near the Caldera Rim (t = 0.86..0.94)
-	spawn_ed_pill(Z_START - 0.87 * total_length, 0.0, 1.82, 18.0)
+	spawn_ed_pill(_nudge_z_outside_chasms(Z_START - 0.87 * total_length, 6.0), 0.0, 1.82, 18.0)
 	var rim_rover_ts: Array[float] = [0.875, 0.905, 0.935]
 	for r_idx in range(rim_rover_ts.size()):
 		var rz := Z_START - rim_rover_ts[r_idx] * total_length

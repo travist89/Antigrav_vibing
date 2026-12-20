@@ -804,6 +804,31 @@ func _resolve_spaced_z(target_z: float, placed_zs: Array[float], min_gap: float)
 	return cand
 
 
+func _nudge_z_outside_chasms(z: float, margin: float = 6.0) -> float:
+	var z_min := Z_START - 0.945 * total_length
+	var z_max := Z_START - 0.035 * total_length
+	var cand := clampf(z, z_min, z_max)
+	for _pass in range(4):
+		var nudged := false
+		for ch in _planned_chasms:
+			var lo := float(ch["z_end"]) - margin
+			var hi := float(ch["z_start"]) + margin
+			if cand >= lo and cand <= hi:
+				var dist_lo := absf(cand - lo)
+				var dist_hi := absf(hi - cand)
+				if dist_hi <= dist_lo and hi + 0.5 <= z_max:
+					cand = hi + 0.5
+				elif lo - 0.5 >= z_min:
+					cand = lo - 0.5
+				else:
+					cand = clampf(hi + 0.5, z_min, z_max)
+				nudged = true
+				break
+		if not nudged:
+			break
+	return cand
+
+
 func _populate_level_hazards(parent: Node3D) -> void:
 	var x_max := maxf(1.5, path_half_width - 1.3)
 	var rng := RandomNumberGenerator.new()
@@ -813,11 +838,11 @@ func _populate_level_hazards(parent: Node3D) -> void:
 
 	# Helper to place friendly Act I (Young) tutorial signs along the vine verge
 	var place_tutorial_sign := func(t_pos: float, side: float, text: String) -> void:
-		var sz := Z_START - t_pos * total_length
+		var sz := _nudge_z_outside_chasms(Z_START - t_pos * total_length, 6.0)
 		var sp := sample_spine(sz)
 		var hw := float(sp["half_width"])
 		var sx := float(sp["x"]) + side * (hw - 1.05)
-		spawn_sign(parent, Vector3(sx, 0.0, sz), text, -side * 18.0)
+		spawn_sign(parent, Vector3(sx, sample_surface_y(sx, sz), sz), text, -side * 18.0)
 
 	# =========================================================================
 	# ACT I (YOUNG) SET-PIECE 1: Dewdrop & Fairy-Shroom Geyser Sky-Vault Lane
@@ -832,8 +857,8 @@ func _populate_level_hazards(parent: Node3D) -> void:
 		var v_vis := _create_fairy_shroom_bounce_visual(v_idx) if v_idx == 1 else _create_dewdrop_bounce_visual(200 + v_idx)
 		spawn_themed_obstacle(vz, vx, v_vis, {
 			"kind": ThemedObstacleScript.ObstacleKind.GEYSER_BOUNCE,
-			"burst_interval": 2.75,
-			"knock_impulse": 18.5,
+			"burst_interval": 2.65,
+			"knock_impulse": 26.0,
 			"zone_radius": 2.7,
 		})
 
@@ -871,33 +896,31 @@ func _populate_level_hazards(parent: Node3D) -> void:
 			"hit_radius": 1.45,
 		})
 
-	place_tutorial_sign.call(0.548, -1.0, "CLOUD TAILWIND STRIP AHEAD!\nRIDE THE SKY BREEZE UPHILL!")
+	place_tutorial_sign.call(0.548, -1.0, "SKY VORTEX LAUNCHERS AHEAD!\nDODGE OR RIDE THE UPWARD BLAST!")
 	var tailwind_ts: Array[float] = [0.566, 0.592, 0.618]
 	for w_idx in range(tailwind_ts.size()):
 		var wz := _resolve_spaced_z(Z_START - tailwind_ts[w_idx] * total_length, placed_obstacle_zs, 6.5)
 		placed_obstacle_zs.append(wz)
 		var wx := (0.0 if w_idx == 1 else (-0.24 if w_idx == 0 else 0.24)) * x_max
 		spawn_themed_obstacle(wz, wx, _create_cloud_tailwind_visual(w_idx), {
-			"kind": ThemedObstacleScript.ObstacleKind.WIND_CONVEYOR,
-			"push_direction": Vector3(0.0, 0.16, -1.0),
-			"push_force": 52.0,
+			"kind": ThemedObstacleScript.ObstacleKind.GEYSER_BOUNCE,
+			"burst_interval": 2.45,
+			"knock_impulse": 28.0 + float(w_idx) * 2.0,
 			"zone_radius": 3.1,
-			"speed": 1.8,
 		})
 
 	# =========================================================================
-	# ACT I (YOUNG) SET-PIECE 4: Cloud Castle Sky-Vault & Tailwind Finale
-	# Breezy cloud tailwind into twin glowing fairy-shroom sky-vault pads!
+	# ACT I (YOUNG) SET-PIECE 4: Cloud Castle Sky-Vault & Vortex Finale
+	# Punishing sky vortex launcher into twin glowing fairy-shroom sky-vault pads!
 	# =========================================================================
-	place_tutorial_sign.call(0.872, 1.0, "CLOUD CASTLE FINAL SPRINT!\nBOOST & SKY-VAULT TO THE CROWN!")
+	place_tutorial_sign.call(0.872, 1.0, "CLOUD CASTLE FINAL SPRINT!\nSKY-VAULT PAST THE VORTEX TO THE CROWN!")
 	var finale_wind_z := _resolve_spaced_z(Z_START - 0.888 * total_length, placed_obstacle_zs, 6.5)
 	placed_obstacle_zs.append(finale_wind_z)
 	spawn_themed_obstacle(finale_wind_z, 0.0, _create_cloud_tailwind_visual(10), {
-		"kind": ThemedObstacleScript.ObstacleKind.WIND_CONVEYOR,
-		"push_direction": Vector3(0.0, 0.18, -1.0),
-		"push_force": 56.0,
+		"kind": ThemedObstacleScript.ObstacleKind.GEYSER_BOUNCE,
+		"burst_interval": 2.35,
+		"knock_impulse": 32.0,
 		"zone_radius": 3.2,
-		"speed": 2.0,
 	})
 	for f_idx in range(2):
 		var fz := _resolve_spaced_z(Z_START - (0.908 + float(f_idx) * 0.016) * total_length, placed_obstacle_zs, 6.5)
@@ -905,8 +928,8 @@ func _populate_level_hazards(parent: Node3D) -> void:
 		var fx := (-0.42 if f_idx == 0 else 0.42) * x_max
 		spawn_themed_obstacle(fz, fx, _create_fairy_shroom_bounce_visual(10 + f_idx), {
 			"kind": ThemedObstacleScript.ObstacleKind.GEYSER_BOUNCE,
-			"burst_interval": 2.6,
-			"knock_impulse": 20.5,
+			"burst_interval": 2.55,
+			"knock_impulse": 28.0,
 			"zone_radius": 2.7,
 		})
 
@@ -954,8 +977,8 @@ func _populate_level_hazards(parent: Node3D) -> void:
 		var x_off := side * rng.randf_range(x_max * 0.20, x_max * 0.82)
 		spawn_themed_obstacle(z, x_off, _create_dewdrop_bounce_visual(i), {
 			"kind": ThemedObstacleScript.ObstacleKind.GEYSER_BOUNCE,
-			"burst_interval": 2.95,
-			"knock_impulse": 20.0,
+			"burst_interval": 2.85,
+			"knock_impulse": 27.0,
 			"zone_radius": 2.6,
 		})
 		if difficulty_at_z(z) > 0.6:
@@ -1002,7 +1025,7 @@ func _populate_level_hazards(parent: Node3D) -> void:
 	var weapon_ts: Array[float] = [0.045, 0.215, 0.445, 0.675, 0.855]
 	var weapon_ids: Array[String] = ["slap_stick", "vine_staff", "toy_katana", "oak_mallet", "frying_pan"]
 	for w_i in range(weapon_ts.size()):
-		var wz := Z_START - weapon_ts[w_i] * total_length
+		var wz := _nudge_z_outside_chasms(Z_START - weapon_ts[w_i] * total_length, 6.0)
 		var wsp := sample_spine(wz)
 		var w_side := -1.0 if (w_i % 2 == 0) else 1.0
 		var wx := float(wsp["x"]) + w_side * minf(2.2, float(wsp["half_width"]) * 0.38)

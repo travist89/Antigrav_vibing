@@ -25,6 +25,7 @@ enum ObstacleKind {
 @export var push_direction: Vector3 = Vector3(1.0, 0.0, 0.4)
 @export var push_force: float = 52.0
 @export var burst_interval: float = 3.2
+@export var is_vortex: bool = false
 
 var _player: Node3D = null
 var _home_pos: Vector3 = Vector3.ZERO
@@ -35,6 +36,7 @@ var _solid_center_local: Vector3 = Vector3.ZERO
 var _time: float = 0.0
 var _phase: float = 0.0
 var _hit_cooldown: float = 0.0
+var _is_punishing_whirlwind: bool = false
 
 
 func setup(visual: Node3D, home_pos: Vector3, cfg: Dictionary = {}) -> void:
@@ -50,6 +52,7 @@ func setup(visual: Node3D, home_pos: Vector3, cfg: Dictionary = {}) -> void:
 	push_direction = (cfg.get("push_direction", Vector3(1.0, 0.0, 0.4)) as Vector3).normalized()
 	push_force = float(cfg.get("push_force", 52.0))
 	burst_interval = float(cfg.get("burst_interval", 3.2))
+	is_vortex = bool(cfg.get("is_vortex", false))
 
 	if is_instance_valid(_visual_root):
 		_visual_root.queue_free()
@@ -57,7 +60,21 @@ func setup(visual: Node3D, home_pos: Vector3, cfg: Dictionary = {}) -> void:
 	if is_instance_valid(_visual_root):
 		add_child(_visual_root)
 		_upgrade_obstacle_visual(_visual_root)
+	_is_punishing_whirlwind = _detect_punishing_whirlwind(_visual_root)
 	_build_collision_body()
+
+
+func _detect_punishing_whirlwind(visual: Node3D) -> bool:
+	if kind != ObstacleKind.WIND_CONVEYOR:
+		return false
+	if is_vortex or push_direction.z >= -0.45:
+		return true
+	if is_instance_valid(visual):
+		var v_name := visual.name.to_lower()
+		for kw in ["twister", "whirlwind", "tornado", "vortex", "devil", "funnel"]:
+			if v_name.contains(kw):
+				return true
+	return false
 
 
 func _build_collision_body() -> void:
@@ -279,8 +296,10 @@ func _check_knock_player(dir: Vector3, center: Vector3 = _home_pos) -> void:
 
 
 func _apply_punishing_wind_vortex() -> void:
-	## Risk/Reward Wind & Twister! Center = punishing vortex/headwind;
-	## riding the narrow outer slipstream edge (dist > 58% radius) grants an UPHILL TAILWIND BOOST!
+	## Punishing Whirlwind / Vortex Launcher OR High-Impact Uphill Tailwind Boost!
+	## Never weak or useless: whirlwinds/crosswinds/vortices grab and blast torso + 3rd leg
+	## sky-high (vy = 24..34 m/s) with chaotic spin/scatter; explicit uphill tailwinds deliver
+	## an unmistakable high-speed uphill surge.
 	if not _is_player_climbing():
 		return
 	var torso := _get_player_torso()
@@ -288,39 +307,76 @@ func _apply_punishing_wind_vortex() -> void:
 		return
 	var to_p := torso.global_position - _home_pos
 	var dist_xz := Vector2(to_p.x, to_p.z).length()
-	var effective_r := maxf(zone_radius * 1.85, 4.5)
-	if dist_xz <= effective_r and to_p.y >= -2.0 and to_p.y <= 14.0:
-		var in_tailwind_lane := dist_xz >= effective_r * 0.62
-		var is_twister := absf(push_direction.x) > 0.30
-		var proximity := clampf(1.0 - (dist_xz / effective_r) * 0.45, 0.45, 1.0)
-		var pwr_id := str(_player.get_active_age_powerup_id()) if (is_instance_valid(_player) and _player.has_method("get_active_age_powerup_id")) else ""
-		var resist := 0.35 if pwr_id == "anchor_boots" else (0.40 if pwr_id == "stubborn_bones" else (0.50 if pwr_id == "iron_plaster" else 1.0))
-		var tailwind_mult := 1.55 if pwr_id == "feather_draft" else 1.0
-		for rb in _get_all_player_bodies():
-			rb.sleeping = false
-			var mass_scale := clampf(rb.mass / 3.8, 0.75, 1.55)
-			if in_tailwind_lane:
-				var boost_f := Vector3(0.0, 26.0, -clampf(push_force * 1.45, 65.0, 145.0)) * mass_scale * tailwind_mult
-				if boost_f.is_finite():
-					rb.apply_central_force(boost_f.limit_length(240.0))
-			elif is_twister:
-				# Swirling upward tornado lift + violent sideways blow-off force!
-				var swirl_dir := Vector3(-to_p.z, 0.0, to_p.x)
-				swirl_dir = swirl_dir.normalized() if swirl_dir.length_squared() > 0.01 else Vector3.RIGHT
-				var lift := Vector3.UP * clampf(push_force * 2.15, 95.0, 175.0)
-				var blow := push_direction * clampf(push_force * 2.0, 90.0, 175.0)
-				var swirl := swirl_dir * 65.0
-				var total_f := (lift + blow + swirl) * proximity * mass_scale * resist
-				if total_f.is_finite():
-					rb.apply_central_force(total_f.limit_length(320.0))
-				var tq := Vector3(sin(_time * 9.0) * 14.0, 26.0, cos(_time * 9.0) * 14.0) * proximity * resist
+	var effective_r := maxf(zone_radius * 1.45, 3.6) if _is_punishing_whirlwind else maxf(zone_radius * 1.65, 4.2)
+	if dist_xz > effective_r or to_p.y < -1.8 or to_p.y > 12.0:
+		return
+
+	var pwr_id := str(_player.get_active_age_powerup_id()) if (is_instance_valid(_player) and _player.has_method("get_active_age_powerup_id")) else ""
+	var bodies := _get_all_player_bodies()
+	if bodies.is_empty():
+		return
+
+	if _is_punishing_whirlwind:
+		var resist := 0.78 if pwr_id == "anchor_boots" else (0.82 if pwr_id == "stubborn_bones" else (0.86 if pwr_id == "iron_plaster" else 1.0))
+		if _hit_cooldown <= 0.0:
+			_hit_cooldown = 0.90
+			var vy := clampf(24.0 + push_force * 0.14 + knock_impulse * 0.18, 24.0, 34.0) * resist
+			var side_sign := (1.0 if push_direction.x >= 0.0 else -1.0) if absf(push_direction.x) > 0.25 else (1.0 if randf() >= 0.5 else -1.0)
+			var vx := (side_sign * randf_range(9.5, 16.5) + randf_range(-3.0, 3.0)) * resist
+			var vz_base := randf_range(5.0, 11.5) if push_direction.z >= -0.1 else randf_range(-3.0, 7.5)
+			var vz := vz_base * resist
+			var base_vel := Vector3(vx, vy, vz)
+			for rb in bodies:
+				var jitter := Vector3(randf_range(-2.2, 2.2), randf_range(-1.2, 2.0), randf_range(-1.8, 1.8))
+				var launch_vel := base_vel + jitter
+				if launch_vel.is_finite():
+					rb.sleeping = false
+					rb.linear_velocity = launch_vel
+				var spin := Vector3(side_sign * 15.0, 22.0, -side_sign * 14.0) * resist
+				if spin.is_finite():
+					rb.apply_torque_impulse(spin)
+			if _player.has_method("trigger_trick_callout"):
+				_player.trigger_trick_callout("WHIRLWIND YEET!", 1.7)
+			if _player.has_method("trigger_impact_crunch"):
+				_player.trigger_impact_crunch(_home_pos, 0.9)
+		else:
+			# Continuous violent funnel swirl & updraft while still inside the vortex!
+			var swirl_dir := Vector3(-to_p.z, 0.0, to_p.x)
+			swirl_dir = swirl_dir.normalized() if swirl_dir.length_squared() > 0.01 else Vector3.RIGHT
+			for rb in bodies:
+				rb.sleeping = false
+				var mass_scale := clampf(rb.mass / 3.8, 0.75, 1.55)
+				var funnel_f := (Vector3.UP * 145.0 + swirl_dir * 120.0 + push_direction * 95.0) * mass_scale * resist
+				if funnel_f.is_finite():
+					rb.apply_central_force(funnel_f.limit_length(360.0))
+				var tq := Vector3(sin(_time * 11.0) * 18.0, 32.0, cos(_time * 11.0) * 18.0) * resist
 				if tq.is_finite():
 					rb.apply_torque(tq)
-			else:
-				# Relentless downhill reverse-escalator conveyor shove!
-				var conv_f := (push_direction * clampf(push_force * 1.45, 45.0, 165.0) + Vector3.UP * 14.0) * proximity * mass_scale * resist
-				if conv_f.is_finite():
-					rb.apply_central_force(conv_f.limit_length(220.0))
+	else:
+		# Explicit uphill tailwind: unmistakable, thrilling uphill speed surge!
+		var tailwind_mult := 1.45 if pwr_id == "feather_draft" else 1.0
+		var boost_dir := Vector3(push_direction.x * 0.4, maxf(push_direction.y, 0.22), minf(push_direction.z, -0.85)).normalized()
+		if _hit_cooldown <= 0.0:
+			_hit_cooldown = 0.70
+			var surge_speed := clampf(13.5 + push_force * 0.08, 14.0, 21.0) * tailwind_mult
+			for rb in bodies:
+				rb.sleeping = false
+				var cur_v := rb.linear_velocity
+				var target_v := Vector3(
+					lerpf(cur_v.x, boost_dir.x * surge_speed, 0.45),
+					maxf(cur_v.y, 4.8 * tailwind_mult),
+					minf(cur_v.z, boost_dir.z * surge_speed)
+				)
+				if target_v.is_finite():
+					rb.linear_velocity = target_v
+			if _player.has_method("trigger_trick_callout"):
+				_player.trigger_trick_callout("TAILWIND SURGE!", 1.35)
+		for rb in bodies:
+			rb.sleeping = false
+			var mass_scale := clampf(rb.mass / 3.8, 0.75, 1.55)
+			var boost_f := boost_dir * clampf(push_force * 3.4, 175.0, 340.0) * mass_scale * tailwind_mult
+			if boost_f.is_finite():
+				rb.apply_central_force(boost_f.limit_length(420.0))
 
 
 func _get_all_player_bodies() -> Array[RigidBody3D]:

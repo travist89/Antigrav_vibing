@@ -35,6 +35,9 @@ var _mouse_sensitivity: float = 1.0
 
 # UI Views
 var _root_control: Control = null
+var _scene_fade_rect: ColorRect = null
+var _fade_tween: Tween = null
+var _initial_map_loaded: bool = false
 var _main_menu_box: VBoxContainer = null
 var _char_select_box: VBoxContainer = null
 var _settings_box: VBoxContainer = null
@@ -79,7 +82,10 @@ func _ready() -> void:
 func open_title_screen(stage_parent: Node3D, initial_model_index: int = 1) -> void:
 	_selected_model_index = clampi(initial_model_index, 0, MODEL_LABELS.size() - 1)
 	_is_open = true
+	_initial_map_loaded = false
 	visible = true
+	if is_instance_valid(_scene_fade_rect):
+		_scene_fade_rect.color = Color(0.0, 0.0, 0.0, 1.0)
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 
 	# Ensure the 3D Portrait Studio Stage exists inside stage_parent.
@@ -103,10 +109,43 @@ func set_stage_world_vantage(world_pos: Vector3) -> void:
 
 
 func _on_stage_map_switch_requested() -> void:
-	preview_map_switch_requested.emit()
-
+	if not _initial_map_loaded:
+		_initial_map_loaded = true
+		preview_map_switch_requested.emit()
+		if is_instance_valid(_scene_fade_rect):
+			if _fade_tween != null and _fade_tween.is_valid():
+				_fade_tween.kill()
+			_fade_tween = create_tween()
+			_fade_tween.tween_interval(0.15)
+			_fade_tween.tween_property(_scene_fade_rect, "color:a", 0.0, 0.50).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	else:
+		_play_scene_crossfade(true)
 	_sync_settings_ui()
 	_refresh_character_selector_highlights()
+
+
+func _play_scene_crossfade(emit_map_switch: bool) -> void:
+	if not is_instance_valid(_scene_fade_rect):
+		if emit_map_switch:
+			if is_instance_valid(_stage) and _stage.has_method("advance_cycle_age"):
+				_stage.call("advance_cycle_age")
+			preview_map_switch_requested.emit()
+		return
+	if _fade_tween != null and _fade_tween.is_valid():
+		_fade_tween.kill()
+	# Clean 3-stage transition: fade to 100% black -> swap map & age while completely black -> settle -> fade in!
+	_fade_tween = create_tween()
+	_fade_tween.tween_property(_scene_fade_rect, "color:a", 1.0, 0.30).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_fade_tween.tween_interval(0.06)
+	if emit_map_switch:
+		_fade_tween.tween_callback(func() -> void:
+			if _is_open:
+				if is_instance_valid(_stage) and _stage.has_method("advance_cycle_age"):
+					_stage.call("advance_cycle_age")
+				preview_map_switch_requested.emit()
+		)
+	_fade_tween.tween_interval(0.18)
+	_fade_tween.tween_property(_scene_fade_rect, "color:a", 0.0, 0.48).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 func close_title_screen() -> void:
@@ -171,6 +210,14 @@ func _build_ui() -> void:
 	_root_control.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root_control.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root_control)
+
+	# Pure black fade veil behind the Left 1/3 menu so map/model loads happen cleanly while 100% black!
+	_scene_fade_rect = ColorRect.new()
+	_scene_fade_rect.name = "SceneCrossfadeVeil"
+	_scene_fade_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_scene_fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_scene_fade_rect.color = Color(0.0, 0.0, 0.0, 0.0)
+	_root_control.add_child(_scene_fade_rect)
 
 	# Left 1/3 sleek semi-transparent dark-slate/gold menu panel.
 	# Right 2/3 remains completely open to the live 3D studio camera!

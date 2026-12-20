@@ -1,12 +1,16 @@
 extends RefCounted
 
 ## Young Stage Control Scheme (Starter / Tutorial):
-## Nimble walk, Gecko Crawl, and Charged Leap — no 3rd leg, no Spacebar spam!
-## - WASD / Arrows: Walk & steer momentum
-## - Hold & Release SPACE: Charge & launch a committed Jump King-style leap!
-## - Hold SHIFT or LMB: Gecko Crawl (high-traction steep slope climb & duck under sweepers)
+## Nimble walk, Sprint, Gecko Crawl, Melee Attack, and Charged Leap!
+## - WASD: Walk / Run
+## - Hold SHIFT: Sprint (1.42x run speed)
+## - Hold RMB: Gecko Crawl (high-traction steep slope climb & crouch pitch)
+## - LMB: Melee Attack (swing equipped weapon)
+## - Hold & Release SPACE: Charge & launch a committed Jump King-style leap (while moving!)
+## - Q / E: Barrel Roll Left / Right
 
 const WALK_SPEED: float = 7.2
+const SPRINT_MULT: float = 1.42
 const CRAWL_SPEED: float = 5.8
 const GROUND_ACCEL: float = 115.0
 const CRAWL_ACCEL: float = 155.0
@@ -37,8 +41,8 @@ static func get_display_name() -> String:
 
 static func get_controls_help() -> String:
 	return (
-		"WASD: Move  |  Q / E: Roll Left / Right  |  Hold & Release SPACE: Charged Leap!\n"
-		+ "LMB: Swing Weapon (when equipped)  |  Hold SHIFT: Gecko Crawl  |  RMB Drag: Camera  |  R: Respawn"
+		"WASD: Move  |  SHIFT: Sprint  |  Q / E: Barrel Roll  |  Hold & Release SPACE: Charged Leap!\n"
+		+ "LMB: Melee Attack  |  Hold RMB: Gecko Crawl  |  MMB Drag / ALT + Mouse: Camera  |  R: Respawn"
 	)
 
 
@@ -155,10 +159,9 @@ func step_physics(player: Node3D, delta: float) -> Dictionary:
 	var move_dir := _get_camera_relative_input(player)
 	var is_moving := move_dir.length_squared() > 0.01
 
-	# Crawl whenever holding SHIFT (unarmed OR with weapon!), LMB when unarmed, or pressing uphill while slow on a steep slope.
-	var has_weapon := player.has_method("has_young_melee_weapon") and bool(player.has_young_melee_weapon())
-	var shift_held := Input.is_key_pressed(KEY_SHIFT) or Input.is_physical_key_pressed(KEY_SHIFT) or Input.is_action_pressed("brace")
-	var manual_crawl := shift_held or (not has_weapon and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))
+	# Sprint on SHIFT, Gecko Crawl on RMB (or steep uphill auto-crawl).
+	var is_sprinting := Input.is_key_pressed(KEY_SHIFT) or Input.is_physical_key_pressed(KEY_SHIFT)
+	var manual_crawl := Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 	var horiz_speed := Vector2(torso.linear_velocity.x, torso.linear_velocity.z).length()
 	var steep_auto_crawl := is_moving and grounded and move_dir.z < -0.35 and horiz_speed < 2.2
 	var is_crawling := (manual_crawl or steep_auto_crawl) and not _charging_leap
@@ -206,10 +209,12 @@ func step_physics(player: Node3D, delta: float) -> Dictionary:
 		if upright_torque.is_finite():
 			torso.apply_torque(upright_torque.limit_length(95.0))
 
-	# Movement force (walk vs high-traction crawl; boosted by Young Persona + Persistent Age Powerup!).
+	# Movement force (walk / sprint vs high-traction crawl; allows moving while charging SPACE!).
 	var mech := str(player.get_meta("young_mechanic", ""))
-	if is_moving and not _charging_leap:
+	if is_moving:
 		var spd_mult := (1.22 if (mech == "sprint_flow" or mech == "all_rounder") else 1.0) * (1.28 if pwr_id == "turbo_sprint" else 1.0)
+		if is_sprinting and not is_crawling:
+			spd_mult *= SPRINT_MULT
 		var crawl_mult := (1.35 if (mech == "gecko_crawl" or mech == "all_rounder") else 1.0) * (1.42 if pwr_id == "gecko_grip" else 1.0) * (1.22 if pwr_id == "turbo_sprint" else 1.0)
 		var air_mult := (1.45 if (mech == "wind_rider" or mech == "all_rounder") else 1.0) * (1.55 if pwr_id == "feather_draft" else 1.0)
 		var max_spd := (CRAWL_SPEED * crawl_mult) if is_crawling else (WALK_SPEED * spd_mult)
@@ -224,7 +229,7 @@ func step_physics(player: Node3D, delta: float) -> Dictionary:
 		if is_crawling and grounded:
 			force += move_dir * (torso.mass * 18.0) + Vector3.UP * (torso.mass * 3.8)
 		if force.is_finite():
-			torso.apply_central_force(force.limit_length(220.0))
+			torso.apply_central_force(force.limit_length(280.0 if is_sprinting else 220.0))
 	else:
 		player.set_torso_grip(2.6 if _charging_leap else 1.9, 5.5 if _charging_leap else 3.2)
 		if grounded:
@@ -232,13 +237,28 @@ func step_physics(player: Node3D, delta: float) -> Dictionary:
 			if brake.is_finite():
 				torso.apply_central_force(brake.limit_length(125.0))
 
-	# Animate the Young character's arms & legs walking or scrambling!
-	_animate_young_limbs(player, delta, is_moving and not _charging_leap, is_crawling, horiz_speed)
+	# Animate the Young character's arms & legs walking, sprinting, or scrambling!
+	_animate_young_limbs(player, delta, is_moving, is_crawling, horiz_speed)
+
+	var bar_title := "YOUNG READY"
+	var bar_ratio := clampf(horiz_speed / (WALK_SPEED * (SPRINT_MULT if is_sprinting else 1.0)), 0.0, 1.0)
+	var status_txt := ""
+	if _charging_leap:
+		bar_title = "CHARGE LEAP (RELEASE!)"
+		bar_ratio = charge_ratio
+		status_txt = "COILING LEAP %.0f%%" % (charge_ratio * 100.0)
+	elif is_crawling:
+		bar_title = "GECKO CRAWL"
+		bar_ratio = _crawl_blend
+		status_txt = "GECKO CRAWL!"
+	elif is_sprinting and is_moving:
+		bar_title = "SPRINTING"
+		status_txt = "SPRINT!"
 
 	return {
-		"bar_title": "CHARGE LEAP (RELEASE!)" if _charging_leap else ("GECKO CRAWL" if is_crawling else "YOUNG READY"),
-		"bar_ratio": charge_ratio if _charging_leap else (_crawl_blend if is_crawling else clampf(horiz_speed / WALK_SPEED, 0.0, 1.0)),
-		"status_text": "COILING LEAP %.0f%%" % (charge_ratio * 100.0) if _charging_leap else ("GECKO CRAWL!" if is_crawling else ""),
+		"bar_title": bar_title,
+		"bar_ratio": bar_ratio,
+		"status_text": status_txt,
 		"is_bracing": is_crawling or _charging_leap,
 	}
 

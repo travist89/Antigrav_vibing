@@ -22,6 +22,10 @@ func _ready() -> void:
 	brace_label.visible = false
 	tool_status_label.visible = false
 	alert_label.visible = false
+	if heave_title != null:
+		heave_title.visible = false
+	if heave_bar != null:
+		heave_bar.visible = false
 
 
 func _process(delta: float) -> void:
@@ -52,17 +56,12 @@ func on_player_stats_updated(
 	best_label.text = "Best: %.1f m" % best_altitude
 	tumbles_label.text = "Painful Tumbles: %d" % tumbles
 
-	if not status_text.is_empty():
-		brace_label.visible = true
-		brace_label.text = status_text
-	elif is_bracing:
-		brace_label.visible = true
-		brace_label.text = "BRACING / ANCHORED"
-	else:
-		brace_label.visible = false
-
-	heave_title.text = bar_title
-	heave_bar.value = clampf(bar_ratio * 100.0, 0.0, 100.0)
+	# Keep bottom-center clean (no bar or status text indicators; controls help lives cleanly in bottom-left).
+	brace_label.visible = false
+	if heave_title != null:
+		heave_title.visible = false
+	if heave_bar != null:
+		heave_bar.visible = false
 
 
 func set_controls_help(scheme_name: String, help_text: String) -> void:
@@ -70,14 +69,8 @@ func set_controls_help(scheme_name: String, help_text: String) -> void:
 		controls_label.text = "[%s]\n%s" % [scheme_name, help_text]
 
 
-func on_tool_hud_updated(prompt_text: String, powerup_active: bool, alert_text: String) -> void:
-	tool_status_label.visible = not prompt_text.is_empty()
-	tool_status_label.text = prompt_text
-	if powerup_active:
-		tool_status_label.add_theme_color_override("font_color", Color(0.35, 1.0, 0.5, 1.0))
-	else:
-		tool_status_label.add_theme_color_override("font_color", Color(1.0, 0.9, 0.25, 1.0))
-
+func on_tool_hud_updated(_prompt_text: String, _powerup_active: bool, alert_text: String) -> void:
+	tool_status_label.visible = false
 	_tool_alert_text = alert_text
 	_refresh_alert_label()
 
