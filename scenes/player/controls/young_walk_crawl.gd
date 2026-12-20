@@ -83,7 +83,8 @@ func _fire_charged_leap(player: Node3D) -> void:
 	var ratio := clampf(_leap_charge / CHARGE_TIME_MAX, 0.0, 1.0)
 	var move_dir := _get_camera_relative_input(player)
 	var mech := str(player.get_meta("young_mechanic", ""))
-	var leap_mult := 1.28 if (mech == "charged_leap" or mech == "all_rounder") else 1.0
+	var pwr_id := str(player.get_active_age_powerup_id()) if player.has_method("get_active_age_powerup_id") else ""
+	var leap_mult := (1.28 if (mech == "charged_leap" or mech == "all_rounder") else 1.0) * (1.32 if pwr_id == "spring_ankles" else 1.0)
 	var up_imp := lerpf(MIN_LEAP_UP, MAX_LEAP_UP, pow(ratio, 0.85)) * leap_mult
 	var fwd_imp := lerpf(3.0, MAX_LEAP_FWD, ratio) * leap_mult
 	var leap_vec := Vector3(move_dir.x * fwd_imp, up_imp, move_dir.z * fwd_imp)
@@ -105,9 +106,11 @@ func step_physics(player: Node3D, delta: float) -> Dictionary:
 	else:
 		_coyote_timer = maxf(0.0, _coyote_timer - delta)
 
+	var pwr_id := str(player.get_active_age_powerup_id()) if player.has_method("get_active_age_powerup_id") else ""
 	_jump_cooldown = maxf(0.0, _jump_cooldown - delta)
 	if _charging_leap and _coyote_timer > 0.0:
-		_leap_charge = minf(CHARGE_TIME_MAX, _leap_charge + delta)
+		var chg_spd := 1.45 if pwr_id == "rubber_knees" else 1.0
+		_leap_charge = minf(CHARGE_TIME_MAX, _leap_charge + delta * chg_spd)
 	elif not _charging_leap:
 		_leap_charge = maxf(0.0, _leap_charge - delta * 4.0)
 
@@ -136,12 +139,12 @@ func step_physics(player: Node3D, delta: float) -> Dictionary:
 	if upright_torque.is_finite():
 		torso.apply_torque(upright_torque.limit_length(85.0))
 
-	# Movement force (walk vs high-traction crawl; boosted by active Young Checkpoint Persona!).
+	# Movement force (walk vs high-traction crawl; boosted by Young Persona + Persistent Age Powerup!).
 	var mech := str(player.get_meta("young_mechanic", ""))
 	if is_moving and not _charging_leap:
-		var spd_mult := 1.22 if (mech == "sprint_flow" or mech == "all_rounder") else 1.0
-		var crawl_mult := 1.35 if (mech == "gecko_crawl" or mech == "all_rounder") else 1.0
-		var air_mult := 1.45 if (mech == "wind_rider" or mech == "all_rounder") else 1.0
+		var spd_mult := (1.22 if (mech == "sprint_flow" or mech == "all_rounder") else 1.0) * (1.28 if pwr_id == "turbo_sprint" else 1.0)
+		var crawl_mult := (1.35 if (mech == "gecko_crawl" or mech == "all_rounder") else 1.0) * (1.42 if pwr_id == "gecko_grip" else 1.0) * (1.22 if pwr_id == "turbo_sprint" else 1.0)
+		var air_mult := (1.45 if (mech == "wind_rider" or mech == "all_rounder") else 1.0) * (1.55 if pwr_id == "feather_draft" else 1.0)
 		var max_spd := (CRAWL_SPEED * crawl_mult) if is_crawling else (WALK_SPEED * spd_mult)
 		var accel := (CRAWL_ACCEL * crawl_mult if is_crawling else GROUND_ACCEL) if grounded else (AIR_ACCEL * air_mult)
 		player.set_torso_grip(0.32 if is_crawling else 0.22, 0.65 if is_crawling else 0.35)

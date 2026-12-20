@@ -233,8 +233,10 @@ func _launch_player_geyser() -> void:
 		_hit_cooldown = 0.72
 		var entered_downhill := torso.global_position.z >= _home_pos.z - 0.35
 		if entered_downhill:
-			var up_mag := clampf(knock_impulse * 2.55, 42.0, 66.0)
-			var fwd_mag := clampf(knock_impulse * 1.45, 22.0, 38.0)
+			var pwr_g := str(_player.get_active_age_powerup_id()) if (is_instance_valid(_player) and _player.has_method("get_active_age_powerup_id")) else ""
+			var g_mult := 1.40 if pwr_g == "lucky_breeze" else 1.0
+			var up_mag := clampf(knock_impulse * 2.55, 42.0, 66.0) * g_mult
+			var fwd_mag := clampf(knock_impulse * 1.45, 22.0, 38.0) * g_mult
 			for rb in _get_all_player_bodies():
 				var mass_scale := clampf(rb.mass / 3.8, 0.78, 1.45)
 				var imp := Vector3(0.0, up_mag, -fwd_mag) * mass_scale
@@ -302,13 +304,16 @@ func _apply_punishing_wind_vortex() -> void:
 		var in_tailwind_lane := dist_xz >= effective_r * 0.62
 		var is_twister := absf(push_direction.x) > 0.30
 		var proximity := clampf(1.0 - (dist_xz / effective_r) * 0.45, 0.45, 1.0)
+		var pwr_id := str(_player.get_active_age_powerup_id()) if (is_instance_valid(_player) and _player.has_method("get_active_age_powerup_id")) else ""
+		var resist := 0.35 if pwr_id == "anchor_boots" else (0.40 if pwr_id == "stubborn_bones" else (0.50 if pwr_id == "iron_plaster" else 1.0))
+		var tailwind_mult := 1.55 if pwr_id == "feather_draft" else 1.0
 		for rb in _get_all_player_bodies():
 			rb.sleeping = false
 			var mass_scale := clampf(rb.mass / 3.8, 0.75, 1.55)
 			if in_tailwind_lane:
-				var boost_f := Vector3(0.0, 26.0, -clampf(push_force * 1.45, 65.0, 145.0)) * mass_scale
+				var boost_f := Vector3(0.0, 26.0, -clampf(push_force * 1.45, 65.0, 145.0)) * mass_scale * tailwind_mult
 				if boost_f.is_finite():
-					rb.apply_central_force(boost_f.limit_length(185.0))
+					rb.apply_central_force(boost_f.limit_length(240.0))
 			elif is_twister:
 				# Swirling upward tornado lift + violent sideways blow-off force!
 				var swirl_dir := Vector3(-to_p.z, 0.0, to_p.x)
@@ -316,15 +321,15 @@ func _apply_punishing_wind_vortex() -> void:
 				var lift := Vector3.UP * clampf(push_force * 2.15, 95.0, 175.0)
 				var blow := push_direction * clampf(push_force * 2.0, 90.0, 175.0)
 				var swirl := swirl_dir * 65.0
-				var total_f := (lift + blow + swirl) * proximity * mass_scale
+				var total_f := (lift + blow + swirl) * proximity * mass_scale * resist
 				if total_f.is_finite():
 					rb.apply_central_force(total_f.limit_length(320.0))
-				var tq := Vector3(sin(_time * 9.0) * 14.0, 26.0, cos(_time * 9.0) * 14.0) * proximity
+				var tq := Vector3(sin(_time * 9.0) * 14.0, 26.0, cos(_time * 9.0) * 14.0) * proximity * resist
 				if tq.is_finite():
 					rb.apply_torque(tq)
 			else:
 				# Relentless downhill reverse-escalator conveyor shove!
-				var conv_f := (push_direction * clampf(push_force * 1.45, 45.0, 165.0) + Vector3.UP * 14.0) * proximity * mass_scale
+				var conv_f := (push_direction * clampf(push_force * 1.45, 45.0, 165.0) + Vector3.UP * 14.0) * proximity * mass_scale * resist
 				if conv_f.is_finite():
 					rb.apply_central_force(conv_f.limit_length(220.0))
 

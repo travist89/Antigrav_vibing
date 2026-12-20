@@ -118,7 +118,8 @@ func _physics_process(delta: float) -> void:
 
 	if up_axis.dot(Vector3.UP) > 0.25:
 		var tilt_axis := up_axis.cross(Vector3.UP)
-		var stab := docked_stabilizer_torque if is_docked else upright_stabilizer_torque
+		var master_mult := 2.1 if (is_docked and is_instance_valid(_docked_player) and _docked_player.has_method("get_active_age_powerup_id") and _docked_player.get_active_age_powerup_id() == "chariot_master") else 1.0
+		var stab := (docked_stabilizer_torque * master_mult) if is_docked else upright_stabilizer_torque
 		body.apply_torque(tilt_axis * stab)
 
 
@@ -258,8 +259,9 @@ func apply_rider_control(steer_x: float, drive_z: float, cam_basis: Basis) -> vo
 	right = right.normalized() if right.length_squared() > 0.01 else Vector3.RIGHT
 
 	if absf(drive_z) > 0.05:
+		var spd_mult := 1.35 if (is_instance_valid(_docked_player) and _docked_player.has_method("get_active_age_powerup_id") and _docked_player.get_active_age_powerup_id() == "chariot_master") else 1.0
 		var drive_dir := (fwd * drive_z + right * (steer_x * 0.45) + Vector3.UP * 0.16).normalized()
-		body.apply_central_force(drive_dir * powered_drive_force)
+		body.apply_central_force(drive_dir * (powered_drive_force * spd_mult))
 
 	# Active A/D steering + roll lean counter-balance (key to staying upright at high speed!)
 	if absf(steer_x) > 0.02:

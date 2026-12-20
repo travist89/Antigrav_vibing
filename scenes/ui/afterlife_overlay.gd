@@ -93,6 +93,12 @@ func set_osiris_dialogue(line: String) -> void:
 
 func play_fade_in(duration: float = 0.6) -> void:
 	set_whiteout_alpha(0.0)
+	if banner_panel != null:
+		banner_panel.visible = false
+	if dialogue_panel != null:
+		dialogue_panel.visible = false
+	if ferry_hint_label != null:
+		ferry_hint_label.visible = false
 	visible = true
 	if _fade_tween != null and _fade_tween.is_valid():
 		_fade_tween.kill()

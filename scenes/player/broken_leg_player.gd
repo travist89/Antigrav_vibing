@@ -28,6 +28,7 @@ const SCHEME_CLASSES := [
 
 const DEFAULT_SCHEME_INDEX: int = 3
 const YOUNG_WALK_CRAWL_SCRIPT = preload("res://scenes/player/controls/young_walk_crawl.gd")
+const AgePowerupCatalog := preload("res://scenes/afterlife/age_powerup_catalog.gd")
 
 enum AgeStage {
 	YOUNG = 0,
@@ -130,6 +131,7 @@ var _elixir_timer: float = 0.0
 var _hitstop_timer: float = 0.0
 var _dust_puffs: Array[Dictionary] = []
 var _dust_mat: StandardMaterial3D = null
+var _age_powerups: Dictionary = {}  # age_stage (int) -> active powerup Dictionary (persists for that Age!)
 
 
 func _ready() -> void:
@@ -234,10 +236,32 @@ func set_third_leg_scale(scale_mult: float) -> void:
 func apply_size_elixir(target_scale: float = 1.6, duration: float = 15.0) -> void:
 	if _age_stage == AgeStage.YOUNG:
 		return
-	_elixir_scale = clampf(target_scale, 0.4, 2.2)
-	_elixir_timer = maxf(1.0, duration)
+	var pwr := get_active_age_powerup_id()
+	var final_dur := duration * (2.0 if pwr == "extended_elixir" else 1.0)
+	var final_scale := 2.0 if pwr == "elixir_colossus" else target_scale
+	_elixir_scale = clampf(final_scale, 0.4, 2.2)
+	_elixir_timer = maxf(1.0, final_dur)
 	_apply_third_leg_scale_visuals(_elixir_scale)
-	trigger_trick_callout("VITALITY ELIXIR! 3RD LEG ENLARGED (%.0fs)!" % duration, 2.2)
+	trigger_trick_callout("VITALITY ELIXIR! 3RD LEG ENLARGED (%.0fs)!" % final_dur, 2.2)
+
+
+func set_active_age_powerup(powerup: Dictionary) -> void:
+	if powerup.is_empty():
+		return
+	var p_age := int(powerup.get("age", _age_stage))
+	_age_powerups[p_age] = powerup.duplicate(true)
+	if p_age == _age_stage:
+		trigger_trick_callout("OSIRIS BOON: %s!" % str(powerup.get("name", "")), 2.8)
+
+
+func get_active_age_powerup() -> Dictionary:
+	if _age_powerups.has(_age_stage):
+		return _age_powerups[_age_stage] as Dictionary
+	return AgePowerupCatalog.get_default_for_age(_age_stage)
+
+
+func get_active_age_powerup_id() -> String:
+	return str(get_active_age_powerup().get("id", ""))
 
 
 func _cache_third_leg_baselines() -> void:
@@ -567,12 +591,12 @@ func _physics_process(delta: float) -> void:
 				manual_respawn_requested.emit()
 				return
 			var ferry_hud: Dictionary = {
-				"bar_title": "READY",
+				"bar_title": "SAILING DUAT RIVER" if bool(get_meta("steering_duat_boat", false)) else "ON DUAT BOAT",
 				"bar_ratio": 1.0,
 				"status_text": "",
 				"is_bracing": false,
 			}
-			if _active_scheme != null:
+			if not bool(get_meta("steering_duat_boat", false)) and _active_scheme != null:
 				var res: Variant = _active_scheme.step_physics(self, delta)
 				if typeof(res) == TYPE_DICTIONARY:
 					ferry_hud = res
@@ -760,10 +784,13 @@ func _track_progress_and_tumbles(hud_state: Dictionary, wb_active: bool, near_wb
 	stats_updated.emit(altitude, _best_altitude, _tumbles, bar_title, bar_ratio, is_bracing, status_text)
 
 	var prompt := ""
+	var boon_name := str(get_active_age_powerup().get("name", ""))
 	if wb_active:
-		prompt = "RUNAWAY CHARIOT!  A/D: BALANCE  |  HOLD SPACE: SURGE  |  [E] BATTERING RAM  |  [F] EXIT"
+		prompt = "RUNAWAY CHARIOT!  A/D: BALANCE  |  HOLD SPACE: SURGE  |  [E] RAM  |  [F] EXIT"
 	elif near_wb:
 		prompt = "PRESS [F] TO BOARD THE RUNAWAY CHARIOT!"
+	elif not boon_name.is_empty():
+		prompt = "AGE POWERUP: %s  (Die in Death River to swap!)" % boon_name
 	tool_hud_updated.emit(prompt, wb_active, _alert_text)
 
 
@@ -773,12 +800,11 @@ func _emit_non_climbing_hud(status_text: String) -> void:
 
 
 func _emit_ferry_hud(hud_state: Dictionary) -> void:
-	var bar_title: String = str(hud_state.get("bar_title", "READY"))
-	var bar_ratio: float = clampf(float(hud_state.get("bar_ratio", 1.0)), 0.0, 1.0)
-	var is_bracing: bool = bool(hud_state.get("is_bracing", false))
-	var status_text: String = str(hud_state.get("status_text", ""))
-	stats_updated.emit(0.0, _best_altitude, _tumbles, bar_title, bar_ratio, is_bracing, status_text)
-	tool_hud_updated.emit("DUAT FERRY  |  [R] RETURN TO HILL", false, _alert_text)
+	var steering := bool(get_meta("steering_duat_boat", false))
+	var bar_title: String = "SAILING (WASD)" if steering else "ON BOAT"
+	stats_updated.emit(0.0, _best_altitude, _tumbles, bar_title, 1.0, false, "")
+	var prompt := "WASD: SAIL INTO A PORTAL  |  [F] RELEASE WHEEL" if steering else "[F] GRAB STEERING WHEEL TO SAIL"
+	tool_hud_updated.emit(prompt, steering, "")
 
 
 func _apply_ragdoll_damping(lin_damp: float, ang_damp: float, torso_friction: float) -> void:
