@@ -12,8 +12,10 @@ var _time: float = 0.0
 
 
 func _ready() -> void:
-	body_entered.connect(_on_body_entered)
-	body_exited.connect(_on_body_exited)
+	visible = false
+	monitoring = false
+	monitorable = false
+	set_physics_process(false)
 
 
 func _physics_process(delta: float) -> void:

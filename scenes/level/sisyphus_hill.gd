@@ -32,6 +32,9 @@ const PathBoundaryMonitorScript = preload("res://scenes/level/path_boundary_moni
 @export var enable_wobbly_bridges: bool = false
 @export var enable_hazards: bool = true
 
+@export_group("Egypt Speedrun Mode")
+@export var speedrun_time_limit: float = 30.0
+
 @onready var procedural_root: Node3D = $ProceduralPyramidRoot
 @onready var sculpted_hill_root: Node3D = get_node_or_null("SculptedHillRoot") as Node3D
 
@@ -46,6 +49,16 @@ var _terrain_data: RefCounted = null
 var _player_node: Node3D = null
 var _hazard_spawner: Node3D = null
 var _path_monitor: Node3D = null
+
+var _speedrun_time_left: float = 30.0
+var _speedrun_finished: bool = false
+var _speedrun_exploded: bool = false
+var _speedrun_hud_layer: CanvasLayer = null
+var _speedrun_panel: PanelContainer = null
+var _speedrun_panel_style: StyleBoxFlat = null
+var _speedrun_time_label: Label = null
+var _speedrun_sub_label: Label = null
+var _speedrun_pulse_t: float = 0.0
 
 const EGYPT_SIGNS: Array[String] = [
 	"\"BECOMING A MAN MEANS\nCARRYING WHAT YOU NEVER ASKED FOR.\"",
@@ -63,6 +76,8 @@ func _ready() -> void:
 	_purge_wheelbarrows_and_chariots()
 	_ensure_roots()
 	_init_materials()
+	_build_speedrun_hud()
+	_reset_speedrun_timer()
 	if _player_node == null and get_parent() != null:
 		var candidate := get_parent().get_node_or_null("BrokenLegPlayer")
 		if candidate is Node3D:
@@ -226,6 +241,9 @@ func reset_course_state() -> void:
 	# 4. Reset PathBoundaryMonitor state for the new climb.
 	if _path_monitor != null and is_instance_valid(_path_monitor) and _path_monitor.has_method("reset_monitor"):
 		_path_monitor.reset_monitor()
+
+	# 5. Reset Egypt 60-Second Speedrun Countdown Timer!
+	_reset_speedrun_timer()
 
 
 func generate_pyramid_course() -> void:
@@ -629,8 +647,148 @@ func _build_summit(summit_pos: Vector3) -> void:
 
 func _on_summit_area_body_entered(body: Node3D) -> void:
 	if body != null and (body.collision_layer & 2) != 0:
+		_speedrun_finished = true
+		_update_speedrun_hud_visuals()
 		player_reached_summit.emit()
 
 
 func _on_path_monitor_off_path_detected(reason: String, _world_pos: Vector3) -> void:
 	player_left_main_path.emit(reason)
+
+
+func _build_speedrun_hud() -> void:
+	if is_instance_valid(_speedrun_hud_layer):
+		return
+	_speedrun_hud_layer = CanvasLayer.new()
+	_speedrun_hud_layer.name = "EgyptSpeedrunHud"
+	_speedrun_hud_layer.layer = 14
+	_speedrun_hud_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_speedrun_hud_layer)
+
+	_speedrun_panel = PanelContainer.new()
+	_speedrun_panel.name = "SpeedrunTimerPanel"
+	_speedrun_panel.anchor_left = 1.0
+	_speedrun_panel.anchor_right = 1.0
+	_speedrun_panel.anchor_top = 0.0
+	_speedrun_panel.anchor_bottom = 0.0
+	_speedrun_panel.offset_left = -265.0
+	_speedrun_panel.offset_right = -18.0
+	_speedrun_panel.offset_top = 18.0
+	_speedrun_panel.offset_bottom = 112.0
+	_speedrun_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	_speedrun_panel_style = StyleBoxFlat.new()
+	_speedrun_panel_style.bg_color = Color(0.08, 0.06, 0.03, 0.86)
+	_speedrun_panel_style.border_color = Color(0.98, 0.78, 0.22, 0.92)
+	_speedrun_panel_style.set_border_width_all(2)
+	_speedrun_panel_style.set_corner_radius_all(10)
+	_speedrun_panel_style.content_margin_left = 14.0
+	_speedrun_panel_style.content_margin_right = 14.0
+	_speedrun_panel_style.content_margin_top = 8.0
+	_speedrun_panel_style.content_margin_bottom = 8.0
+	_speedrun_panel.add_theme_stylebox_override("panel", _speedrun_panel_style)
+	_speedrun_hud_layer.add_child(_speedrun_panel)
+
+	var vbox := VBoxContainer.new()
+	vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vbox.add_theme_constant_override("separation", 2)
+	_speedrun_panel.add_child(vbox)
+
+	var header := Label.new()
+	header.text = "EGYPT SPEEDRUN"
+	header.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	header.add_theme_font_size_override("font_size", 13)
+	header.add_theme_color_override("font_color", Color(1.0, 0.86, 0.40, 1.0))
+	vbox.add_child(header)
+
+	_speedrun_time_label = Label.new()
+	_speedrun_time_label.text = "30.0s"
+	_speedrun_time_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_speedrun_time_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_speedrun_time_label.add_theme_font_size_override("font_size", 34)
+	_speedrun_time_label.add_theme_color_override("font_color", Color(1.0, 0.96, 0.78, 1.0))
+	vbox.add_child(_speedrun_time_label)
+
+	_speedrun_sub_label = Label.new()
+	_speedrun_sub_label.text = "REACH THE SUMMIT BEFORE 0!"
+	_speedrun_sub_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_speedrun_sub_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_speedrun_sub_label.add_theme_font_size_override("font_size", 11)
+	_speedrun_sub_label.add_theme_color_override("font_color", Color(0.92, 0.82, 0.60, 0.92))
+	vbox.add_child(_speedrun_sub_label)
+	_speedrun_panel.visible = false
+
+
+func _reset_speedrun_timer() -> void:
+	_speedrun_time_left = maxf(5.0, speedrun_time_limit)
+	_speedrun_finished = false
+	_speedrun_exploded = false
+	_speedrun_pulse_t = 0.0
+	_update_speedrun_hud_visuals()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and is_instance_valid(_speedrun_panel):
+		if not visible:
+			_speedrun_panel.visible = false
+
+
+func _physics_process(delta: float) -> void:
+	if not is_instance_valid(_speedrun_panel):
+		return
+	var player_active := is_instance_valid(_player_node) and _player_node.visible
+	var is_climbing := player_active
+	if player_active and _player_node.has_method("get_player_state"):
+		is_climbing = int(_player_node.get_player_state()) == 0
+	var show_hud := visible and player_active and process_mode != Node.PROCESS_MODE_DISABLED
+	_speedrun_panel.visible = show_hud
+	if not show_hud or not is_climbing or _speedrun_finished or _speedrun_exploded:
+		return
+
+	_speedrun_pulse_t += delta
+	_speedrun_time_left = maxf(0.0, _speedrun_time_left - delta)
+	_update_speedrun_hud_visuals()
+
+	if _speedrun_time_left <= 0.0 and not _speedrun_exploded:
+		_speedrun_exploded = true
+		if is_instance_valid(_player_node) and _player_node.has_method("trigger_sky_launch_death"):
+			_player_node.trigger_sky_launch_death("TIME'S UP! CURSE OF THE PHARAOH!")
+
+
+func _update_speedrun_hud_visuals() -> void:
+	if not is_instance_valid(_speedrun_time_label):
+		return
+	if _speedrun_finished:
+		_speedrun_time_label.text = "%.1fs" % _speedrun_time_left
+		_speedrun_time_label.add_theme_color_override("font_color", Color(0.32, 1.0, 0.52, 1.0))
+		if is_instance_valid(_speedrun_sub_label):
+			_speedrun_sub_label.text = "PYRAMID CONQUERED!"
+		if _speedrun_panel_style != null:
+			_speedrun_panel_style.border_color = Color(0.32, 1.0, 0.52, 0.95)
+			_speedrun_panel_style.bg_color = Color(0.04, 0.14, 0.07, 0.90)
+		return
+
+	_speedrun_time_label.text = "%.1fs" % _speedrun_time_left
+	if _speedrun_time_left <= 8.0:
+		var flash := 0.5 + 0.5 * sin(_speedrun_pulse_t * 14.0)
+		_speedrun_time_label.add_theme_color_override("font_color", Color(1.0, 0.18 + 0.25 * flash, 0.18, 1.0))
+		if is_instance_valid(_speedrun_sub_label):
+			_speedrun_sub_label.text = "HURRY!! EXPLOSION IMMINENT!"
+		if _speedrun_panel_style != null:
+			_speedrun_panel_style.border_color = Color(1.0, 0.22, 0.18, 0.98)
+			_speedrun_panel_style.bg_color = Color(0.24 + 0.18 * flash, 0.03, 0.03, 0.92)
+	elif _speedrun_time_left <= 15.0:
+		_speedrun_time_label.add_theme_color_override("font_color", Color(1.0, 0.64, 0.16, 1.0))
+		if is_instance_valid(_speedrun_sub_label):
+			_speedrun_sub_label.text = "FINAL 15 SECONDS!"
+		if _speedrun_panel_style != null:
+			_speedrun_panel_style.border_color = Color(1.0, 0.62, 0.16, 0.95)
+			_speedrun_panel_style.bg_color = Color(0.14, 0.08, 0.02, 0.88)
+	else:
+		_speedrun_time_label.add_theme_color_override("font_color", Color(1.0, 0.96, 0.78, 1.0))
+		if is_instance_valid(_speedrun_sub_label):
+			_speedrun_sub_label.text = "REACH THE SUMMIT BEFORE 0!"
+		if _speedrun_panel_style != null:
+			_speedrun_panel_style.border_color = Color(0.98, 0.78, 0.22, 0.92)
+			_speedrun_panel_style.bg_color = Color(0.08, 0.06, 0.03, 0.86)

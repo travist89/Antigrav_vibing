@@ -34,6 +34,7 @@ enum HazardState {
 @export var shake_angular_threshold: float = 9.0
 @export var bleed_interval: float = 0.14
 @export var bleed_droplets_per_tick: int = 3
+@export_range(1, 5, 1) var melee_max_hp: int = 2
 
 const EMERGE_DURATION: float = 0.22
 const MAX_LATCH_OFFSET_DIST: float = 0.65
@@ -71,18 +72,43 @@ var _latch_elapsed: float = 0.0
 var _initial_bite_dv: float = 0.0
 var _bleed_timer: float = 0.0
 
+var _is_dead: bool = false
+var _melee_hp: int = 2
+var _ragdoll_body: RigidBody3D = null
+var _ragdoll_timer: float = 0.0
+var _reparented_visuals: Array[Node3D] = []
+var _visual_home_pos: Vector3 = Vector3.ZERO
+var _visual_home_rot: Vector3 = Vector3.ZERO
+var _visual_home_scale: Vector3 = Vector3.ONE
+var _solid_radius: float = 0.55
+var _knock_timer: float = 0.0
+var _knock_vel: Vector3 = Vector3.ZERO
+var _hit_recoil_timer: float = 0.0
+
 
 func _ready() -> void:
+	if not is_in_group("themed_monsters"):
+		add_to_group("themed_monsters")
 	_cache_child_nodes()
+	_melee_hp = maxi(1, melee_max_hp)
 	_home_position = global_position
 	_home_basis = global_basis
 	_patrol_phase = fmod(absf(float(get_instance_id()) * 0.371 + global_position.z * 0.43), TAU)
+	if _visual_root != null and is_instance_valid(_visual_root):
+		_visual_home_pos = _visual_root.position
+		_visual_home_rot = _visual_root.rotation
+		_visual_home_scale = _visual_root.scale
+	_solid_radius = _estimate_visual_radius()
 
 	if _hit_area != null:
 		_hit_area.collision_layer = 0
 		_hit_area.collision_mask = 2
 		if not _hit_area.body_entered.is_connected(_on_hit_area_body_entered):
 			_hit_area.body_entered.connect(_on_hit_area_body_entered)
+
+
+func _exit_tree() -> void:
+	_cleanup_ragdoll()
 
 
 func _cache_child_nodes() -> void:
@@ -112,12 +138,20 @@ func configure(coordinator: Node, terrain_data: RefCounted, player: Node3D) -> v
 	if _coordinator != null and _coordinator.has_method("register_hazard"):
 		_coordinator.register_hazard(self)
 
+	_cleanup_ragdoll()
+	_is_dead = false
+	_melee_hp = maxi(1, melee_max_hp)
+	_knock_timer = 0.0
+	_knock_vel = Vector3.ZERO
+	_hit_recoil_timer = 0.0
+	visible = true
 	_state = HazardState.IDLE_PATROL
 	_state_timer = 0.0
 	_latch_timer = 0.0
 	_cooldown_timer = 0.0
 	_latched_body = null
 	_chase_target = null
+	_solid_radius = _estimate_visual_radius()
 	_set_hit_area_monitoring(true)
 
 
@@ -138,6 +172,224 @@ func get_hazard_state() -> int:
 	return _state
 
 
+func is_latched_to_player() -> bool:
+	return _state == HazardState.LATCHED and not _is_dead
+
+
+func _resolve_player_node(target_body: Node3D = null) -> Node3D:
+	if _player != null and is_instance_valid(_player):
+		return _player
+	if target_body != null and is_instance_valid(target_body):
+		var parent_node := target_body.get_parent()
+		if parent_node is Node3D and is_instance_valid(parent_node):
+			if parent_node.has_method("take_hazard_damage") or parent_node.has_method("spawn_red_burst"):
+				_player = parent_node as Node3D
+				return _player
+	return null
+
+
+func take_melee_hit(hit_dir: Vector3, damage: int = 1, knockback_force: float = 18.0) -> Dictionary:
+	## Supports 1-2 hit KO from Young melee weapons & Adult/Old Roll-Crush.
+	if _is_dead or is_instance_valid(_ragdoll_body):
+		return {"hit": false, "killed": false, "was_latched": false, "enraged": false, "name": hazard_name}
+
+	var was_latched := (_state == HazardState.LATCHED)
+	if was_latched:
+		_detach_internal(false)
+		_cooldown_timer = maxf(bite_cooldown, 1.5)
+
+	var flat_dir := Vector3(hit_dir.x, 0.0, hit_dir.z)
+	if flat_dir.length_squared() < 0.01:
+		flat_dir = Vector3(0.0, 0.0, -1.0)
+	else:
+		flat_dir = flat_dir.normalized()
+
+	var kb := maxf(12.0, knockback_force)
+	var player_node := _resolve_player_node()
+
+	_melee_hp -= maxi(1, damage)
+	if _melee_hp <= 0:
+		var launch := flat_dir * clampf(kb * 0.65, 9.0, 19.0) + Vector3.UP * 6.8
+		receive_cast_punt(launch)
+		if player_node != null and player_node.has_method("spawn_red_burst"):
+			player_node.spawn_red_burst(global_position + Vector3(0.0, 0.35, 0.0), 18, 5.0)
+		return {"hit": true, "killed": true, "was_latched": was_latched, "enraged": false, "name": hazard_name}
+
+	# Non-lethal hit: crisp, grounded knockback arc.
+	_state = HazardState.DETACHED_COOLDOWN
+	_cooldown_timer = 1.05
+	_hit_recoil_timer = 0.34
+	_knock_vel = flat_dir * clampf(kb * 0.52, 7.5, 14.5) + Vector3.UP * 6.2
+	_knock_timer = 0.38
+	_set_hit_area_monitoring(false)
+	if player_node != null and player_node.has_method("spawn_red_burst"):
+		player_node.spawn_red_burst(global_position + Vector3(0.0, 0.35, 0.0), 10, 3.4)
+	return {"hit": true, "killed": false, "was_latched": was_latched, "enraged": false, "name": hazard_name}
+
+
+func receive_cast_punt(impulse: Vector3) -> bool:
+	## Kills this Egypt biter permanently for this run with red splatter + real Jolt RigidBody3D ragdoll.
+	if _is_dead or is_instance_valid(_ragdoll_body):
+		return false
+
+	if _state == HazardState.LATCHED:
+		_detach_internal(false)
+	elif _coordinator != null and _coordinator.has_method("notify_detached"):
+		_coordinator.notify_detached(self)
+
+	_is_dead = true
+	_chase_target = null
+	_latched_body = null
+	_latch_timer = 0.0
+	_knock_timer = 0.0
+	_knock_vel = Vector3.ZERO
+	_set_hit_area_monitoring(false)
+
+	var safe_imp := impulse if impulse.is_finite() else Vector3(0.0, 6.5, -10.0)
+	var launch_vel := safe_imp.limit_length(22.0)
+	launch_vel.y = clampf(launch_vel.y, 4.5, 9.5)
+
+	var player_node := _resolve_player_node()
+	if player_node != null and player_node.has_method("spawn_red_burst"):
+		player_node.spawn_red_burst(global_position + Vector3(0.0, 0.3, 0.0), 12, 4.0)
+
+	_spawn_physics_ragdoll(launch_vel, 3.8)
+	return true
+
+
+func _spawn_physics_ragdoll(launch_vel: Vector3, duration: float) -> void:
+	if not is_inside_tree() or get_parent() == null:
+		visible = false
+		return
+	_cleanup_ragdoll()
+	var rb := RigidBody3D.new()
+	rb.name = "BiterRagdoll_" + hazard_name.replace(" ", "")
+	rb.mass = 2.4
+	rb.collision_layer = 8   # Never blocks the player
+	rb.collision_mask = 1    # Collides solidly with pyramid steps, terrain & cliffs (zero ground clipping!)
+	rb.continuous_cd = true
+	rb.linear_damp = 0.60
+	rb.angular_damp = 0.55
+	var pmat := PhysicsMaterial.new()
+	pmat.bounce = 0.08
+	pmat.friction = 0.85
+	rb.physics_material_override = pmat
+
+	var rad := clampf(_solid_radius * 0.72, 0.44, 1.05)
+	var col := CollisionShape3D.new()
+	var sph := SphereShape3D.new()
+	sph.radius = rad
+	col.shape = sph
+	rb.add_child(col)
+
+	get_parent().add_child(rb)
+	rb.global_position = global_position + Vector3(0.0, rad + 0.12, 0.0)
+	rb.linear_velocity = launch_vel if launch_vel.is_finite() else Vector3(0.0, 5.5, 0.0)
+	rb.angular_velocity = Vector3(
+		randf_range(-9.0, 9.0),
+		randf_range(-11.0, 11.0),
+		randf_range(-9.0, 9.0)
+	)
+
+	_reparented_visuals.clear()
+	if _visual_root != null and is_instance_valid(_visual_root) and _visual_root.get_parent() == self:
+		_visual_root.reparent(rb, false)
+		_visual_root.position = Vector3(0.0, -rad, 0.0)
+		_visual_root.rotation = Vector3.ZERO
+		_reparented_visuals.append(_visual_root)
+	else:
+		for child in get_children():
+			if child == _hit_area:
+				continue
+			if child is Node3D and is_instance_valid(child):
+				var vis := child as Node3D
+				vis.reparent(rb, false)
+				vis.position = Vector3(0.0, -rad, 0.0)
+				vis.rotation = Vector3.ZERO
+				_reparented_visuals.append(vis)
+
+	_ragdoll_body = rb
+	_ragdoll_timer = maxf(0.8, duration)
+
+
+func _cleanup_ragdoll() -> void:
+	if is_instance_valid(_ragdoll_body):
+		var can_reparent := is_inside_tree() and not is_queued_for_deletion()
+		if can_reparent:
+			for vis in _reparented_visuals:
+				if vis != null and is_instance_valid(vis) and vis.get_parent() == _ragdoll_body:
+					vis.reparent(self, false)
+					if vis == _visual_root:
+						vis.position = _visual_home_pos
+						vis.rotation = _visual_home_rot
+						vis.scale = _visual_home_scale
+					else:
+						vis.position = Vector3.ZERO
+						vis.rotation = Vector3.ZERO
+		_ragdoll_body.queue_free()
+	_reparented_visuals.clear()
+	_ragdoll_body = null
+	_ragdoll_timer = 0.0
+
+
+func _estimate_visual_radius() -> float:
+	if _visual_root == null or not is_instance_valid(_visual_root):
+		return 0.55
+	var result := AABB()
+	var first := true
+	var stack: Array[Node] = [_visual_root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		for c in n.get_children():
+			stack.append(c)
+		if n is MeshInstance3D and (n as MeshInstance3D).mesh != null:
+			var mi := n as MeshInstance3D
+			var box := mi.mesh.get_aabb()
+			if first:
+				result = box
+				first = false
+			else:
+				result = result.merge(box)
+	if first:
+		return 0.55
+	return clampf(maxf(result.size.x, result.size.z) * 0.5, 0.35, 1.5)
+
+
+func _is_ringed_out(pos: Vector3) -> bool:
+	if not pos.is_finite() or pos.y < -4.0:
+		return true
+	if _terrain_data != null:
+		if _terrain_data.has_method("is_on_main_path"):
+			if not bool(_terrain_data.is_on_main_path(pos, 3.0, 3.5)):
+				return true
+		elif _terrain_data.has_method("sample_height_and_normal"):
+			var sample: Variant = _terrain_data.sample_height_and_normal(pos.x, pos.z)
+			if typeof(sample) == TYPE_DICTIONARY and not bool(sample.get("in_bounds", true)):
+				return true
+	return false
+
+
+func _kill_ring_out(initial_vel: Vector3) -> void:
+	if _is_dead or is_instance_valid(_ragdoll_body):
+		return
+	if _state == HazardState.LATCHED:
+		_detach_internal(false)
+	elif _coordinator != null and _coordinator.has_method("notify_detached"):
+		_coordinator.notify_detached(self)
+	_is_dead = true
+	_chase_target = null
+	_latched_body = null
+	_latch_timer = 0.0
+	_knock_timer = 0.0
+	_knock_vel = Vector3.ZERO
+	_set_hit_area_monitoring(false)
+	var v := initial_vel if initial_vel.is_finite() else Vector3(0.0, -3.5, 0.0)
+	_spawn_physics_ragdoll(v.limit_length(22.0), 3.8)
+	var player_node := _resolve_player_node()
+	if player_node != null and player_node.has_method("trigger_trick_callout"):
+		player_node.trigger_trick_callout("RING OUT! %s FELL!" % hazard_name.to_upper(), 1.6)
+
+
 func _is_player_climbing() -> bool:
 	if _player == null or not is_instance_valid(_player):
 		return false
@@ -153,7 +405,51 @@ func _set_hit_area_monitoring(enabled: bool) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if delta <= 0.0 or not is_finite(delta):
+		return
 	_anim_time += delta
+
+	if is_instance_valid(_ragdoll_body):
+		_ragdoll_timer -= delta
+		if _ragdoll_timer <= 0.0 or _ragdoll_body.global_position.y < -40.0:
+			_cleanup_ragdoll()
+			visible = false
+		return
+
+	if _is_dead:
+		return
+
+	if _knock_timer > 0.0:
+		_knock_timer = maxf(0.0, _knock_timer - delta)
+		_knock_vel.y -= 28.0 * delta
+		var next_pos := global_position + _knock_vel * delta
+		if _is_ringed_out(next_pos):
+			if next_pos.is_finite():
+				global_position = next_pos
+			_kill_ring_out(_knock_vel)
+			return
+		var gy := _sample_ground_y(next_pos.x, next_pos.z, next_pos.y)
+		if next_pos.y <= gy:
+			next_pos.y = gy + 0.06
+			_knock_vel.y = maxf(0.0, -_knock_vel.y * 0.25)
+			_knock_vel.x *= 0.72
+			_knock_vel.z *= 0.72
+		if next_pos.is_finite():
+			global_position = next_pos
+		if _visual_root != null and is_instance_valid(_visual_root):
+			_visual_root.rotation.x = -0.52 * clampf(_knock_timer / 0.45, 0.0, 1.0)
+		if _knock_timer <= 0.0:
+			_knock_vel = Vector3.ZERO
+			if _is_ringed_out(global_position):
+				_kill_ring_out(Vector3(0.0, -4.0, 0.0))
+				return
+			global_position.y = _sample_ground_y(global_position.x, global_position.z, global_position.y) + 0.06
+			if _visual_root != null and is_instance_valid(_visual_root):
+				_visual_root.rotation = _visual_home_rot
+		return
+
+	if _hit_recoil_timer > 0.0:
+		_hit_recoil_timer = maxf(0.0, _hit_recoil_timer - delta)
 
 	if _player == null or not is_instance_valid(_player):
 		if _state == HazardState.LATCHED:
@@ -202,6 +498,10 @@ func _physics_process(delta: float) -> void:
 			_step_cooldown(delta)
 		HazardState.SLEEPING:
 			pass
+
+	if _state != HazardState.LATCHED and _is_ringed_out(global_position):
+		_kill_ring_out(Vector3(0.0, -3.5, 0.0))
+		return
 
 	_apply_default_jaw_motion(_state)
 	_on_hazard_animate(delta, _state)
@@ -341,6 +641,8 @@ func _step_cooldown(delta: float) -> void:
 
 
 func _on_hit_area_body_entered(body: Node3D) -> void:
+	if _is_dead or is_instance_valid(_ragdoll_body) or _knock_timer > 0.0:
+		return
 	if not (body is RigidBody3D):
 		return
 	if _state == HazardState.LATCHED or _state == HazardState.DETACHED_COOLDOWN or _state == HazardState.SLEEPING:
@@ -351,6 +653,8 @@ func _on_hit_area_body_entered(body: Node3D) -> void:
 
 
 func simulate_bite_on_body(target_body: RigidBody3D) -> bool:
+	if _is_dead or is_instance_valid(_ragdoll_body) or _knock_timer > 0.0:
+		return false
 	if target_body == null or not is_instance_valid(target_body):
 		return false
 	if _state == HazardState.LATCHED or _state == HazardState.DETACHED_COOLDOWN:
@@ -374,10 +678,13 @@ func simulate_bite_on_body(target_body: RigidBody3D) -> bool:
 	_bleed_timer = 0.0
 	_set_hit_area_monitoring(false)
 
-	# Initial bite spray right at contact point!
-	if _player != null and is_instance_valid(_player) and _player.has_method("spawn_red_burst"):
+	# Initial bite spray right at contact point + deal health damage to player!
+	var player_node := _resolve_player_node(target_body)
+	if player_node != null and player_node.has_method("spawn_red_burst"):
 		var bite_pos := global_position if global_position.is_finite() else target_body.global_position
-		_player.spawn_red_burst(bite_pos, 8, 2.9)
+		player_node.spawn_red_burst(bite_pos, 8, 2.9)
+	if player_node != null and player_node.has_method("take_hazard_damage"):
+		player_node.take_hazard_damage("biter")
 
 	# Compute clamped local offset relative to target_body so hazard hugs the limb cleanly.
 	var rel_world := global_position - target_body.global_position
@@ -431,16 +738,23 @@ func _detach_internal(apply_knockback: bool) -> void:
 
 
 func reset_hazard() -> void:
+	_cleanup_ragdoll()
 	if _state == HazardState.LATCHED:
 		_detach_internal(false)
 	elif _coordinator != null and _coordinator.has_method("notify_detached"):
 		_coordinator.notify_detached(self)
 
+	_is_dead = false
+	_melee_hp = maxi(1, melee_max_hp)
+	_knock_timer = 0.0
+	_knock_vel = Vector3.ZERO
+	_hit_recoil_timer = 0.0
 	_latched_body = null
 	_chase_target = null
 	_state_timer = 0.0
 	_latch_timer = 0.0
 	_cooldown_timer = 0.0
+	visible = true
 	global_position = _home_position
 	global_basis = _home_basis
 	_state = HazardState.IDLE_PATROL
