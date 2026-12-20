@@ -95,7 +95,7 @@ func _build_level() -> void:
 					"KEEP MOVING UP 1. SAN FRANCISCO ENDLESS HILL!",
 					"SISYPHUS NEVER QUIT — AND NEITHER WILL YOU!",
 					"ALL ABOARD THE LEG EXPRESS — NEXT STOP, TELEGRAPH HILL!",
-					"MY BRASS BELL IS RINGING DOUBLE TIME FOR THAT WHEELBARROW WORK!"
+					"MY BRASS BELL IS RINGING DOUBLE TIME FOR THAT THIRD-LEG FOOTWORK!"
 				],
 			},
 			{
@@ -593,14 +593,20 @@ func _populate_level_scenery(parent: Node3D) -> void:
 				near_milestone = true
 				break
 
-		# A. Embedded steel cable-car track rails along road edges (flat 0.03m, zero collision!)
-		var rail_seg_len: float = 18.6
-		var rail_rot := Vector3(slope_deg, yaw_deg, 0.0)
-		for side_sign in [-1.0, 1.0]:
-			var outer_rx: float = cx + side_sign * (path_half_width - 0.55)
-			var inner_rx: float = cx + side_sign * (path_half_width - 1.30)
-			add_box(parent, Vector3(outer_rx, cy + 0.02, z), Vector3(0.09, 0.03, rail_seg_len), rail_steel, rail_rot)
-			add_box(parent, Vector3(inner_rx, cy + 0.02, z), Vector3(0.09, 0.03, rail_seg_len), rail_steel, rail_rot)
+		# A. Embedded steel cable-car track rails along road edges (flat 0.03m, zero collision! Skip chasms!)
+		var in_chasm_rail := false
+		for ch in _planned_chasms:
+			if z <= float(ch["z_start"]) + 10.0 and z >= float(ch["z_end"]) - 10.0:
+				in_chasm_rail = true
+				break
+		if not in_chasm_rail:
+			var rail_seg_len: float = 18.6
+			var rail_rot := Vector3(slope_deg, yaw_deg, 0.0)
+			for side_sign in [-1.0, 1.0]:
+				var outer_rx: float = cx + side_sign * (path_half_width - 0.55)
+				var inner_rx: float = cx + side_sign * (path_half_width - 1.30)
+				add_box(parent, Vector3(outer_rx, sample_surface_y(outer_rx, z) + 0.02, z), Vector3(0.09, 0.03, rail_seg_len), rail_steel, rail_rot)
+				add_box(parent, Vector3(inner_rx, sample_surface_y(inner_rx, z) + 0.02, z), Vector3(0.09, 0.03, rail_seg_len), rail_steel, rail_rot)
 
 		# B. Painted Lady Victorian Houses lining both flanks safely outside the road (grounded via sample_surface_y)
 		for side_i in [-1, 1]:
@@ -987,9 +993,9 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 		var side: float = -1.0 if (idx % 2 == 0) else 1.0
 		var x_off: float = side * rng.randf_range(0.22, 0.95) * max_x
 		spawn_themed_obstacle(sz, x_off, _build_steam_manhole_visual(), {
-			"kind": 2,
-			"burst_interval": 3.0 + float(idx % 3) * 0.25,
-			"knock_impulse": 19.5,
+			"kind": ThemedObstacleScript.ObstacleKind.GEYSER_BOUNCE,
+			"burst_interval": 2.85 + float(idx % 3) * 0.25,
+			"knock_impulse": 28.0,
 			"zone_radius": 2.2,
 		})
 		if difficulty_at_z(sz) > 0.6:
@@ -1134,6 +1140,31 @@ func _build_steam_manhole_visual() -> Node3D:
 	return root
 
 
+func _nudge_z_outside_chasms(z: float, margin: float = 6.0) -> float:
+	var z_min := Z_START - 0.945 * total_length
+	var z_max := Z_START - 0.035 * total_length
+	var cand := clampf(z, z_min, z_max)
+	for _pass in range(4):
+		var nudged := false
+		for ch in _planned_chasms:
+			var lo := float(ch["z_end"]) - margin
+			var hi := float(ch["z_start"]) + margin
+			if cand >= lo and cand <= hi:
+				var dist_lo := absf(cand - lo)
+				var dist_hi := absf(hi - cand)
+				if dist_hi <= dist_lo and hi + 0.5 <= z_max:
+					cand = hi + 0.5
+				elif lo - 0.5 >= z_min:
+					cand = lo - 0.5
+				else:
+					cand = clampf(hi + 0.5, z_min, z_max)
+				nudged = true
+				break
+		if not nudged:
+			break
+	return cand
+
+
 func _build_adult_set_pieces() -> void:
 	# 1. Early Adult 3rd-Leg Tutorial Signs (Cast-Vault, LMB Swing, Q/E Roll)
 	var tut_signs: Array[Dictionary] = [
@@ -1149,7 +1180,7 @@ func _build_adult_set_pieces() -> void:
 		},
 	]
 	for ts in tut_signs:
-		var tz: float = Z_START - float(ts["t"]) * total_length
+		var tz: float = _nudge_z_outside_chasms(Z_START - float(ts["t"]) * total_length, 6.0)
 		var tsp: Dictionary = sample_spine(tz)
 		var thw: float = float(tsp["half_width"])
 		var side_f: float = float(ts["side"])
@@ -1157,14 +1188,14 @@ func _build_adult_set_pieces() -> void:
 		var sy: float = sample_surface_y(sx, tz)
 		spawn_sign(_course_root, Vector3(sx, sy, tz), str(ts["text"]), -side_f * 18.0)
 
-	# 2. Chariot Express Lane (t = 0.21..0.275) — glowing uphill tailwind boost lane!
-	var exp_sign_z: float = Z_START - 0.205 * total_length
+	# 2. Bay Wind Express Lane (t = 0.21..0.275) — glowing Bay vortex launcher lane!
+	var exp_sign_z: float = _nudge_z_outside_chasms(Z_START - 0.205 * total_length, 6.0)
 	var exp_sign_sp: Dictionary = sample_spine(exp_sign_z)
 	var exp_sign_x: float = float(exp_sign_sp["x"]) + (float(exp_sign_sp["half_width"]) - 1.15)
 	spawn_sign(
 		_course_root,
 		Vector3(exp_sign_x, sample_surface_y(exp_sign_x, exp_sign_z), exp_sign_z),
-		"CHARIOT EXPRESS LANE!\nLOAD WHEELBARROW & RIDE THE BAY TAILWIND!",
+		"BAY WIND EXPRESS LANE!\nDODGE OR RIDE THE BAY VORTEX LAUNCHERS!",
 		-18.0
 	)
 
@@ -1173,6 +1204,13 @@ func _build_adult_set_pieces() -> void:
 	for step_i in range(7):
 		var lt: float = lerpf(0.212, 0.276, float(step_i) / 6.0)
 		var lz: float = Z_START - lt * total_length
+		var over_chasm := false
+		for ch in _planned_chasms:
+			if lz <= float(ch["z_start"]) + 4.5 and lz >= float(ch["z_end"]) - 4.5:
+				over_chasm = true
+				break
+		if over_chasm:
+			continue
 		var lsp: Dictionary = sample_spine(lz)
 		var lcx: float = float(lsp["x"])
 		var slope_deg: float = rad_to_deg(float(lsp["slope_rad"]))
@@ -1188,43 +1226,51 @@ func _build_adult_set_pieces() -> void:
 		add_box(_course_root, Vector3(lcx - 0.55, cy_mid, lz), Vector3(0.22, 0.04, 1.55), lane_cyan, Vector3(slope_deg, yaw_deg + 32.0, 0.0), false)
 		add_box(_course_root, Vector3(lcx + 0.55, cy_mid, lz), Vector3(0.22, 0.04, 1.55), lane_cyan, Vector3(slope_deg, yaw_deg - 32.0, 0.0), false)
 
+	var vortex_idx := 0
 	for boost_t: float in [0.220, 0.246, 0.270]:
-		var bz: float = Z_START - boost_t * total_length
+		var bz: float = _nudge_z_outside_chasms(Z_START - boost_t * total_length, 6.0)
 		spawn_themed_obstacle(bz, 0.0, _build_bay_tailwind_visual(), {
-			"kind": 3,
-			"speed": 1.6,
-			"push_direction": Vector3(0.0, 0.20, -1.0),
-			"push_force": 76.0,
+			"kind": ThemedObstacleScript.ObstacleKind.GEYSER_BOUNCE,
+			"burst_interval": 2.35,
+			"knock_impulse": 28.0 + float(vortex_idx) * 2.5,
 			"zone_radius": 3.3,
 			"no_difficulty_scale": true,
 			"bypass_rules": true,
 		})
+		vortex_idx += 1
 
 	# 3. Narrow Cable-Car Squeeze Alley (t = 0.43..0.455) preceded by glowing Wank It pickup + funny sign
-	var wank_z: float = Z_START - 0.430 * total_length
+	var alley_z: float = _nudge_z_outside_chasms(Z_START - 0.452 * total_length, 6.0)
+	var wank_z: float = _nudge_z_outside_chasms(alley_z + 12.5, 6.0)
+	if wank_z <= alley_z + 4.0:
+		wank_z = _nudge_z_outside_chasms(alley_z + 24.0, 6.0)
 	spawn_wank_it(wank_z, 0.0)
 	var wank_sp: Dictionary = sample_spine(wank_z)
 	var wank_sign_x: float = float(wank_sp["x"]) - (float(wank_sp["half_width"]) - 1.15)
+	var wank_sign_z: float = _nudge_z_outside_chasms(wank_z + 1.4, 6.0)
 	spawn_sign(
 		_course_root,
-		Vector3(wank_sign_x, sample_surface_y(wank_sign_x, wank_z + 1.4), wank_z + 1.4),
+		Vector3(wank_sign_x, sample_surface_y(wank_sign_x, wank_sign_z), wank_sign_z),
 		"CABLE-CAR SQUEEZE ALLEY!\nGRAB 'WANK IT' TO SHRINK YOUR 3RD LEG!",
 		18.0
 	)
-	_build_cable_car_squeeze_alley(Z_START - 0.452 * total_length)
+	_build_cable_car_squeeze_alley(alley_z)
 
 	# 4. Cracked Brick Roadblock (t = 0.612..0.634) preceded by glowing ED Pill pickup + funny sign
-	var pill_z: float = Z_START - 0.612 * total_length
+	var wall_z: float = _nudge_z_outside_chasms(Z_START - 0.634 * total_length, 6.0)
+	var pill_z: float = _nudge_z_outside_chasms(wall_z + 12.5, 6.0)
+	if pill_z <= wall_z + 4.0:
+		pill_z = _nudge_z_outside_chasms(wall_z + 24.0, 6.0)
 	spawn_ed_pill(pill_z, 0.0)
 	var pill_sp: Dictionary = sample_spine(pill_z)
 	var pill_sign_x: float = float(pill_sp["x"]) + (float(pill_sp["half_width"]) - 1.15)
+	var pill_sign_z: float = _nudge_z_outside_chasms(pill_z + 1.4, 6.0)
 	spawn_sign(
 		_course_root,
-		Vector3(pill_sign_x, sample_surface_y(pill_sign_x, pill_z + 1.4), pill_z + 1.4),
+		Vector3(pill_sign_x, sample_surface_y(pill_sign_x, pill_sign_z), pill_sign_z),
 		"CRACKED BRICK ROADBLOCK!\nPOP THE ED PILL & SMASH STRAIGHT THROUGH!",
 		-18.0
 	)
-	var wall_z: float = Z_START - 0.634 * total_length
 	var wall_sp: Dictionary = sample_spine(wall_z)
 	var wall_x: float = float(wall_sp["x"])
 	var wall_y: float = sample_surface_y(wall_x, wall_z)

@@ -522,15 +522,8 @@ func _update_juice_fx(delta: float) -> void:
 
 
 func launch_chariot_ram() -> void:
-	if _active_wheelbarrow != null and is_instance_valid(_active_wheelbarrow):
-		if _active_wheelbarrow.has_method("launch_as_battering_ram"):
-			var cam_basis: Basis = camera_rig.get_flat_basis() if (camera_rig != null and camera_rig.has_method("get_flat_basis")) else Basis.IDENTITY
-			var fwd := -cam_basis.z
-			fwd.y = 0.0
-			fwd = fwd.normalized() if fwd.length_squared() > 0.01 else Vector3.FORWARD
-			_active_wheelbarrow.launch_as_battering_ram(fwd)
-			trigger_trick_callout("CHARIOT BATTERING RAM!", 1.8)
-			trigger_impact_crunch(torso.global_position, 0.85)
+	# Chariot / wheelbarrow mechanic disabled.
+	pass
 
 
 func _set_third_leg_enabled(enabled: bool) -> void:
@@ -657,13 +650,6 @@ func _physics_process(delta: float) -> void:
 				respawn_to_hill_start()
 				return
 
-			var nearby_wb := _find_nearby_wheelbarrow()
-			if Input.is_action_just_pressed("interact_tool"):
-				if _active_wheelbarrow != null:
-					_active_wheelbarrow.undock_player("")
-				elif nearby_wb != null:
-					dock_into_wheelbarrow(nearby_wb)
-
 			var hud_state: Dictionary = {
 				"bar_title": "READY",
 				"bar_ratio": 1.0,
@@ -675,8 +661,7 @@ func _physics_process(delta: float) -> void:
 				if typeof(res) == TYPE_DICTIONARY:
 					hud_state = res
 
-			var wb_active: bool = is_wheelbarrow_active()
-			_track_progress_and_tumbles(hud_state, wb_active, nearby_wb != null)
+			_track_progress_and_tumbles(hud_state, false, false)
 
 
 # --- Helpers exposed to all modular Control Schemes ---
@@ -754,46 +739,30 @@ func hide_tether() -> void:
 		grab_target_marker.visible = false
 
 
-# --- Wheelbarrow Integration ---
+# --- Wheelbarrow Integration (Disabled) ---
 
 func is_wheelbarrow_active() -> bool:
-	return _active_wheelbarrow != null and is_instance_valid(_active_wheelbarrow) and bool(_active_wheelbarrow.get("is_docked"))
+	return false
 
 
 func get_active_wheelbarrow() -> Node3D:
-	if is_wheelbarrow_active():
-		return _active_wheelbarrow
 	return null
 
 
-func drive_wheelbarrow(move_dir: Vector3, is_bracing: bool) -> void:
-	if is_wheelbarrow_active():
-		_active_wheelbarrow.drive_with_player(move_dir, torso.global_position, is_bracing)
+func drive_wheelbarrow(_move_dir: Vector3, _is_bracing: bool) -> void:
+	pass
 
 
-func trigger_wheelbarrow_turbo(move_dir: Vector3, cam_basis: Basis) -> void:
-	if is_wheelbarrow_active():
-		_active_wheelbarrow.trigger_turbo_surge(move_dir, cam_basis, torso)
+func trigger_wheelbarrow_turbo(_move_dir: Vector3, _cam_basis: Basis) -> void:
+	pass
 
 
 func _find_nearby_wheelbarrow() -> Node3D:
-	if _active_wheelbarrow != null:
-		return null
-	for wb in get_tree().get_nodes_in_group("wheelbarrow_tools"):
-		if wb.has_method("is_player_in_dock_range"):
-			if wb.is_player_in_dock_range(torso.global_position) or wb.is_player_in_dock_range(broken_shin.global_position):
-				return wb
 	return null
 
 
-func dock_into_wheelbarrow(wb: Node3D) -> void:
-	if _active_wheelbarrow != null or wb == null:
-		return
-	if wb.dock_player(self):
-		hide_tether()
-		_active_wheelbarrow = wb
-		_alert_text = "RUNAWAY CHARIOT! A/D TO BALANCE  |  HOLD SPACE: SURGE  |  [E] RAM!"
-		_alert_timer = 2.8
+func dock_into_wheelbarrow(_wb: Node3D) -> void:
+	pass
 
 
 func on_wheelbarrow_undocked(wb: Node3D, reason: String) -> void:
@@ -834,13 +803,9 @@ func _track_progress_and_tumbles(hud_state: Dictionary, wb_active: bool, near_wb
 
 	var prompt := ""
 	var boon_name := str(get_active_age_powerup().get("name", ""))
-	if wb_active:
-		prompt = "RUNAWAY CHARIOT!  A/D: BALANCE  |  HOLD SPACE: SURGE  |  [E] RAM  |  [F] EXIT"
-	elif near_wb:
-		prompt = "PRESS [F] TO BOARD THE RUNAWAY CHARIOT!"
-	elif not boon_name.is_empty():
+	if not boon_name.is_empty():
 		prompt = "AGE POWERUP: %s  (Die in Death River to swap!)" % boon_name
-	tool_hud_updated.emit(prompt, wb_active, _alert_text)
+	tool_hud_updated.emit(prompt, false, _alert_text)
 
 
 func _emit_non_climbing_hud(status_text: String) -> void:

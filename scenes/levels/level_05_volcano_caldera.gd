@@ -881,15 +881,21 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 
 func _nudge_volcano_z_clear_of_chasms(raw_z: float, approach_span: float, z_min: float, z_max: float) -> float:
 	var z := clampf(raw_z, z_min, z_max)
-	for _attempt in range(8):
+	for _attempt in range(10):
 		var blocked := false
 		for ch in _planned_chasms:
-			var ch_hi := float(ch.get("z_start", 0.0)) + 4.5
-			var ch_lo := float(ch.get("z_end", 0.0)) - 4.5
+			var z0 := float(ch.get("z_start", 0.0))
+			var z1 := float(ch.get("z_end", 0.0))
+			var ch_hi := maxf(z0, z1) + 6.0
+			var ch_lo := minf(z0, z1) - 6.0
 			var z_approach := z + approach_span
-			if (z <= ch_hi and z >= ch_lo) or (z_approach <= ch_hi and z_approach >= ch_lo):
+			if z <= ch_hi and z_approach >= ch_lo:
 				blocked = true
-				z = clampf(ch_lo - 10.5, z_min, z_max)
+				var cand_up := ch_lo - approach_span - 2.0
+				if cand_up >= z_min:
+					z = cand_up
+				else:
+					z = clampf(ch_hi + 2.0, z_min, z_max)
 				break
 		if not blocked:
 			break
@@ -928,7 +934,7 @@ func _build_volcano_endgame_trials(
 			wall.name = "ObsidianMagmaFissureWall_%d" % (wi + 1)
 			_terrain_toys.append(wall)
 		# Timed sprint-chain ED Pill pickup downhill (+Z) of the fissure wall
-		var pill_z := clampf(wz + 11.5, z_min, z_max)
+		var pill_z := _nudge_volcano_z_clear_of_chasms(wz + 11.5, 0.0, z_min, z_max)
 		var pill_x := -1.2 if (wi % 2 == 0) else 1.2
 		spawn_ed_pill(pill_z, pill_x, 1.78, 16.0)
 
@@ -977,20 +983,22 @@ func _build_volcano_endgame_trials(
 				"emissive"
 			)
 		# Wank It pickup right before the narrow basalt squeeze
-		spawn_wank_it(clampf(sz + 10.5, z_min, z_max), 0.0, 0.48, 15.0)
+		var wank_z := _nudge_volcano_z_clear_of_chasms(sz + 10.5, 0.0, z_min, z_max)
+		spawn_wank_it(wank_z, 0.0, 0.48, 15.0)
 
-	# 6c. 4 Dramatic Thermal Vent Updrafts (GEYSER_BOUNCE) to sky-vault over lava-lit hazard clusters!
+	# 6c. 4 Dramatic Thermal Vent Updrafts (GEYSER_BOUNCE) — punishing sky-high caldera launchers!
 	var vent_targets: Array[float] = [0.29, 0.47, 0.65, 0.87]
 	for vi in range(vent_targets.size()):
-		var vz := _nudge_volcano_z_clear_of_chasms(Z_START - vent_targets[vi] * total_length, 4.0, z_min, z_max)
+		var raw_vz := Z_START - vent_targets[vi] * total_length
 		if vi < upper_obs_anchors.size() and vi >= 2:
-			vz = clampf(upper_obs_anchors[vi].x + 4.8, z_min, z_max)
+			raw_vz = upper_obs_anchors[vi].x + 4.8
+		var vz := _nudge_volcano_z_clear_of_chasms(raw_vz, 0.0, z_min, z_max)
 		var v_side := -1.0 if (vi % 2 == 0) else 1.0
 		spawn_themed_obstacle(vz, v_side * 0.9, _create_thermal_updraft_visual(basalt_mat, magma_mat, ember_mat), {
 			"kind": ThemedObstacleScript.ObstacleKind.GEYSER_BOUNCE,
 			"burst_interval": 2.45,
-			"knock_impulse": 24.0,
-			"zone_radius": 2.8,
+			"knock_impulse": 32.0,
+			"zone_radius": 2.9,
 		})
 
 

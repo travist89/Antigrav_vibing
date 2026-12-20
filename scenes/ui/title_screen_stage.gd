@@ -153,20 +153,26 @@ func _process(delta: float) -> void:
 				sin(_anim_time * (speed * 0.6) + phase * 1.3) * 0.12
 			)
 
-	# 10-second Young -> Adult -> Old auto-cycle + load a fresh random live map!
+	# 10-second Young -> Adult -> Old auto-cycle: request clean fade-to-black switch first!
 	if _auto_cycle:
 		_cycle_timer -= delta
 		if _cycle_timer <= 0.0:
-			_age_stage = (_age_stage + 1) % 3
 			_cycle_timer = cycle_interval
 			_last_emitted_second = -1
-			_apply_preview_appearance(true)
 			preview_map_switch_requested.emit()
 		else:
 			var sec_left := int(ceil(_cycle_timer))
 			if sec_left != _last_emitted_second:
 				_last_emitted_second = sec_left
 				preview_state_changed.emit(_age_stage, _model_index, _leg_scale, _cycle_timer)
+
+
+func advance_cycle_age() -> void:
+	## Called by TitleScreen ONLY while screen is 100% black so map + age swap with zero visual pop!
+	_age_stage = (_age_stage + 1) % 3
+	_cycle_timer = cycle_interval
+	_last_emitted_second = -1
+	_apply_preview_appearance(true)
 
 
 func _build_stage() -> void:

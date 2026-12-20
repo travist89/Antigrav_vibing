@@ -7,7 +7,6 @@ extends Node3D
 signal player_reached_summit()
 signal player_left_main_path(reason: String)
 
-const WHEELBARROW_SCENE := preload("res://scenes/props/wheelbarrow.tscn")
 const FUNNY_SIGN_SCENE := preload("res://scenes/obstacles/funny_sign.tscn")
 const SLIP_ZONE_SCENE := preload("res://scenes/obstacles/slip_zone.tscn")
 const WOBBLY_BRIDGE_SCENE := preload("res://scenes/obstacles/wobbly_bridge.tscn")
@@ -47,7 +46,6 @@ var _terrain_data: RefCounted = null
 var _player_node: Node3D = null
 var _hazard_spawner: Node3D = null
 var _path_monitor: Node3D = null
-var _spawned_wheelbarrows: Array[Node3D] = []
 
 const EGYPT_SIGNS: Array[String] = [
 	"\"BECOMING A MAN MEANS\nCARRYING WHAT YOU NEVER ASKED FOR.\"",
@@ -62,6 +60,7 @@ const EGYPT_SIGNS: Array[String] = [
 
 
 func _ready() -> void:
+	_purge_wheelbarrows_and_chariots()
 	_ensure_roots()
 	_init_materials()
 	if _player_node == null and get_parent() != null:
@@ -69,6 +68,41 @@ func _ready() -> void:
 		if candidate is Node3D:
 			_player_node = candidate as Node3D
 	generate_pyramid_course()
+
+
+func _purge_wheelbarrows_and_chariots() -> void:
+	# Remove any static Wheelbarrow / StartWheelbarrow / Chariot nodes from sisyphus_hill.tscn
+	# without touching the shared .tscn file, and scrub any wheelbarrow/chariot sign text.
+	var to_free: Array[Node] = []
+	for child in get_children():
+		if child == null or not is_instance_valid(child):
+			continue
+		var lower_name := child.name.to_lower()
+		if lower_name.contains("wheelbarrow") or lower_name.contains("chariot"):
+			if child is Node3D:
+				(child as Node3D).visible = false
+			to_free.append(child)
+	for n in to_free:
+		remove_child(n)
+		n.queue_free()
+	_scrub_chariot_sign_text(self)
+
+
+func _scrub_chariot_sign_text(root_node: Node) -> void:
+	for child in root_node.get_children():
+		if child == null or not is_instance_valid(child):
+			continue
+		if "sign_text" in child:
+			var txt := str(child.get("sign_text"))
+			var low := txt.to_lower()
+			if low.contains("wheelbarrow") or low.contains("chariot"):
+				child.set("sign_text", EGYPT_SIGNS[0])
+		if child is Label3D:
+			var lbl := child as Label3D
+			var low := lbl.text.to_lower()
+			if low.contains("wheelbarrow") or low.contains("chariot"):
+				lbl.text = EGYPT_SIGNS[0]
+		_scrub_chariot_sign_text(child)
 
 
 func _ensure_roots() -> void:
@@ -177,13 +211,9 @@ func reset_course_state() -> void:
 	if is_inside_tree():
 		get_tree().call_group("rolling_boulders", "queue_free")
 
-	# 2. Reset Wheelbarrows (StartWheelbarrow + spawned checkpoint Wheelbarrows).
+	# 2. Reset any remaining resettable tools.
 	if is_inside_tree():
 		get_tree().call_group("resettable_tools", "reset_tool")
-	else:
-		for wb in _spawned_wheelbarrows:
-			if wb != null and is_instance_valid(wb) and wb.has_method("reset_tool"):
-				wb.reset_tool()
 
 	# 3. Reset all biting hazards via BiteCoordinator group.
 	if is_inside_tree():
@@ -204,7 +234,6 @@ func generate_pyramid_course() -> void:
 
 	_clear_children_immediate(procedural_root)
 	_clear_children_immediate(sculpted_hill_root)
-	_spawned_wheelbarrows.clear()
 
 	if _hazard_spawner != null and is_instance_valid(_hazard_spawner):
 		if _hazard_spawner.get_parent() != null:
@@ -270,7 +299,7 @@ func generate_pyramid_course() -> void:
 	_spawn_sign(Vector3(4.6, 0.0, -3.2), EGYPT_SIGNS[0], -15.0)
 	var sign_index := 1
 
-	# 4. Anchor terrace signs, checkpoint Wheelbarrows, and terrace NPCs to HillTerrainData.stage_terraces.
+	# 4. Anchor terrace signs and terrace NPCs to HillTerrainData.stage_terraces.
 	var terraces: Array = _terrain_data.get("stage_terraces") if _terrain_data != null else []
 	for t_i in range(terraces.size()):
 		var terrace: Dictionary = terraces[t_i]
@@ -286,17 +315,6 @@ func generate_pyramid_course() -> void:
 		var sign_text := EGYPT_SIGNS[sign_index % EGYPT_SIGNS.size()]
 		sign_index += 1
 		_spawn_sign(Vector3(sx, sign_y, sz), sign_text, -sign_side * 16.0)
-
-		# Checkpoint Wheelbarrows on select terraces.
-		if stage_idx == 1 or stage_idx == 3:
-			var wx := t_center.x - sign_side * 2.2
-			var wz := t_center.z
-			var wy := _sample_y(wx, wz, t_center.y)
-			var wb := WHEELBARROW_SCENE.instantiate() as Node3D
-			if wb != null:
-				wb.position = Vector3(wx, wy + 0.15, wz)
-				procedural_root.add_child(wb)
-				_spawned_wheelbarrows.append(wb)
 
 		if enable_npcs and (stage_idx == 0 or stage_idx == 2 or stage_idx == 4):
 			var mx := t_center.x

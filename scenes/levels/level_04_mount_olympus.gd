@@ -687,6 +687,27 @@ func _populate_level_scenery(parent: Node3D) -> void:
 	_build_summit_zeus_arch(parent, _summit_pos, mat_marble, mat_marble_warm, mat_gold, mat_bronze, mat_fire_outer, mat_fire_core, mat_lightning, mat_cloud_gold)
 
 
+func _nudge_z_outside_chasms(raw_z: float, pad: float = 6.0) -> float:
+	var z_min := Z_START - 0.945 * total_length
+	var z_max := Z_START - 0.045 * total_length
+	var res := clampf(raw_z, z_min, z_max)
+	for _pass in range(4):
+		var shifted := false
+		for ch in _planned_chasms:
+			var lo := float(ch["z_end"]) - pad
+			var hi := float(ch["z_start"]) + pad
+			if res >= lo and res <= hi:
+				var dist_lo := absf(res - lo)
+				var dist_hi := absf(hi - res)
+				res = (hi + 1.5) if (dist_hi <= dist_lo) else (lo - 1.5)
+				res = clampf(res, z_min, z_max)
+				shifted = true
+				break
+		if not shifted:
+			break
+	return res
+
+
 func _populate_level_hazards(_parent: Node3D) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4501
@@ -722,7 +743,7 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 	var gold_crack_col := Color(1.0, 0.82, 0.24)
 	for b_idx in range(barricade_specs.size()):
 		var spec: Dictionary = barricade_specs[b_idx]
-		var wz := Z_START - float(spec["t"]) * total_length
+		var wz := _nudge_z_outside_chasms(Z_START - float(spec["t"]) * total_length, 6.0)
 		var wsp := sample_spine(wz)
 		var whw := float(wsp["half_width"])
 		var wcx := float(wsp["x"])
@@ -740,22 +761,22 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 			_terrain_toys.append(wall)
 		used_obs_zs.append(wz)
 		# Glowing ED Pill right before the barricade so Old-Age players restore massive 3rd leg!
-		var pill_z := wz + 9.5
+		var pill_z := _nudge_z_outside_chasms(wz + 9.5, 6.0)
 		spawn_ed_pill(pill_z, float(spec["pill_ox"]), 1.78, 18.0)
 		used_obs_zs.append(pill_z)
 		# Witty instructional sign just ahead of the ED Pill
-		var sign_z := wz + 14.5
+		var sign_z := _nudge_z_outside_chasms(wz + 14.5, 6.0)
 		var ssp := sample_spine(sign_z)
 		var sign_side := 1.0 if (b_idx % 2 == 0) else -1.0
 		var sign_x := float(ssp["x"]) + sign_side * (float(ssp["half_width"]) - 0.8)
 		spawn_sign(_props_root, Vector3(sign_x, sample_surface_y(sign_x, sign_z), sign_z), str(spec["sign"]), -sign_side * 22.0)
 
 	# B. Oracle Column Squeeze (t = 0.58..0.605) preceded by a Wank It pickup!
-	var squeeze_center_z := Z_START - 0.59 * total_length
-	var wank_z := squeeze_center_z + 13.0
+	var squeeze_center_z := _nudge_z_outside_chasms(Z_START - 0.59 * total_length, 12.0)
+	var wank_z := _nudge_z_outside_chasms(squeeze_center_z + 13.0, 6.0)
 	spawn_wank_it(wank_z, 0.0, 0.46, 16.0)
 	used_obs_zs.append(wank_z)
-	var sq_sign_z := wank_z + 4.5
+	var sq_sign_z := _nudge_z_outside_chasms(wank_z + 4.5, 6.0)
 	var sq_ssp := sample_spine(sq_sign_z)
 	var sq_sign_x := float(sq_ssp["x"]) - (float(sq_ssp["half_width"]) - 0.8)
 	spawn_sign(
@@ -768,7 +789,7 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 
 	# C. Zeus Storm-Updraft Geysers for epic high-altitude vaults (t = 0.64, 0.73, 0.89)
 	var updraft_ts: Array[float] = [0.64, 0.73, 0.89]
-	var updraft_sign_z := Z_START - 0.62 * total_length
+	var updraft_sign_z := _nudge_z_outside_chasms(Z_START - 0.62 * total_length, 6.0)
 	var usp := sample_spine(updraft_sign_z)
 	var ux_sign := float(usp["x"]) + (float(usp["half_width"]) - 0.8)
 	spawn_sign(
@@ -778,7 +799,7 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 		-22.0
 	)
 	# Bonus ED Pill right before the final summit storm-vault push
-	spawn_ed_pill(Z_START - 0.875 * total_length, 0.0, 1.80, 18.0)
+	spawn_ed_pill(_nudge_z_outside_chasms(Z_START - 0.875 * total_length, 6.0), 0.0, 1.80, 18.0)
 	for u_idx in range(updraft_ts.size()):
 		var uz := Z_START - updraft_ts[u_idx] * total_length
 		used_obs_zs.append(uz)
@@ -844,9 +865,9 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 		var x_off: float = side * rng.randf_range(0.22, 0.95) * max_x
 		spawn_themed_obstacle(lz, x_off, _create_lightning_pillar_visual(i), {
 			"kind": 2,
-			"burst_interval": 2.9 + float(i % 3) * 0.25,
-			"knock_impulse": 23.0,
-			"zone_radius": 2.6,
+			"burst_interval": 2.6 + float(i % 3) * 0.25,
+			"knock_impulse": 27.0 + float(i % 3) * 1.5,
+			"zone_radius": 2.75,
 		})
 		if difficulty_at_z(lz) > 0.6:
 			upper_obs_anchors.append(Vector2(lz, x_off))

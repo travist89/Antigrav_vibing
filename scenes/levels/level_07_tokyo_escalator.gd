@@ -836,6 +836,27 @@ func _resolve_spaced_z(
 	return cand
 
 
+func _nudge_z_outside_chasms(raw_z: float, pad: float = 6.0) -> float:
+	var z_min := Z_START - 0.945 * total_length
+	var z_max := Z_START - 0.045 * total_length
+	var res := clampf(raw_z, z_min, z_max)
+	for _pass in range(4):
+		var shifted := false
+		for ch in _planned_chasms:
+			var lo := float(ch["z_end"]) - pad
+			var hi := float(ch["z_start"]) + pad
+			if res >= lo and res <= hi:
+				var dist_lo := absf(res - lo)
+				var dist_hi := absf(hi - res)
+				res = (hi + 1.5) if (dist_hi <= dist_lo) else (lo - 1.5)
+				res = clampf(res, z_min, z_max)
+				shifted = true
+				break
+		if not shifted:
+			break
+	return res
+
+
 func _populate_level_hazards(_parent: Node3D) -> void:
 	var x_max := maxf(1.5, path_half_width - 1.3)
 	var rng := RandomNumberGenerator.new()
@@ -851,7 +872,7 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 	var shutter_ts: Array[float] = [0.22, 0.56, 0.80]
 	var shutter_steel := Color(0.20, 0.24, 0.36)
 	for s_idx in range(shutter_ts.size()):
-		var wz: float = clampf(Z_START - shutter_ts[s_idx] * total_length, z_min, z_max)
+		var wz: float = _nudge_z_outside_chasms(Z_START - shutter_ts[s_idx] * total_length, 6.0)
 		var wsp := sample_spine(wz)
 		var whw := float(wsp["half_width"])
 		var wx := float(wsp["x"])
@@ -869,46 +890,49 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 		if is_instance_valid(wall):
 			_terrain_toys.append(wall)
 		placed_obstacle_zs.append(wz)
-		var pill_z := wz + 9.0
+		var pill_z := _nudge_z_outside_chasms(wz + 9.0, 6.0)
 		spawn_ed_pill(pill_z, 0.0)
 		placed_obstacle_zs.append(pill_z)
 		if s_idx == 0:
-			var ssign_z := wz + 12.2
+			var ssign_z := _nudge_z_outside_chasms(wz + 12.2, 6.0)
 			var ssp := sample_spine(ssign_z)
 			var shw := float(ssp["half_width"])
+			var ssx := float(ssp["x"]) + shw - 0.85
 			spawn_sign(
 				_course_root,
-				Vector3(float(ssp["x"]) + shw - 0.85, float(ssp["y"]), ssign_z),
+				Vector3(ssx, sample_surface_y(ssx, ssign_z), ssign_z),
 				"CRACKED SECURITY SHUTTER!\nPOP THE ED PILL & SMASH THE NEON GATE!",
 				-18.0
 			)
 
 	# 0B. Cycle 5 Tokyo Set-Piece: Tight Neon Vending-Alley Squeeze + Wank It pickup + Punchy Signage!
-	var alley_z: float = clampf(Z_START - 0.37 * total_length, z_min, z_max)
+	var alley_z: float = _nudge_z_outside_chasms(Z_START - 0.37 * total_length, 12.0)
 	_build_neon_vending_alley_squeeze(alley_z)
 	placed_obstacle_zs.append(alley_z)
 	placed_obstacle_zs.append(alley_z - 5.6)
-	var wank_z := alley_z + 9.0
+	var wank_z := _nudge_z_outside_chasms(alley_z + 9.0, 6.0)
 	spawn_wank_it(wank_z, 0.0)
 	placed_obstacle_zs.append(wank_z)
-	var alley_sign_z := alley_z + 12.2
+	var alley_sign_z := _nudge_z_outside_chasms(alley_z + 12.2, 6.0)
 	var asp := sample_spine(alley_sign_z)
 	var ahw := float(asp["half_width"])
+	var asx := float(asp["x"]) - ahw + 0.85
 	spawn_sign(
 		_course_root,
-		Vector3(float(asp["x"]) - ahw + 0.85, float(asp["y"]), alley_sign_z),
+		Vector3(asx, sample_surface_y(asx, alley_sign_z), alley_sign_z),
 		"NEON VENDING-ALLEY SQUEEZE!\nGRAB WANK IT TO SHRINK & SLIP THROUGH!",
 		18.0
 	)
 	# Extra upper Shibuya Wank It pickup + SHIFT anchor tip sign before the final arcade blitz
-	var upper_wank_z: float = clampf(Z_START - 0.72 * total_length, z_min, z_max)
+	var upper_wank_z: float = _nudge_z_outside_chasms(Z_START - 0.72 * total_length, 6.0)
 	spawn_wank_it(upper_wank_z, 0.0)
-	var rush_sign_z := upper_wank_z + 4.5
+	var rush_sign_z := _nudge_z_outside_chasms(upper_wank_z + 4.5, 6.0)
 	var rsp := sample_spine(rush_sign_z)
 	var rhw := float(rsp["half_width"])
+	var rsx := float(rsp["x"]) + rhw - 0.85
 	spawn_sign(
 		_course_root,
-		Vector3(float(rsp["x"]) + rhw - 0.85, float(rsp["y"]), rush_sign_z),
+		Vector3(rsx, sample_surface_y(rsx, rush_sign_z), rush_sign_z),
 		"SHIBUYA OVERDRIVE!\nHOLD [SHIFT] TO ANCHOR ON REVERSE BELTS!",
 		-18.0
 	)
@@ -929,12 +953,13 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 			"push_force": 76.0,
 		})
 		if t_idx == 0:
-			var tsign_z := tz + 7.2
+			var tsign_z := _nudge_z_outside_chasms(tz + 7.2, 6.0)
 			var tsp := sample_spine(tsign_z)
 			var thw := float(tsp["half_width"])
+			var tsx := float(tsp["x"]) - thw + 0.85
 			spawn_sign(
 				_course_root,
-				Vector3(float(tsp["x"]) - thw + 0.85, float(tsp["y"]), tsign_z),
+				Vector3(tsx, sample_surface_y(tsx, tsign_z), tsign_z),
 				"TURBO UP-ESCALATOR LANE!\nRIDE THE GREEN NEON CHEVRONS UPHILL!",
 				18.0
 			)

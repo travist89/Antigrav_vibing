@@ -1,7 +1,7 @@
 extends Node3D
 
-## Global WoW-style Camera Rig:
-## Right-Click Drag ALWAYS rotates the camera across every control scheme.
+## Global Camera Rig:
+## Middle-Click Drag OR Hold ALT + Mouse Move rotates the camera across every control scheme.
 ## Scroll wheel zooms in/out cleanly; cursor stays visible when not orbiting.
 @export var follow_speed: float = 9.0
 @export var mouse_sensitivity: float = 0.005
@@ -15,6 +15,8 @@ extends Node3D
 var _yaw: float = 0.0
 var _pitch: float = deg_to_rad(-24.0)
 var _orbiting: bool = false
+var _mmb_orbiting: bool = false
+var _alt_orbiting: bool = false
 var _default_follow_speed: float = 9.0
 var _sky_launch_mode: bool = false
 var _saved_spring_length: float = -1.0
@@ -59,12 +61,12 @@ func _compute_desired_pivot() -> Vector3:
 
 
 func set_orbit_enabled(_enabled: bool) -> void:
-	# Global WoW camera rule: Right-Click Drag ALWAYS rotates camera.
+	# Global camera rule: Middle-Click Drag or ALT + Mouse Move ALWAYS rotates camera.
 	pass
 
 
 func set_free_look_mode(_enabled: bool) -> void:
-	# Keep cursor visible unless actively holding Right-Click to rotate camera.
+	# Keep cursor visible unless actively orbiting with MMB or ALT.
 	if not _orbiting:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
@@ -77,27 +79,50 @@ func add_yaw(delta_rad: float) -> void:
 	_yaw = wrapf(_yaw + delta_rad, -PI, PI)
 
 
+func _sync_orbit_mode() -> void:
+	var next_orbiting := _mmb_orbiting or _alt_orbiting
+	if next_orbiting != _orbiting:
+		_orbiting = next_orbiting
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if _orbiting else Input.MOUSE_MODE_VISIBLE
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_RIGHT:
-			_orbiting = mb.pressed
-			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if _orbiting else Input.MOUSE_MODE_VISIBLE
+		if mb.button_index == MOUSE_BUTTON_MIDDLE:
+			_mmb_orbiting = mb.pressed
+			_sync_orbit_mode()
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_UP and mb.pressed:
 			spring_arm.spring_length = maxf(min_zoom, spring_arm.spring_length - 0.7)
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and mb.pressed:
 			spring_arm.spring_length = minf(max_zoom, spring_arm.spring_length + 0.7)
-	elif event is InputEventMouseMotion and _orbiting:
-		var mm := event as InputEventMouseMotion
-		_yaw -= mm.relative.x * mouse_sensitivity
-		_pitch = clampf(
-			_pitch - mm.relative.y * mouse_sensitivity,
-			deg_to_rad(min_pitch_deg),
-			deg_to_rad(max_pitch_deg)
-		)
+	elif event is InputEventKey:
+		var ke := event as InputEventKey
+		if ke.keycode == KEY_ALT:
+			_alt_orbiting = ke.pressed
+			_sync_orbit_mode()
+	elif event is InputEventMouseMotion:
+		var alt_down := Input.is_key_pressed(KEY_ALT)
+		if _alt_orbiting != alt_down:
+			_alt_orbiting = alt_down
+			_sync_orbit_mode()
+		if _orbiting:
+			var mm := event as InputEventMouseMotion
+			_yaw -= mm.relative.x * mouse_sensitivity
+			_pitch = clampf(
+				_pitch - mm.relative.y * mouse_sensitivity,
+				deg_to_rad(min_pitch_deg),
+				deg_to_rad(max_pitch_deg)
+			)
 
 
 func _physics_process(delta: float) -> void:
+	if _alt_orbiting and not Input.is_key_pressed(KEY_ALT):
+		_alt_orbiting = false
+		_sync_orbit_mode()
+	if _mmb_orbiting and not Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE):
+		_mmb_orbiting = false
+		_sync_orbit_mode()
 	var target: Vector3 = _compute_desired_pivot()
 	if target.is_finite():
 		global_position = global_position.lerp(target, clampf(follow_speed * delta, 0.0, 1.0))

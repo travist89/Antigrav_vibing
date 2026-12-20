@@ -92,7 +92,7 @@ func _build_level() -> void:
 					"SKAL, WARRIOR! EVERY STUMBLE ONLY MAKES THE LEGEND LOUDER!",
 					"KEEP MOVING UP 10. BIFROST TO VALHALLA!",
 					"SISYPHUS NEVER QUIT — AND NEITHER WILL YOU!",
-					"ROW THAT WHEELBARROW STRAIGHT THROUGH THE COSMOS!",
+					"DRAG THAT GIANT LEG STRAIGHT THROUGH THE COSMOS!",
 				],
 			},
 			{
@@ -656,15 +656,21 @@ func _nudge_valhalla_z_clear_of_chasms(raw_z: float, approach_span: float) -> fl
 	var z_min := Z_START - 0.945 * total_length
 	var z_max := Z_START - 0.045 * total_length
 	var z := clampf(raw_z, z_min, z_max)
-	for _attempt in range(8):
+	for _attempt in range(10):
 		var blocked := false
 		for ch in _planned_chasms:
-			var ch_hi := float(ch.get("z_start", 0.0)) + 4.5
-			var ch_lo := float(ch.get("z_end", 0.0)) - 4.5
+			var z0 := float(ch.get("z_start", 0.0))
+			var z1 := float(ch.get("z_end", 0.0))
+			var ch_hi := maxf(z0, z1) + 6.0
+			var ch_lo := minf(z0, z1) - 6.0
 			var z_approach := z + approach_span
-			if (z <= ch_hi and z >= ch_lo) or (z_approach <= ch_hi and z_approach >= ch_lo):
+			if z <= ch_hi and z_approach >= ch_lo:
 				blocked = true
-				z = clampf(ch_lo - 10.5, z_min, z_max)
+				var cand_up := ch_lo - approach_span - 2.0
+				if cand_up >= z_min:
+					z = cand_up
+				else:
+					z = clampf(ch_hi + 2.0, z_min, z_max)
 				break
 		if not blocked:
 			break
@@ -707,7 +713,7 @@ func _build_valhalla_finale_gauntlet() -> void:
 			wall.name = "RuneEtchedBifrostWall_%d" % (wi + 1)
 			_terrain_toys.append(wall)
 		# ED Pill pickup positioned downhill (+Z) on the approach to smash through the barrier
-		var pill_z := clampf(wz + 11.5, z_min, z_max)
+		var pill_z := _nudge_valhalla_z_clear_of_chasms(wz + 11.5, 0.0)
 		var pill_x := 1.25 if (wi % 2 == 0) else -1.25
 		spawn_ed_pill(pill_z, pill_x, 1.78, 16.0)
 
@@ -741,19 +747,19 @@ func _build_valhalla_finale_gauntlet() -> void:
 			add_beveled_box(_hazards_root, Vector3(scx + side * (gap_half + 0.05), inner_gy + 1.75, sz), Vector3(0.16, 2.7, 3.5), mat_violet_rune, Vector3.ZERO, 0.04, "rune")
 			add_prism(_hazards_root, Vector3(inner_x, inner_gy + 4.9, sz), Vector3(0.72, 1.45, 0.72), mat_violet_rune)
 		# Wank It pickup right before each Starlight Bifrost Squeeze
-		spawn_wank_it(clampf(sz + 10.5, z_min, z_max), 0.0, 0.48, 15.0)
+		var wank_z := _nudge_valhalla_z_clear_of_chasms(sz + 10.5, 0.0)
+		spawn_wank_it(wank_z, 0.0, 0.48, 15.0)
 
-	# 6c. 4 Cosmic Tailwind Sprint Strips (WIND_CONVEYOR pushing uphill -Z!)
+	# 6c. 4 Cosmic Vortex Launchers (GEYSER_BOUNCE — punishing sky-high Bifrost launchers!)
 	var tailwind_ts: Array[float] = [0.27, 0.46, 0.64, 0.89]
 	for ti in range(tailwind_ts.size()):
-		var tz := _nudge_valhalla_z_clear_of_chasms(Z_START - tailwind_ts[ti] * total_length, 4.0)
+		var tz := _nudge_valhalla_z_clear_of_chasms(Z_START - tailwind_ts[ti] * total_length, 0.0)
 		var x_off := 0.0 if (ti == 3) else (-0.8 if (ti % 2 == 0) else 0.8)
 		spawn_themed_obstacle(tz, x_off, _create_cosmic_tailwind_strip_visual(), {
-			"kind": ThemedObstacleScript.ObstacleKind.WIND_CONVEYOR,
-			"speed": 2.6,
-			"zone_radius": 3.4,
-			"push_direction": Vector3(0.0, 0.15, -1.0),
-			"push_force": 82.0,
+			"kind": ThemedObstacleScript.ObstacleKind.GEYSER_BOUNCE,
+			"burst_interval": 2.4,
+			"zone_radius": 3.1,
+			"knock_impulse": 34.0,
 		})
 
 	# 6d. Epic Final-Approach Signage Heralding MUSTARD HEAVEN at the Summit!

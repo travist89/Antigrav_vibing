@@ -117,7 +117,7 @@ func _build_level() -> void:
 					"GLORY ON HIGH! HALFWAY UP THE GOLDEN CLOUDS — DON'T STOP NOW!",
 					"KEEP CLIMBING THROUGH MUSTARD HEAVEN!",
 					"THE CHERUBS ARE CHEERING FROM EVERY CLOUD BANK!",
-					"YOUR WHEELBARROW IS BLESSED WITH GOLDEN MOMENTUM!",
+					"YOUR GIANT THIRD LEG IS BLESSED WITH GOLDEN MOMENTUM!",
 				],
 			},
 			{
@@ -566,11 +566,15 @@ func _populate_level_scenery(scenery: Node3D) -> void:
 			add_beveled_box(scenery, Vector3(prop_x, prop_y + 8.05, z), Vector3(1.75, 0.55, 1.75), mat_mustard, Vector3.ZERO, 0.12, "metal")
 			add_sphere(scenery, Vector3(prop_x, prop_y + 8.85, z), 0.42, mat_glow)
 		elif kind == 1:
-			# Angel-Wing Obelisk
-			_add_angel_wing_obelisk(scenery, Vector3(prop_x + side * 1.2, prop_y - 0.25, z), 6.4, side * -24.0, mat_marble, mat_mustard, mat_glow)
+			# Angel-Wing Obelisk (grounded at actual offset X)
+			var ob_x := prop_x + side * 1.2
+			var ob_y := sample_surface_y(ob_x, z)
+			_add_angel_wing_obelisk(scenery, Vector3(ob_x, ob_y - 0.25, z), 6.4, side * -24.0, mat_marble, mat_mustard, mat_glow)
 		elif kind == 2:
-			# Celestial Golden Harp
-			_add_celestial_harp(scenery, Vector3(prop_x + side * 0.8, prop_y - 0.15, z), 1.32, side * -32.0, mat_mustard, mat_glow, mat_marble)
+			# Celestial Golden Harp (grounded at actual offset X)
+			var harp_x := prop_x + side * 0.8
+			var harp_y := sample_surface_y(harp_x, z)
+			_add_celestial_harp(scenery, Vector3(harp_x, harp_y - 0.15, z), 1.32, side * -32.0, mat_mustard, mat_glow, mat_marble)
 		else:
 			# Stained-Glass Mustard Archway framing a flanking cloud vista
 			var arch_x := cx + side * (hw + 4.8)
@@ -650,15 +654,21 @@ func _nudge_z_clear_of_chasms(raw_z: float, approach_span: float) -> float:
 	var z_min := Z_START - 0.94 * total_length
 	var z_max := Z_START - 0.05 * total_length
 	var z := clampf(raw_z, z_min, z_max)
-	for _attempt in range(8):
+	for _attempt in range(10):
 		var blocked := false
 		for ch in _planned_chasms:
-			var ch_hi := float(ch.get("z_start", 0.0)) + 4.5
-			var ch_lo := float(ch.get("z_end", 0.0)) - 4.5
+			var z0 := float(ch.get("z_start", 0.0))
+			var z1 := float(ch.get("z_end", 0.0))
+			var ch_hi := maxf(z0, z1) + 6.0
+			var ch_lo := minf(z0, z1) - 6.0
 			var z_approach := z + approach_span
-			if (z <= ch_hi and z >= ch_lo) or (z_approach <= ch_hi and z_approach >= ch_lo):
+			if z <= ch_hi and z_approach >= ch_lo:
 				blocked = true
-				z = clampf(ch_lo - 10.5, z_min, z_max)
+				var cand_up := ch_lo - approach_span - 2.0
+				if cand_up >= z_min:
+					z = cand_up
+				else:
+					z = clampf(ch_hi + 2.0, z_min, z_max)
 				break
 		if not blocked:
 			break
@@ -717,20 +727,20 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 			"knock_impulse": 16.5,
 		})
 
-	# 4. 8 Celestial Trumpet Wind-Conveyors (WIND_CONVEYOR — golden trumpets blasting tailwinds/crosswinds)
+	# 4. 8 Celestial Trumpet Vortex Launchers (GEYSER_BOUNCE — punishing heavenly sky-blasts!)
 	var trumpet_ts: Array[float] = [0.12, 0.24, 0.36, 0.48, 0.60, 0.72, 0.82, 0.91]
 	for ti in range(trumpet_ts.size()):
-		var z := _resolve_spaced_z(Z_START - trumpet_ts[ti] * total_length, placed_obstacle_zs, 6.2)
+		var raw_tz := _nudge_z_clear_of_chasms(Z_START - trumpet_ts[ti] * total_length, 0.0)
+		var z := _resolve_spaced_z(raw_tz, placed_obstacle_zs, 6.2)
 		placed_obstacle_zs.append(z)
-		var is_tailwind := (ti % 2 == 0)
-		var push_dir := Vector3(0.0, 0.14, -1.0) if is_tailwind else Vector3(1.0 if (ti % 4 == 1) else -1.0, 0.10, -0.25)
-		var x_off := 0.0 if is_tailwind else (-1.1 if push_dir.x > 0.0 else 1.1)
+		var is_center := (ti % 2 == 0)
+		var push_dir := Vector3(0.0, 0.14, -1.0) if is_center else Vector3(1.0 if (ti % 4 == 1) else -1.0, 0.10, -0.25)
+		var x_off := 0.0 if is_center else (-1.1 if push_dir.x > 0.0 else 1.1)
 		spawn_themed_obstacle(z, x_off, _create_celestial_trumpet_visual(push_dir), {
-			"kind": ThemedObstacleScript.ObstacleKind.WIND_CONVEYOR,
-			"speed": 2.4,
-			"zone_radius": 3.3,
-			"push_direction": push_dir,
-			"push_force": 74.0 if is_tailwind else 58.0,
+			"kind": ThemedObstacleScript.ObstacleKind.GEYSER_BOUNCE,
+			"burst_interval": 2.55,
+			"zone_radius": 3.0,
+			"knock_impulse": 32.0 if is_center else 30.0,
 		})
 
 	# 5. 10 Mustard Cloud-Burst Geysers (GEYSER_BOUNCE)
@@ -779,7 +789,7 @@ func _build_mustard_heaven_powerup_gauntlet() -> void:
 			wall.name = "MustardMarbleBreakableGate_%d" % (gi + 1)
 			_terrain_toys.append(wall)
 		# ED Pill pickup positioned downhill (+Z) on the approach so you power up & smash straight through!
-		var pill_z := clampf(gz + 11.0, z_min, z_max)
+		var pill_z := _nudge_z_clear_of_chasms(gz + 11.0, 0.0)
 		var pill_x := 1.2 if (gi % 2 == 0) else -1.2
 		spawn_ed_pill(pill_z, pill_x, 1.78, 16.0)
 
@@ -813,7 +823,8 @@ func _build_mustard_heaven_powerup_gauntlet() -> void:
 			add_beveled_box(_hazards_root, Vector3(inner_x, inner_gy + 4.75, sz), Vector3(0.95, 0.42, 3.5), mat_mustard, Vector3.ZERO, 0.08, "metal")
 			add_sphere(_hazards_root, Vector3(inner_x, inner_gy + 5.35, sz), 0.34, mat_glow)
 		# Wank It pickup right before each Pearly-Column Squeeze
-		spawn_wank_it(clampf(sz + 10.5, z_min, z_max), 0.0, 0.48, 15.0)
+		var wank_z := _nudge_z_clear_of_chasms(sz + 10.5, 0.0)
+		spawn_wank_it(wank_z, 0.0, 0.48, 15.0)
 
 
 # ==============================================================================

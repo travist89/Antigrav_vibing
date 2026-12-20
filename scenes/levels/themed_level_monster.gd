@@ -50,6 +50,11 @@ var _punted_timer: float = 0.0
 var _punt_vel: Vector3 = Vector3.ZERO
 var _respawn_timer: float = 0.0
 var _is_dead: bool = false
+var _falling_to_death: bool = false
+var _fall_vel: Vector3 = Vector3.ZERO
+var _fall_timer: float = 0.0
+var _ragdoll_body: RigidBody3D = null
+var _ragdoll_timer: float = 0.0
 var _melee_hp: int = 2
 var _hit_recoil_timer: float = 0.0
 var _knock_timer: float = 0.0
@@ -179,7 +184,11 @@ func reset_monster() -> void:
 	_bleed_timer = 0.0
 	_punted_timer = 0.0
 	_respawn_timer = 0.0
+	_cleanup_ragdoll()
 	_is_dead = false
+	_falling_to_death = false
+	_fall_vel = Vector3.ZERO
+	_fall_timer = 0.0
 	_melee_hp = melee_max_hp
 	_hit_recoil_timer = 0.0
 	_knock_timer = 0.0
@@ -222,18 +231,18 @@ func take_melee_hit(hit_dir: Vector3, damage: int = 1, knockback_force: float = 
 	if behavior == MonsterBehavior.BITER:
 		_melee_hp -= maxi(1, damage)
 		if _melee_hp <= 0:
-			var launch := flat_dir * maxf(kb * 1.35, 32.0) + Vector3.UP * 16.5
+			var launch := flat_dir * clampf(kb * 0.65, 9.0, 19.0) + Vector3.UP * 6.8
 			receive_cast_punt(launch)
 			if is_instance_valid(_player) and _player.has_method("spawn_red_burst"):
 				_player.spawn_red_burst(global_position + Vector3(0.0, 0.35, 0.0), 18, 5.0)
 			return {"hit": true, "killed": true, "was_latched": was_latched, "enraged": false, "name": monster_name}
 
-		# Non-lethal hit: dramatic backward & upward flying knockback for 0.45s + red splatter!
+		# Non-lethal hit: crisp, grounded knockback without flying into orbit!
 		_state = State.COOLDOWN
 		_cooldown_timer = 1.05
-		_hit_recoil_timer = 0.36
-		_knock_vel = flat_dir * kb + Vector3.UP * 11.5
-		_knock_timer = 0.45
+		_hit_recoil_timer = 0.34
+		_knock_vel = flat_dir * clampf(kb * 0.52, 7.5, 14.5) + Vector3.UP * 6.2
+		_knock_timer = 0.38
 		_set_body_solid(false)
 		if is_instance_valid(_player) and _player.has_method("spawn_red_burst"):
 			_player.spawn_red_burst(global_position + Vector3(0.0, 0.35, 0.0), 10, 3.4)
@@ -255,9 +264,9 @@ func take_melee_hit(hit_dir: Vector3, damage: int = 1, knockback_force: float = 
 
 
 func receive_cast_punt(impulse: Vector3) -> bool:
-	## Smacking a BITER with the 3rd leg KILLS it permanently for this run (with red splatter + launch)!
-	## Smacking a PATROL monster punts it flying and triggers ENRAGED AGGRO MODE when it recovers!
-	if _is_dead or _punted_timer > 0.0 or _respawn_timer > 0.0:
+	## Smacking a BITER with the 3rd leg KILLS it permanently for this run (with real Jolt ragdoll + red splatter)!
+	## Smacking a PATROL monster launches it as a real physics ragdoll and triggers ENRAGED AGGRO MODE if it stays on-path!
+	if _is_dead or _punted_timer > 0.0 or _respawn_timer > 0.0 or is_instance_valid(_ragdoll_body):
 		return false
 	_state = State.PATROL
 	_latched_body = null
@@ -265,16 +274,18 @@ func receive_cast_punt(impulse: Vector3) -> bool:
 	_knock_timer = 0.0
 	_knock_vel = Vector3.ZERO
 	_set_body_solid(false)
-	_punt_vel = impulse.limit_length(58.0)
-	_punted_timer = 1.65
+	var launch_vel := impulse.limit_length(22.0)
+	launch_vel.y = clampf(launch_vel.y, 4.5, 9.5)
 	if is_instance_valid(_player) and _player.has_method("spawn_red_burst"):
 		_player.spawn_red_burst(global_position + Vector3(0.0, 0.3, 0.0), 10, 3.8)
 	if behavior == MonsterBehavior.BITER:
 		_is_dead = true
 		_respawn_timer = 0.0
+		_spawn_physics_ragdoll(launch_vel, 3.8)
 		return true
 	_aggro_timer = 7.5
-	_respawn_timer = 1.8
+	_respawn_timer = 2.6
+	_spawn_physics_ragdoll(launch_vel * 0.72, 2.5)
 	if is_instance_valid(_player) and _player.has_method("trigger_trick_callout"):
 		_player.trigger_trick_callout("PATROL ENRAGED!", 2.2)
 	return false
@@ -287,13 +298,25 @@ func _physics_process(delta: float) -> void:
 	if _cooldown_timer > 0.0:
 		_cooldown_timer = maxf(0.0, _cooldown_timer - delta)
 
-	if _punted_timer > 0.0:
-		_punted_timer = maxf(0.0, _punted_timer - delta)
-		_punt_vel.y -= 24.0 * delta
-		global_position += _punt_vel * delta
-		rotation += Vector3(12.0, 15.0, 10.0) * delta
-		if _punted_timer <= 0.0:
-			visible = false
+	if is_instance_valid(_ragdoll_body):
+		_ragdoll_timer -= delta
+		# If a punted Patrol ragdoll rolls off the path edge or into a chasm, kill it permanently!
+		if not _is_dead and _is_outside_path_or_in_chasm(_ragdoll_body.global_position):
+			_is_dead = true
+			_respawn_timer = 0.0
+			if is_instance_valid(_player) and _player.has_method("trigger_trick_callout"):
+				_player.trigger_trick_callout("RING OUT! %s FELL!" % monster_name.to_upper(), 1.6)
+		if _ragdoll_timer <= 0.0:
+			var landed_pos := _ragdoll_body.global_position
+			_cleanup_ragdoll()
+			if _is_dead:
+				visible = false
+			else:
+				# Patrol recovered on solid ground where it landed (never teleports back if it fell off!)
+				global_position = Vector3(landed_pos.x, _sample_ground_y(landed_pos.x, landed_pos.z, landed_pos.y) + 0.06, landed_pos.z)
+				rotation = Vector3.ZERO
+				_respawn_timer = 0.0
+				_set_body_solid(true)
 		return
 
 	if _is_dead:
@@ -312,6 +335,10 @@ func _physics_process(delta: float) -> void:
 		_knock_timer = maxf(0.0, _knock_timer - delta)
 		_knock_vel.y -= 28.0 * delta
 		var next_pos := global_position + _knock_vel * delta
+		if _is_outside_path_or_in_chasm(next_pos):
+			global_position = next_pos
+			_begin_fall_to_death(_knock_vel)
+			return
 		var gy := _sample_ground_y(next_pos.x, next_pos.z, next_pos.y)
 		if next_pos.y <= gy:
 			next_pos.y = gy + 0.06
@@ -324,6 +351,9 @@ func _physics_process(delta: float) -> void:
 			_visual_root.rotation.x = -0.52 * clampf(_knock_timer / 0.45, 0.0, 1.0)
 		if _knock_timer <= 0.0:
 			_knock_vel = Vector3.ZERO
+			if _is_outside_path_or_in_chasm(global_position):
+				_begin_fall_to_death(Vector3(0.0, -4.0, 0.0))
+				return
 			global_position.y = _sample_ground_y(global_position.x, global_position.z, global_position.y) + 0.06
 			_set_body_solid(true)
 		return
@@ -355,6 +385,11 @@ func _physics_process(delta: float) -> void:
 	else:
 		_step_biter(delta, target_body)
 
+	# NPCs obey the exact same map ground layout, edges, and chasms as the player!
+	if _state != State.LATCHED and _is_outside_path_or_in_chasm(global_position):
+		_begin_fall_to_death(Vector3(0.0, -3.5, 0.0))
+		return
+
 	# Hard anti-clip separation: if the player is pushed against a solid patrolling monster,
 	# reject inward velocity and push out cleanly so the player NEVER enters the monster body.
 	if _state != State.LATCHED and is_instance_valid(_body) and _body.collision_layer != 0:
@@ -369,6 +404,107 @@ func _physics_process(delta: float) -> void:
 		var recoil_tilt := (_hit_recoil_timer / 0.26) * 0.55 if _hit_recoil_timer > 0.0 else 0.0
 		_visual_root.rotation.x = -recoil_tilt
 		_visual_root.rotation.z = sin(_anim_time * spd * 0.8 + _phase) * (0.18 if _state == State.LATCHED else 0.08)
+
+
+func _is_outside_path_or_in_chasm(pos: Vector3) -> bool:
+	if not is_instance_valid(_level_ref) or not _level_ref.has_method("sample_spine"):
+		return false
+	# 1. Check if inside any carved chasm gap on the level!
+	var chasms_var: Variant = _level_ref.get("_planned_chasms")
+	if chasms_var is Array:
+		for ch in chasms_var:
+			if ch is Dictionary:
+				var z_start := float(ch.get("z_start", 0.0))
+				var z_end := float(ch.get("z_end", 0.0))
+				if pos.z < z_start - 0.35 and pos.z > z_end + 0.35:
+					return true
+	# 2. Check if knocked or walked off the path edge!
+	var sp: Dictionary = _level_ref.sample_spine(pos.z)
+	var cx := float(sp.get("x", 0.0))
+	var hw := float(sp.get("half_width", 5.5))
+	var margin := float(_level_ref.get("off_path_margin")) if _level_ref.get("off_path_margin") != null else 0.75
+	if absf(pos.x - cx) > hw + margin + 0.35:
+		return true
+	return false
+
+
+func _begin_fall_to_death(initial_vel: Vector3) -> void:
+	if _falling_to_death or is_instance_valid(_ragdoll_body):
+		return
+	_falling_to_death = true
+	_is_dead = true
+	_respawn_timer = 0.0
+	_punted_timer = 0.0
+	_knock_timer = 0.0
+	_aggro_timer = 0.0
+	_latched_body = null
+	_latch_timer = 0.0
+	_set_enraged_flash(false)
+	_set_body_solid(false)
+	var v := initial_vel
+	if is_instance_valid(_level_ref) and _level_ref.has_method("sample_spine"):
+		var sp_fall: Dictionary = _level_ref.sample_spine(global_position.z)
+		var cx_fall := float(sp_fall.get("x", 0.0))
+		var hw_fall := float(sp_fall.get("half_width", 5.5))
+		if absf(global_position.x - cx_fall) > hw_fall:
+			var out_sign := 1.0 if global_position.x >= cx_fall else -1.0
+			v.x = out_sign * maxf(absf(v.x), 6.5)
+	_spawn_physics_ragdoll(v, 3.8)
+	if is_instance_valid(_player) and _player.has_method("trigger_trick_callout"):
+		_player.trigger_trick_callout("RING OUT! %s FELL!" % monster_name.to_upper(), 1.6)
+
+
+func _spawn_physics_ragdoll(launch_vel: Vector3, duration: float) -> void:
+	if not is_inside_tree() or get_parent() == null:
+		return
+	_cleanup_ragdoll()
+	var rb := RigidBody3D.new()
+	rb.name = "MonsterRagdoll_" + monster_name.replace(" ", "")
+	rb.mass = 2.4 if behavior == MonsterBehavior.BITER else 6.0
+	rb.collision_layer = 8   # Never blocks the player
+	rb.collision_mask = 1    # Collides solidly with ALL terrain, walls & cliffs (zero ground clipping!)
+	rb.continuous_cd = true
+	rb.linear_damp = 0.60
+	rb.angular_damp = 0.55
+	var pmat := PhysicsMaterial.new()
+	pmat.bounce = 0.08
+	pmat.friction = 0.85
+	rb.physics_material_override = pmat
+
+	var rad := clampf(_solid_radius * 0.72, 0.44, 1.05)
+	var col := CollisionShape3D.new()
+	var sph := SphereShape3D.new()
+	sph.radius = rad
+	col.shape = sph
+	rb.add_child(col)
+
+	get_parent().add_child(rb)
+	rb.global_position = global_position + Vector3(0.0, rad + 0.12, 0.0)
+	rb.linear_velocity = launch_vel
+	rb.angular_velocity = Vector3(
+		randf_range(-9.0, 9.0),
+		randf_range(-11.0, 11.0),
+		randf_range(-9.0, 9.0)
+	)
+
+	if is_instance_valid(_visual_root):
+		_visual_root.reparent(rb, false)
+		_visual_root.position = Vector3(0.0, -rad, 0.0)
+		_visual_root.rotation = Vector3.ZERO
+
+	_ragdoll_body = rb
+	_ragdoll_timer = maxf(0.8, duration)
+
+
+func _cleanup_ragdoll() -> void:
+	if is_instance_valid(_ragdoll_body):
+		if is_instance_valid(_visual_root) and _visual_root.get_parent() == _ragdoll_body:
+			_visual_root.reparent(self, false)
+			_visual_root.position = Vector3.ZERO
+			_visual_root.rotation = Vector3.ZERO
+		_ragdoll_body.queue_free()
+	_ragdoll_body = null
+	_ragdoll_timer = 0.0
 
 
 func _step_biter(delta: float, target_body: RigidBody3D) -> void:
@@ -522,6 +658,11 @@ func _set_enraged_flash(active: bool) -> void:
 func _step_patrol(delta: float) -> void:
 	var target_x := _home_pos.x + sin(_anim_time * (move_speed * 0.32) + _phase) * patrol_radius
 	var target_z := _home_pos.z + cos(_anim_time * (move_speed * 0.22) + _phase) * (patrol_radius * 0.35)
+	if is_instance_valid(_level_ref) and _level_ref.has_method("sample_spine"):
+		var sp_p: Dictionary = _level_ref.sample_spine(target_z)
+		var cx_p := float(sp_p.get("x", 0.0))
+		var hw_p := maxf(1.5, float(sp_p.get("half_width", 5.5)) - 0.85)
+		target_x = clampf(target_x, cx_p - hw_p, cx_p + hw_p)
 	var target_y := _sample_ground_y(target_x, target_z, _home_pos.y)
 	var dest := Vector3(target_x, target_y, target_z)
 	var diff := dest - global_position

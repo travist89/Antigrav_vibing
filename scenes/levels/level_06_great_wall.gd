@@ -68,7 +68,7 @@ func _build_level() -> void:
 					"KEEP MOVING UP 6. SKY DRAGON GREAT WALL!",
 					"SISYPHUS NEVER QUIT — AND NEITHER WILL YOU!",
 					"BE LIKE WATER — EXCEPT MUCH HEAVIER AND SLIGHTLY SQUEAKY!",
-					"GRAB THAT WHEELBARROW OF DESTINY, YOUNG WARRIOR!"
+					"HEAVE THAT THIRD LEG OF DESTINY, YOUNG WARRIOR!"
 				],
 			},
 			{
@@ -88,9 +88,9 @@ func _build_level() -> void:
 				"t": 0.68,
 				"title": "68% — CLOUD WATCHTOWER",
 				"sign_text": "STUMBLE SEVEN TIMES,\nHEAVE UP EIGHT!",
-				"mascot_quote": "TRUE MASTERY IS NEVER DROPPING YOUR WHEELBARROW OF DESTINY!",
+				"mascot_quote": "TRUE MASTERY IS NEVER DROPPING YOUR THIRD LEG OF DESTINY!",
 				"cheer_quotes": [
-					"TRUE MASTERY IS NEVER DROPPING YOUR WHEELBARROW OF DESTINY!",
+					"TRUE MASTERY IS NEVER DROPPING YOUR THIRD LEG OF DESTINY!",
 					"KEEP MOVING UP 6. SKY DRAGON GREAT WALL!",
 					"SISYPHUS NEVER QUIT — AND NEITHER WILL YOU!",
 					"YOU ARE ABOVE THE CLOUDS — WATCH OUT FOR ROLLING BOULDERS OF KARMA!",
@@ -632,7 +632,10 @@ func _build_start_gate(
 	var px := path_half_width + 2.4
 	for side_i in [-1, 1]:
 		var s_f := float(side_i)
-		add_beveled_box(gate, Vector3(s_f * px, 1.4, 0.0), Vector3(2.3, 3.2, 2.5), stone_mat, Vector3.ZERO, 0.14, "stone")
+		var base_gy := sample_surface_y(s_f * px, -4.6)
+		var p_bot := minf(-0.2, base_gy - 1.2)
+		var p_top := 3.0
+		add_beveled_box(gate, Vector3(s_f * px, (p_bot + p_top) * 0.5, 0.0), Vector3(2.3, p_top - p_bot, 2.5), stone_mat, Vector3.ZERO, 0.14, "stone")
 		add_fluted_column(gate, Vector3(s_f * px, 4.4, 0.0), 0.38, 7.2, crimson_mat, 12, Vector3.ZERO, "wood")
 		add_torus(gate, Vector3(s_f * px, 3.05, 0.0), 0.48, 0.08, gold_mat, Vector3.ZERO, "metal")
 		_add_imperial_lantern(gate, Vector3(s_f * (px - 0.95), 6.85, 0.0), 0.36, lantern_mat, gold_mat)
@@ -806,7 +809,10 @@ func _build_summit_jade_temple(
 	for side_i in [-1, 1]:
 		var s_f := float(side_i)
 		var gx := s_f * (path_half_width + 3.4)
-		add_beveled_box(temple, Vector3(gx, -0.9, 12.0), Vector3(2.3, 7.2, 2.3), stone_mat, Vector3.ZERO, 0.15, "stone")
+		var g_dy := sample_surface_y(summit_pos.x + gx, summit_pos.z - 9.0) - summit_pos.y
+		var g_bot := minf(-4.5, g_dy - 1.5)
+		var g_top := 2.7
+		add_beveled_box(temple, Vector3(gx, (g_bot + g_top) * 0.5, 12.0), Vector3(2.3, g_top - g_bot, 2.3), stone_mat, Vector3.ZERO, 0.15, "stone")
 		add_fluted_column(temple, Vector3(gx, 5.2, 12.0), 0.50, 6.0, crimson_mat, 12, Vector3.ZERO, "wood")
 		# Stylized jade dragon orb + golden torus crest & dragon horns atop each summit guardian pillar
 		add_torus(temple, Vector3(gx, 8.05, 12.0), 0.68, 0.14, gold_mat, Vector3.ZERO, "metal")
@@ -1031,6 +1037,31 @@ func _create_war_drum_crosser_visual(
 	return root
 
 
+func _nudge_z_outside_chasms(z: float, margin: float = 6.0) -> float:
+	var z_min := Z_START - 0.945 * total_length
+	var z_max := Z_START - 0.035 * total_length
+	var cand := clampf(z, z_min, z_max)
+	for _pass in range(4):
+		var nudged := false
+		for ch in _planned_chasms:
+			var lo := float(ch["z_end"]) - margin
+			var hi := float(ch["z_start"]) + margin
+			if cand >= lo and cand <= hi:
+				var dist_lo := absf(cand - lo)
+				var dist_hi := absf(hi - cand)
+				if dist_hi <= dist_lo and hi + 0.5 <= z_max:
+					cand = hi + 0.5
+				elif lo - 0.5 >= z_min:
+					cand = lo - 0.5
+				else:
+					cand = clampf(hi + 0.5, z_min, z_max)
+				nudged = true
+				break
+		if not nudged:
+			break
+	return cand
+
+
 func _build_fortress_set_pieces(
 	stone_mat: Material,
 	crimson_mat: Material,
@@ -1063,19 +1094,22 @@ func _build_fortress_set_pieces(
 		},
 	]
 	for gate_cfg in fortress_gates:
-		var pill_z: float = Z_START - float(gate_cfg["pill_t"]) * total_length
+		var wall_z: float = _nudge_z_outside_chasms(Z_START - float(gate_cfg["wall_t"]) * total_length, 6.0)
+		var pill_z: float = _nudge_z_outside_chasms(wall_z + 13.0, 6.0)
+		if pill_z <= wall_z + 4.0:
+			pill_z = _nudge_z_outside_chasms(wall_z + 24.0, 6.0)
 		spawn_ed_pill(pill_z, 0.0)
 		var pill_sp: Dictionary = sample_spine(pill_z)
 		var sign_side: float = float(gate_cfg["sign_side"])
 		var sx: float = float(pill_sp["x"]) + sign_side * (float(pill_sp["half_width"]) - 1.15)
+		var sign_z: float = _nudge_z_outside_chasms(pill_z + 1.5, 6.0)
 		spawn_sign(
 			_course_root,
-			Vector3(sx, sample_surface_y(sx, pill_z + 1.5), pill_z + 1.5),
+			Vector3(sx, sample_surface_y(sx, sign_z), sign_z),
 			str(gate_cfg["sign_text"]),
 			-sign_side * 18.0
 		)
 
-		var wall_z: float = Z_START - float(gate_cfg["wall_t"]) * total_length
 		var wall_sp: Dictionary = sample_spine(wall_z)
 		var wall_x: float = float(wall_sp["x"])
 		var wall_y: float = sample_surface_y(wall_x, wall_z)
@@ -1093,20 +1127,24 @@ func _build_fortress_set_pieces(
 			_terrain_toys.append(gate_wall)
 
 	# 2. Tight Battlement Squeeze (t = 0.398..0.422) preceded by glowing Wank It pickup + funny sign
-	var wank_z: float = Z_START - 0.398 * total_length
+	var squeeze_z: float = _nudge_z_outside_chasms(Z_START - 0.422 * total_length, 6.0)
+	var wank_z: float = _nudge_z_outside_chasms(squeeze_z + 14.5, 6.0)
+	if wank_z <= squeeze_z + 4.0:
+		wank_z = _nudge_z_outside_chasms(squeeze_z + 25.0, 6.0)
 	spawn_wank_it(wank_z, 0.0)
 	var wank_sp: Dictionary = sample_spine(wank_z)
 	var wank_sign_x: float = float(wank_sp["x"]) + (float(wank_sp["half_width"]) - 1.15)
+	var wank_sign_z: float = _nudge_z_outside_chasms(wank_z + 1.5, 6.0)
 	spawn_sign(
 		_course_root,
-		Vector3(wank_sign_x, sample_surface_y(wank_sign_x, wank_z + 1.5), wank_z + 1.5),
+		Vector3(wank_sign_x, sample_surface_y(wank_sign_x, wank_sign_z), wank_sign_z),
 		"NARROW BATTLEMENT SQUEEZE!\nGRAB 'WANK IT' TO SHRINK & SLIP THROUGH!",
 		-18.0
 	)
-	_build_battlement_squeeze(Z_START - 0.422 * total_length, stone_mat, crimson_mat, gold_mat, jade_mat)
+	_build_battlement_squeeze(squeeze_z, stone_mat, crimson_mat, gold_mat, jade_mat)
 
 	# 3. Escalating Upper Watchtower Sweeper + Terracotta Patrol Gauntlets (t = 0.71..0.90)
-	var g_sign_z: float = Z_START - 0.710 * total_length
+	var g_sign_z: float = _nudge_z_outside_chasms(Z_START - 0.710 * total_length, 6.0)
 	var g_sign_sp: Dictionary = sample_spine(g_sign_z)
 	var g_sign_x: float = float(g_sign_sp["x"]) - (float(g_sign_sp["half_width"]) - 1.15)
 	spawn_sign(
