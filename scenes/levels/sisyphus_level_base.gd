@@ -8,6 +8,7 @@ extends Node3D
 signal player_reached_summit()
 signal player_left_main_path(reason: String)
 signal milestone_reached(milestone_index: int, title: String, mascot_name: String, message: String)
+signal persona_checkpoint_triggered(persona: Dictionary)
 
 const WHEELBARROW_SCENE := preload("res://scenes/props/wheelbarrow.tscn")
 const FUNNY_SIGN_SCENE := preload("res://scenes/obstacles/funny_sign.tscn")
@@ -34,6 +35,8 @@ const ThemedObstacleScript := preload("res://scenes/levels/themed_level_obstacle
 const ExactColliderBuilder := preload("res://scenes/levels/exact_collider_builder.gd")
 const LevelAmbianceFxScript := preload("res://scenes/levels/level_ambiance_fx.gd")
 const HighPolyMeshKit := preload("res://scenes/levels/high_poly_mesh_kit.gd")
+const PersonaCatalog := preload("res://scenes/personas/persona_catalog.gd")
+const PersonaModelBuilder := preload("res://scenes/personas/persona_model_builder.gd")
 
 var _player_node: Node3D = null
 var _course_root: Node3D = null
@@ -778,16 +781,38 @@ func _spawn_milestone_mascot(
 	mascot.name = "Mascot_%d" % milestone_idx
 	mascot.position = pos
 	_course_root.add_child(mascot)
-	var visual := _create_mascot_visual(milestone_idx)
-	mascot.setup(mascot_name, milestone_idx, title, quote, cheer_quotes, visual, accent, bubble_h)
+
+	# Build a 3D female Checkpoint Persona Greeter matching this level & checkpoint!
+	var lvl_id := str(get_level_info().get("id", name))
+	var is_young_lvl := PersonaCatalog.is_young_tutorial_level(lvl_id)
+	var persona := PersonaCatalog.get_persona_for_checkpoint(lvl_id, milestone_idx, is_young_lvl)
+	var visual: Node3D = PersonaModelBuilder.build_persona_model(persona)
+	var p_name := str(persona.get("name", mascot_name))
+	var p_quote := str(persona.get("narration", quote))
+	var p_effect := str(persona.get("effect", ""))
+	var p_accent := accent
+	if p_effect == PersonaCatalog.EFFECT_INCREASE:
+		p_accent = Color(0.32, 0.96, 0.56)
+	elif p_effect == PersonaCatalog.EFFECT_DECREASE:
+		p_accent = Color(1.0, 0.42, 0.48)
+	elif p_effect == PersonaCatalog.EFFECT_YOUNG_MECHANIC:
+		p_accent = Color(0.38, 0.84, 1.0)
+
+	mascot.setup(p_name, milestone_idx, title, p_quote, cheer_quotes, visual, p_accent, maxf(bubble_h, 2.85))
+	mascot.set_persona_data(persona)
 	mascot.configure_player(_player_node)
 	mascot.mascot_greeted.connect(_on_mascot_greeted)
+	mascot.persona_activated.connect(_on_persona_activated)
 	_mascots.append(mascot)
 	return mascot
 
 
 func _on_mascot_greeted(m_idx: int, title: String, m_name: String, message: String) -> void:
 	milestone_reached.emit(m_idx, title, m_name, message)
+
+
+func _on_persona_activated(persona: Dictionary) -> void:
+	persona_checkpoint_triggered.emit(persona)
 
 
 func _build_summit_plaza(

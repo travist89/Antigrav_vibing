@@ -82,8 +82,10 @@ func _fire_charged_leap(player: Node3D) -> void:
 		return
 	var ratio := clampf(_leap_charge / CHARGE_TIME_MAX, 0.0, 1.0)
 	var move_dir := _get_camera_relative_input(player)
-	var up_imp := lerpf(MIN_LEAP_UP, MAX_LEAP_UP, pow(ratio, 0.85))
-	var fwd_imp := lerpf(3.0, MAX_LEAP_FWD, ratio)
+	var mech := str(player.get_meta("young_mechanic", ""))
+	var leap_mult := 1.28 if (mech == "charged_leap" or mech == "all_rounder") else 1.0
+	var up_imp := lerpf(MIN_LEAP_UP, MAX_LEAP_UP, pow(ratio, 0.85)) * leap_mult
+	var fwd_imp := lerpf(3.0, MAX_LEAP_FWD, ratio) * leap_mult
 	var leap_vec := Vector3(move_dir.x * fwd_imp, up_imp, move_dir.z * fwd_imp)
 	torso.apply_central_impulse(leap_vec)
 	_coyote_timer = 0.0
@@ -134,10 +136,14 @@ func step_physics(player: Node3D, delta: float) -> Dictionary:
 	if upright_torque.is_finite():
 		torso.apply_torque(upright_torque.limit_length(85.0))
 
-	# Movement force (walk vs high-traction crawl; charging slows you slightly so you aim the leap).
+	# Movement force (walk vs high-traction crawl; boosted by active Young Checkpoint Persona!).
+	var mech := str(player.get_meta("young_mechanic", ""))
 	if is_moving and not _charging_leap:
-		var max_spd := CRAWL_SPEED if is_crawling else WALK_SPEED
-		var accel := (CRAWL_ACCEL if is_crawling else GROUND_ACCEL) if grounded else AIR_ACCEL
+		var spd_mult := 1.22 if (mech == "sprint_flow" or mech == "all_rounder") else 1.0
+		var crawl_mult := 1.35 if (mech == "gecko_crawl" or mech == "all_rounder") else 1.0
+		var air_mult := 1.45 if (mech == "wind_rider" or mech == "all_rounder") else 1.0
+		var max_spd := (CRAWL_SPEED * crawl_mult) if is_crawling else (WALK_SPEED * spd_mult)
+		var accel := (CRAWL_ACCEL * crawl_mult if is_crawling else GROUND_ACCEL) if grounded else (AIR_ACCEL * air_mult)
 		player.set_torso_grip(0.32 if is_crawling else 0.22, 0.65 if is_crawling else 0.35)
 
 		var cur_horiz := Vector3(torso.linear_velocity.x, 0.0, torso.linear_velocity.z)

@@ -98,7 +98,12 @@ var _sky_launch_completed_emitted: bool = false
 var _joint_cache: Array[Dictionary] = []
 var _is_dismembered: bool = false
 var _pending_joint_reattach: bool = false
+var _pending_scale_reattach: bool = false
 var _last_teleport_xform: Transform3D = Transform3D.IDENTITY
+var _hip_local_pos: Vector3 = Vector3(0.0, -0.30, 0.16)
+var _leg_body_offsets: Dictionary = {}
+var _leg_collider_baselines: Array[Dictionary] = []
+var _applied_third_leg_scale: float = -1.0
 var _age_stage: int = AgeStage.MIDDLE_AGE
 var _saved_adult_scheme_index: int = DEFAULT_SCHEME_INDEX
 var _third_leg_collision_cache: Dictionary = {}
@@ -154,6 +159,7 @@ func _ready() -> void:
 			}
 	_start_y = torso.global_position.y
 	_cache_rig_joints()
+	_cache_third_leg_baselines()
 
 	if _active_scheme == null:
 		set_control_scheme(DEFAULT_SCHEME_INDEX)
@@ -203,9 +209,9 @@ func set_age_stage(stage: int) -> Dictionary:
 			"help": str(YOUNG_WALK_CRAWL_SCRIPT.get_controls_help()),
 		}
 	else:
-		_set_third_leg_enabled(true)
 		_elixir_timer = 0.0
 		_base_third_leg_scale = 0.48 if _age_stage == AgeStage.OLD else 1.35
+		_set_third_leg_enabled(true)
 		_apply_third_leg_scale_visuals(get_third_leg_scale())
 		var restore_idx: int = _saved_adult_scheme_index if _saved_adult_scheme_index >= 0 else DEFAULT_SCHEME_INDEX
 		return set_control_scheme(restore_idx)
@@ -234,8 +240,73 @@ func apply_size_elixir(target_scale: float = 1.6, duration: float = 15.0) -> voi
 	trigger_trick_callout("VITALITY ELIXIR! 3RD LEG ENLARGED (%.0fs)!" % duration, 2.2)
 
 
+func _cache_third_leg_baselines() -> void:
+	_leg_collider_baselines.clear()
+	for lb in [giant_thigh, broken_shin, giant_foot]:
+		if not is_instance_valid(lb):
+			continue
+		for child in lb.get_children():
+			if child is CollisionShape3D:
+				var col := child as CollisionShape3D
+				if col.shape != null:
+					col.shape = col.shape.duplicate()
+					var entry: Dictionary = {
+						"collider": col,
+						"shape": col.shape,
+						"base_pos": col.position,
+					}
+					if col.shape is CapsuleShape3D:
+						var cap := col.shape as CapsuleShape3D
+						entry["kind"] = "capsule"
+						entry["base_radius"] = cap.radius
+						entry["base_height"] = cap.height
+					elif col.shape is BoxShape3D:
+						var box := col.shape as BoxShape3D
+						entry["kind"] = "box"
+						entry["base_size"] = box.size
+					elif col.shape is CylinderShape3D:
+						var cyl := col.shape as CylinderShape3D
+						entry["kind"] = "cylinder"
+						entry["base_radius"] = cyl.radius
+						entry["base_height"] = cyl.height
+					elif col.shape is SphereShape3D:
+						var sph := col.shape as SphereShape3D
+						entry["kind"] = "sphere"
+						entry["base_radius"] = sph.radius
+					_leg_collider_baselines.append(entry)
+			elif child is Node3D and not (child is Joint3D):
+				_ensure_visual_child_baseline(child as Node3D)
+		if not lb.child_entered_tree.is_connected(_on_leg_body_child_entered):
+			lb.child_entered_tree.connect(_on_leg_body_child_entered)
+
+
+func _ensure_visual_child_baseline(node: Node3D) -> void:
+	if not node.has_meta("_base_scale"):
+		node.set_meta("_base_scale", node.scale)
+	if not node.has_meta("_base_pos"):
+		node.set_meta("_base_pos", node.position)
+
+
+func _on_leg_body_child_entered(child: Node) -> void:
+	if not (child is Node3D) or (child is CollisionShape3D) or (child is Joint3D):
+		return
+	if not (child is MeshInstance3D or child.name == "VisualSkin"):
+		return
+	var n3d := child as Node3D
+	_ensure_visual_child_baseline(n3d)
+	if _age_stage != AgeStage.YOUNG:
+		var s := clampf(get_third_leg_scale(), 0.35, 2.2)
+		var base_scale: Vector3 = n3d.get_meta("_base_scale", Vector3.ONE)
+		var base_pos: Vector3 = n3d.get_meta("_base_pos", Vector3.ZERO)
+		n3d.scale = base_scale * s
+		n3d.position = base_pos * s
+
+
 func _apply_third_leg_scale_visuals(s: float) -> void:
 	var clamped := clampf(s, 0.35, 2.2)
+	var scale_changed := not is_equal_approx(_applied_third_leg_scale, clamped)
+	_applied_third_leg_scale = clamped
+
 	var mass_mult := lerpf(0.38, 1.55, clampf((clamped - 0.35) / 1.65, 0.0, 1.0))
 	if is_instance_valid(giant_thigh):
 		giant_thigh.mass = thigh_mass * mass_mult
@@ -243,14 +314,62 @@ func _apply_third_leg_scale_visuals(s: float) -> void:
 		broken_shin.mass = shin_mass * mass_mult
 	if is_instance_valid(giant_foot):
 		giant_foot.mass = foot_mass * mass_mult
-	# Scale visual children of the 3rd-leg rigid bodies without disturbing Jolt joint anchors.
-	var vis_s := Vector3(clamped, clampf(lerpf(0.75, clamped, 0.72), 0.45, 1.85), clamped)
+
+	# 1. Uniformly scale visual meshes & sub-pieces (including local offsets so bandages, splints, and toes stay snug).
 	for lb in [giant_thigh, broken_shin, giant_foot]:
 		if not is_instance_valid(lb):
 			continue
 		for child in lb.get_children():
-			if child is MeshInstance3D or (child is Node3D and not (child is CollisionShape3D)):
-				(child as Node3D).scale = vis_s
+			if child is Node3D and not (child is CollisionShape3D) and not (child is Joint3D):
+				var n3d := child as Node3D
+				_ensure_visual_child_baseline(n3d)
+				var base_scale: Vector3 = n3d.get_meta("_base_scale", Vector3.ONE)
+				var base_pos: Vector3 = n3d.get_meta("_base_pos", Vector3.ZERO)
+				n3d.scale = base_scale * clamped
+				n3d.position = base_pos * clamped
+
+	# 2. Uniformly scale CollisionShape3D dimensions to match the visual scale cleanly.
+	for col_entry in _leg_collider_baselines:
+		var col: CollisionShape3D = col_entry.get("collider") as CollisionShape3D
+		if not is_instance_valid(col):
+			continue
+		var base_pos: Vector3 = col_entry.get("base_pos", Vector3.ZERO)
+		col.position = base_pos * clamped
+		var kind: String = str(col_entry.get("kind", ""))
+		if kind == "capsule":
+			var cap := col_entry.get("shape") as CapsuleShape3D
+			if cap != null:
+				cap.radius = float(col_entry["base_radius"]) * clamped
+				cap.height = float(col_entry["base_height"]) * clamped
+		elif kind == "box":
+			var box := col_entry.get("shape") as BoxShape3D
+			if box != null:
+				box.size = (col_entry["base_size"] as Vector3) * clamped
+		elif kind == "cylinder":
+			var cyl := col_entry.get("shape") as CylinderShape3D
+			if cyl != null:
+				cyl.radius = float(col_entry["base_radius"]) * clamped
+				cyl.height = float(col_entry["base_height"]) * clamped
+		elif kind == "sphere":
+			var sph := col_entry.get("shape") as SphereShape3D
+			if sph != null:
+				sph.radius = float(col_entry["base_radius"]) * clamped
+
+	# 3. Scale chain offsets & re-bind Jolt joints end-to-end so small sizes have zero gaps and large sizes have zero overlap.
+	if not scale_changed or _age_stage == AgeStage.YOUNG or _is_dismembered or not is_instance_valid(torso):
+		return
+
+	# Detach joints first so Jolt drops the old unscaled anchor frames.
+	for entry in _joint_cache:
+		var joint: Joint3D = entry.get("joint") as Joint3D
+		if is_instance_valid(joint):
+			joint.node_a = NodePath("")
+			joint.node_b = NodePath("")
+
+	var preserved_vel: Vector3 = torso.linear_velocity if torso.linear_velocity.is_finite() else Vector3.ZERO
+	_snap_third_leg_chain_to_torso(torso.global_transform, clamped, preserved_vel)
+	if not _pending_joint_reattach:
+		_pending_scale_reattach = true
 
 
 func trigger_trick_callout(label: String, duration: float = 1.6) -> void:
@@ -346,6 +465,7 @@ func _set_third_leg_enabled(enabled: bool) -> void:
 	var leg_bodies: Array[RigidBody3D] = [giant_thigh, broken_shin, giant_foot]
 	if not enabled:
 		_pending_joint_reattach = false
+		_pending_scale_reattach = false
 		for entry in _joint_cache:
 			var joint: Joint3D = entry.get("joint") as Joint3D
 			if is_instance_valid(joint):
@@ -414,6 +534,8 @@ func _physics_process(delta: float) -> void:
 
 	if _pending_joint_reattach:
 		_finish_joint_reattach()
+	elif _pending_scale_reattach:
+		_finish_scale_reattach()
 
 	_update_red_fx(delta)
 	_update_juice_fx(delta)
@@ -500,9 +622,10 @@ func is_leg_grounded() -> bool:
 
 func get_leg_ground_contact() -> Vector3:
 	var space_state := get_world_3d().direct_space_state
+	var reach := maxf(0.95, 0.95 * get_third_leg_scale())
 	for part: RigidBody3D in [giant_foot, broken_shin]:
 		var origin := part.global_position
-		var query := PhysicsRayQueryParameters3D.create(origin, origin + Vector3.DOWN * 0.95, 5)
+		var query := PhysicsRayQueryParameters3D.create(origin, origin + Vector3.DOWN * reach, 5)
 		var hit: Dictionary = space_state.intersect_ray(query)
 		if not hit.is_empty():
 			return hit["position"] as Vector3
@@ -730,6 +853,7 @@ func trigger_sky_launch_death(reason: String) -> void:
 
 func _detach_rig_for_explosion() -> void:
 	_pending_joint_reattach = false
+	_pending_scale_reattach = false
 	if _is_dismembered:
 		return
 	_is_dismembered = true
@@ -1144,15 +1268,88 @@ func _clear_red_fx() -> void:
 
 func _cache_rig_joints() -> void:
 	_joint_cache.clear()
+	_leg_body_offsets.clear()
+
+	var base_torso_xform: Transform3D = _spawn_transforms.get(torso, torso.global_transform)
+	var base_torso_inv: Transform3D = base_torso_xform.inverse()
+	var hip_joint := get_node_or_null("HipJoint") as Joint3D
+	if is_instance_valid(hip_joint):
+		_hip_local_pos = base_torso_inv * hip_joint.global_position
+	else:
+		_hip_local_pos = Vector3(0.0, -0.30, 0.16)
+
 	for joint_name in ["HipJoint", "BrokenKneeJoint", "AnkleJoint"]:
 		var joint := get_node_or_null(joint_name) as Joint3D
 		if is_instance_valid(joint):
+			var j_local: Transform3D = base_torso_inv * joint.global_transform
 			_joint_cache.append({
 				"joint": joint,
 				"node_a": joint.node_a,
 				"node_b": joint.node_b,
 				"spawn_xform": joint.global_transform,
+				"hip_to_joint_offset": j_local.origin - _hip_local_pos,
+				"local_basis": j_local.basis.orthonormalized(),
 			})
+
+	for lb in [giant_thigh, broken_shin, giant_foot]:
+		if is_instance_valid(lb):
+			var lb_spawn: Transform3D = _spawn_transforms.get(lb, lb.global_transform)
+			var lb_local: Transform3D = base_torso_inv * lb_spawn
+			_leg_body_offsets[lb] = {
+				"hip_to_body_offset": lb_local.origin - _hip_local_pos,
+				"local_basis": lb_local.basis.orthonormalized(),
+			}
+
+
+func _snap_third_leg_chain_to_torso(torso_xform: Transform3D, leg_scale: float, linear_vel: Vector3) -> void:
+	if not torso_xform.is_finite():
+		return
+	var s := clampf(leg_scale, 0.35, 2.2)
+	var t_basis := torso_xform.basis.orthonormalized()
+	var safe_torso := Transform3D(t_basis, torso_xform.origin)
+	var hip_world: Vector3 = safe_torso * _hip_local_pos
+	var safe_vel: Vector3 = linear_vel if linear_vel.is_finite() else Vector3.ZERO
+
+	for entry in _joint_cache:
+		var joint: Joint3D = entry.get("joint") as Joint3D
+		if is_instance_valid(joint):
+			var j_offset: Vector3 = entry.get("hip_to_joint_offset", Vector3.ZERO)
+			var j_local_basis: Basis = entry.get("local_basis", Basis.IDENTITY)
+			var j_xform := Transform3D(t_basis * j_local_basis, hip_world + t_basis * (j_offset * s))
+			if j_xform.is_finite():
+				joint.global_transform = j_xform
+
+	for lb in [giant_thigh, broken_shin, giant_foot]:
+		if not is_instance_valid(lb):
+			continue
+		var info: Dictionary = _leg_body_offsets.get(lb, {})
+		if info.is_empty():
+			continue
+		var b_offset: Vector3 = info["hip_to_body_offset"]
+		var b_local_basis: Basis = info["local_basis"]
+		var new_xform := Transform3D(t_basis * b_local_basis, hip_world + t_basis * (b_offset * s))
+		if new_xform.is_finite():
+			lb.global_transform = new_xform
+			PhysicsServer3D.body_set_state(lb.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, new_xform)
+		lb.linear_velocity = safe_vel
+		lb.angular_velocity = Vector3.ZERO
+		lb.sleeping = false
+		PhysicsServer3D.body_set_state(lb.get_rid(), PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY, safe_vel)
+		PhysicsServer3D.body_set_state(lb.get_rid(), PhysicsServer3D.BODY_STATE_ANGULAR_VELOCITY, Vector3.ZERO)
+		PhysicsServer3D.body_set_state(lb.get_rid(), PhysicsServer3D.BODY_STATE_SLEEPING, false)
+
+
+func _finish_scale_reattach() -> void:
+	_pending_scale_reattach = false
+	if _is_dismembered or _age_stage == AgeStage.YOUNG or not is_instance_valid(torso):
+		return
+	var preserved_vel: Vector3 = torso.linear_velocity if torso.linear_velocity.is_finite() else Vector3.ZERO
+	_snap_third_leg_chain_to_torso(torso.global_transform, get_third_leg_scale(), preserved_vel)
+	for entry in _joint_cache:
+		var joint: Joint3D = entry.get("joint") as Joint3D
+		if is_instance_valid(joint):
+			joint.node_a = entry["node_a"]
+			joint.node_b = entry["node_b"]
 
 
 func _restore_dismembered_parts() -> void:
@@ -1175,9 +1372,10 @@ func _restore_dismembered_parts() -> void:
 
 func _finish_joint_reattach() -> void:
 	_pending_joint_reattach = false
+	_pending_scale_reattach = false
 	if _is_dismembered or _age_stage == AgeStage.YOUNG:
 		return
-	# Re-snap all bodies & joints to their exact aligned spawn transforms before connecting joints (zero 450m pivot!).
+	# Re-snap all bodies & joints to their exact aligned scaled transforms before connecting joints (zero 450m pivot!).
 	_teleport_rig_to(_last_teleport_xform, Vector3.ZERO)
 	for entry in _joint_cache:
 		var joint: Joint3D = entry.get("joint") as Joint3D
@@ -1219,36 +1417,35 @@ func _teleport_rig_to(target_torso_xform: Transform3D, initial_vel: Vector3) -> 
 	var base_torso_xform: Transform3D = _spawn_transforms.get(torso, torso.global_transform)
 	var safe_target: Transform3D = target_torso_xform if target_torso_xform.is_finite() else base_torso_xform
 	_last_teleport_xform = safe_target
-	var delta_xform: Transform3D = safe_target * base_torso_xform.inverse()
 	var safe_vel: Vector3 = initial_vel if initial_vel.is_finite() else Vector3.ZERO
 
 	if _torso_mat != null:
 		_torso_mat.friction = 0.75
 
-	# Keep all 3 Joint3D nodes co-located with the teleported rig so re-attaching them never creates a 450m pivot!
-	for entry in _joint_cache:
-		var joint: Joint3D = entry.get("joint") as Joint3D
-		if is_instance_valid(joint):
-			var j_xform: Transform3D = delta_xform * (entry["spawn_xform"] as Transform3D)
-			if j_xform.is_finite():
-				joint.global_transform = j_xform
+	if is_instance_valid(torso):
+		torso.global_transform = safe_target
+		PhysicsServer3D.body_set_state(torso.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, safe_target)
+		torso.linear_velocity = safe_vel
+		torso.angular_velocity = Vector3.ZERO
+		torso.sleeping = false
+		PhysicsServer3D.body_set_state(torso.get_rid(), PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY, safe_vel)
+		PhysicsServer3D.body_set_state(torso.get_rid(), PhysicsServer3D.BODY_STATE_ANGULAR_VELOCITY, Vector3.ZERO)
+		PhysicsServer3D.body_set_state(torso.get_rid(), PhysicsServer3D.BODY_STATE_SLEEPING, false)
+		var torso_damp: Dictionary = _baseline_damping.get(torso, {})
+		if not torso_damp.is_empty():
+			torso.linear_damp = float(torso_damp["linear"])
+			torso.angular_damp = float(torso_damp["angular"])
 
-	for body in _all_bodies():
-		var rel_xform: Transform3D = _spawn_transforms.get(body, body.global_transform)
-		var new_xform: Transform3D = delta_xform * rel_xform
-		if new_xform.is_finite():
-			body.global_transform = new_xform
-			PhysicsServer3D.body_set_state(body.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, new_xform)
-		body.linear_velocity = safe_vel
-		body.angular_velocity = Vector3.ZERO
-		body.sleeping = false
-		PhysicsServer3D.body_set_state(body.get_rid(), PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY, safe_vel)
-		PhysicsServer3D.body_set_state(body.get_rid(), PhysicsServer3D.BODY_STATE_ANGULAR_VELOCITY, Vector3.ZERO)
-		PhysicsServer3D.body_set_state(body.get_rid(), PhysicsServer3D.BODY_STATE_SLEEPING, false)
-		var damp: Dictionary = _baseline_damping.get(body, {})
-		if not damp.is_empty():
-			body.linear_damp = float(damp["linear"])
-			body.angular_damp = float(damp["angular"])
+	if _age_stage != AgeStage.YOUNG:
+		# Snap all 3 leg segments & 3 Joint3D nodes using the active 3rd-leg scale so respawns never revert to unscaled spacing.
+		_snap_third_leg_chain_to_torso(safe_target, get_third_leg_scale(), safe_vel)
+		for lb in [giant_thigh, broken_shin, giant_foot]:
+			if not is_instance_valid(lb):
+				continue
+			var damp: Dictionary = _baseline_damping.get(lb, {})
+			if not damp.is_empty():
+				lb.linear_damp = float(damp["linear"])
+				lb.angular_damp = float(damp["angular"])
 
 	if camera_rig != null and camera_rig.has_method("snap_to_target"):
 		camera_rig.snap_to_target()
