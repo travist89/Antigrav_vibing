@@ -1129,6 +1129,7 @@ func _infer_lifecycle_tier(lvl_id: String) -> int:
 	if lvl_id.contains("mars"): return 8
 	if lvl_id.contains("volcano") or lvl_id.contains("caldera"): return 9
 	if lvl_id.contains("valhalla") or lvl_id.contains("cosmic"): return 10
+	if lvl_id.contains("mustard") or lvl_id.contains("heaven"): return 10
 	return 4
 
 

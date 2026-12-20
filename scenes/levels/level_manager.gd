@@ -1,9 +1,9 @@
 extends RefCounted
 
-## Official 11-Level Lifecycle Campaign Order:
+## Official 12-Level Lifecycle Campaign Order:
 ## Act I (YOUNG):  0 Giant Beanstalk, 1 Grassy Knoll
 ## Act II (ADULT): 2 San Francisco, 3 Great Wall, 4 Snowy Mountain, 5 Tokyo Escalator, 6 Egypt Pyramid
-## Act III (OLD):  7 Mount Olympus, 8 Mars Olympus Mons, 9 Volcano Caldera, 10 Cosmic Valhalla
+## Act III (OLD):  7 Mount Olympus, 8 Mars Olympus Mons, 9 Volcano Caldera, 10 Cosmic Valhalla, 11 Mustard Heaven
 
 const LEVEL_SCRIPTS: Array = [
 	preload("res://scenes/levels/level_08_giant_beanstalk.gd"),
@@ -17,12 +17,13 @@ const LEVEL_SCRIPTS: Array = [
 	preload("res://scenes/levels/level_09_mars_olympus_mons.gd"),
 	preload("res://scenes/levels/level_05_volcano_caldera.gd"),
 	preload("res://scenes/levels/level_10_cosmic_valhalla.gd"),
+	preload("res://scenes/levels/level_11_mustard_heaven.gd"),
 ]
 
 const LEVEL_AGE_STAGES: Array[int] = [
-	0, 0,          # YOUNG (Beanstalk, Grassy Knoll)
-	1, 1, 1, 1, 1, # ADULT (SF, Great Wall, Snowy, Tokyo, Egypt)
-	2, 2, 2, 2,    # OLD   (Olympus, Mars, Volcano, Valhalla)
+	0, 0,             # YOUNG (Beanstalk, Grassy Knoll)
+	1, 1, 1, 1, 1,    # ADULT (SF, Great Wall, Snowy, Tokyo, Egypt)
+	2, 2, 2, 2, 2,    # OLD   (Olympus, Mars, Volcano, Valhalla, Mustard Heaven)
 ]
 
 const EGYPT_LEVEL_INDEX: int = 6
@@ -147,6 +148,8 @@ func switch_level(
 				lvl.milestone_reached.connect(on_milestone)
 			if lvl.has_signal("persona_checkpoint_triggered") and main_scene.has_method("_on_persona_checkpoint_triggered"):
 				lvl.persona_checkpoint_triggered.connect(Callable(main_scene, "_on_persona_checkpoint_triggered"))
+			if lvl.has_signal("mustard_mary_ascent_completed") and main_scene.has_method("_on_mustard_mary_ascent_completed"):
+				lvl.mustard_mary_ascent_completed.connect(Callable(main_scene, "_on_mustard_mary_ascent_completed"))
 			if lvl.has_method("apply_level_environment"):
 				lvl.apply_level_environment(world_env, sun)
 
