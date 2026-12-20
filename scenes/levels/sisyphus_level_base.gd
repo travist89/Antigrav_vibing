@@ -1206,6 +1206,44 @@ func _build_strategic_set_pieces(cfg: Dictionary) -> void:
 			if b is AABB:
 				_shortcut_safe_boxes.append(b as AABB)
 
+	# 4. Strategic "Wank It" Size-Down pickups before Squeeze Gauntlet sections (Adult & Old)!
+	if _level_age_stage != 0 and _blueprint != null:
+		var secs: Array = _blueprint.get("_sections") if _blueprint.get("_sections") != null else []
+		for sec in secs:
+			if int(sec.get("archetype", -1)) == LevelGenerationRules.SectionArchetype.SQUEEZE_GAUNTLET:
+				var wz := float(sec.get("z_start", -50.0)) - 10.0
+				spawn_wank_it(wz, 0.0)
+
+
+func spawn_ed_pill(z: float, x_offset: float = 0.0, target_scale: float = 1.72, duration: float = 16.0) -> Node3D:
+	## Places a glowing 3D "ED Pill" (Size-Up) pickup grounded cleanly on the hill.
+	if _level_age_stage == 0:
+		return null
+	var sp := sample_spine(z)
+	var hw := float(sp["half_width"])
+	var ox := clampf(x_offset, -hw + 1.2, hw - 1.2)
+	var wx := float(sp["x"]) + ox
+	var wy := sample_surface_y(wx, z)
+	var pill := LevelTerrainToys.spawn_size_elixir(_hazards_root, Vector3(wx, wy, z), target_scale, duration, _player_node)
+	if is_instance_valid(pill):
+		_terrain_toys.append(pill)
+	return pill
+
+
+func spawn_wank_it(z: float, x_offset: float = 0.0, target_scale: float = 0.48, duration: float = 14.0) -> Node3D:
+	## Places a glowing 3D "Wank It" (Size-Down open hand) pickup grounded cleanly on the hill.
+	if _level_age_stage == 0:
+		return null
+	var sp := sample_spine(z)
+	var hw := float(sp["half_width"])
+	var ox := clampf(x_offset, -hw + 1.2, hw - 1.2)
+	var wx := float(sp["x"]) + ox
+	var wy := sample_surface_y(wx, z)
+	var hand := LevelTerrainToys.spawn_size_down_elixir(_hazards_root, Vector3(wx, wy, z), target_scale, duration, _player_node)
+	if is_instance_valid(hand):
+		_terrain_toys.append(hand)
+	return hand
+
 
 func scatter_grounded_details(parent: Node3D, cfg: Dictionary = {}) -> void:
 	## Scatters dense, theme-matched 3D ground details (rocks, tufts, crystals, debris)

@@ -802,13 +802,117 @@ func _resolve_spaced_z(target_z: float, placed_zs: Array[float], min_gap: float)
 	return cand
 
 
-func _populate_level_hazards(_parent: Node3D) -> void:
+func _populate_level_hazards(parent: Node3D) -> void:
 	var x_max := maxf(1.5, path_half_width - 1.3)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 8008
+	var placed_obstacle_zs: Array[float] = []
+	var upper_obstacle_anchors: Array[Dictionary] = []
 
-	# 1. 18 Giant Hornets / Snapping Vine-Pods (BITER, progressively denser toward the summit)
-	var biter_ts := progressive_ts(18, 0.05, 0.94, 1.65, 8011)
+	# Helper to place friendly Act I (Young) tutorial signs along the vine verge
+	var place_tutorial_sign := func(t_pos: float, side: float, text: String) -> void:
+		var sz := Z_START - t_pos * total_length
+		var sp := sample_spine(sz)
+		var hw := float(sp["half_width"])
+		var sx := float(sp["x"]) + side * (hw - 1.05)
+		spawn_sign(parent, Vector3(sx, 0.0, sz), text, -side * 18.0)
+
+	# =========================================================================
+	# ACT I (YOUNG) SET-PIECE 1: Dewdrop & Fairy-Shroom Geyser Sky-Vault Lane
+	# Teaches Charged Leap (Hold SPACE + W) + downhill Geyser Sky-Vaulting!
+	# =========================================================================
+	place_tutorial_sign.call(0.068, 1.0, "HOLD [SPACE] + [W] TO CHARGED LEAP!\nRIDE THE DEWDROP GEYSERS!")
+	var vault_lane_ts: Array[float] = [0.084, 0.102, 0.120]
+	for v_idx in range(vault_lane_ts.size()):
+		var vz := _resolve_spaced_z(Z_START - vault_lane_ts[v_idx] * total_length, placed_obstacle_zs, 6.5)
+		placed_obstacle_zs.append(vz)
+		var vx := (-1.0 if v_idx % 2 == 0 else 1.0) * (x_max * 0.34)
+		var v_vis := _create_fairy_shroom_bounce_visual(v_idx) if v_idx == 1 else _create_dewdrop_bounce_visual(200 + v_idx)
+		spawn_themed_obstacle(vz, vx, v_vis, {
+			"kind": ThemedObstacleScript.ObstacleKind.GEYSER_BOUNCE,
+			"burst_interval": 2.75,
+			"knock_impulse": 18.5,
+			"zone_radius": 2.7,
+		})
+
+	# =========================================================================
+	# ACT I (YOUNG) SET-PIECE 2: Steep Vine Gecko-Crawl Corridor
+	# Teaches Gecko Crawl (Hold SHIFT / LMB) through rhythmic sweeping vines!
+	# =========================================================================
+	place_tutorial_sign.call(0.205, -1.0, "HOLD [SHIFT] TO GECKO CRAWL STEEP VINES!\nDUCK LOW UNDER SWEEPING THORNS!")
+	var crawl_sweeper_ts: Array[float] = [0.224, 0.254]
+	for c_idx in range(crawl_sweeper_ts.size()):
+		var cz := _resolve_spaced_z(Z_START - crawl_sweeper_ts[c_idx] * total_length, placed_obstacle_zs, 6.5)
+		placed_obstacle_zs.append(cz)
+		var cx_off := (1.0 if c_idx % 2 == 0 else -1.0) * (x_max * 0.20)
+		spawn_themed_obstacle(cz, cx_off, _create_thorny_vine_sweeper_visual(200 + c_idx), {
+			"kind": ThemedObstacleScript.ObstacleKind.SWEEPER_BAR,
+			"speed": 1.45 + float(c_idx) * 0.18,
+			"knock_impulse": 14.5,
+			"zone_radius": 3.0,
+		})
+
+	# =========================================================================
+	# ACT I (YOUNG) SET-PIECE 3: Barrel-Roll Beetle Slalom + Cloud Tailwind Strip
+	# Teaches Q / E Barrel Roll dodging, then rewards with breezy -Z Cloud Tailwinds!
+	# =========================================================================
+	place_tutorial_sign.call(0.382, 1.0, "TAP [Q] / [E] TO BARREL ROLL!\nDODGE CHARGING BEETLES & VINES!")
+	var slalom_beetle_ts: Array[float] = [0.402, 0.432]
+	for b_idx in range(slalom_beetle_ts.size()):
+		var bz := Z_START - slalom_beetle_ts[b_idx] * total_length
+		var bx := (-1.0 if b_idx % 2 == 0 else 1.0) * (x_max * 0.42)
+		spawn_themed_patrol(bz, bx, _create_rhino_beetle_visual(200 + b_idx), {
+			"name": "Armored Rhinoceros Beetle",
+			"patrol_radius": 4.2,
+			"move_speed": 2.6 + float(b_idx) * 0.22,
+			"knockback_impulse": 18.0,
+			"hit_radius": 1.45,
+		})
+
+	place_tutorial_sign.call(0.548, -1.0, "CLOUD TAILWIND STRIP AHEAD!\nRIDE THE SKY BREEZE UPHILL!")
+	var tailwind_ts: Array[float] = [0.566, 0.592, 0.618]
+	for w_idx in range(tailwind_ts.size()):
+		var wz := _resolve_spaced_z(Z_START - tailwind_ts[w_idx] * total_length, placed_obstacle_zs, 6.5)
+		placed_obstacle_zs.append(wz)
+		var wx := (0.0 if w_idx == 1 else (-0.24 if w_idx == 0 else 0.24)) * x_max
+		spawn_themed_obstacle(wz, wx, _create_cloud_tailwind_visual(w_idx), {
+			"kind": ThemedObstacleScript.ObstacleKind.WIND_CONVEYOR,
+			"push_direction": Vector3(0.0, 0.16, -1.0),
+			"push_force": 52.0,
+			"zone_radius": 3.1,
+			"speed": 1.8,
+		})
+
+	# =========================================================================
+	# ACT I (YOUNG) SET-PIECE 4: Cloud Castle Sky-Vault & Tailwind Finale
+	# Breezy cloud tailwind into twin glowing fairy-shroom sky-vault pads!
+	# =========================================================================
+	place_tutorial_sign.call(0.872, 1.0, "CLOUD CASTLE FINAL SPRINT!\nBOOST & SKY-VAULT TO THE CROWN!")
+	var finale_wind_z := _resolve_spaced_z(Z_START - 0.888 * total_length, placed_obstacle_zs, 6.5)
+	placed_obstacle_zs.append(finale_wind_z)
+	spawn_themed_obstacle(finale_wind_z, 0.0, _create_cloud_tailwind_visual(10), {
+		"kind": ThemedObstacleScript.ObstacleKind.WIND_CONVEYOR,
+		"push_direction": Vector3(0.0, 0.18, -1.0),
+		"push_force": 56.0,
+		"zone_radius": 3.2,
+		"speed": 2.0,
+	})
+	for f_idx in range(2):
+		var fz := _resolve_spaced_z(Z_START - (0.908 + float(f_idx) * 0.016) * total_length, placed_obstacle_zs, 6.5)
+		placed_obstacle_zs.append(fz)
+		var fx := (-0.42 if f_idx == 0 else 0.42) * x_max
+		spawn_themed_obstacle(fz, fx, _create_fairy_shroom_bounce_visual(10 + f_idx), {
+			"kind": ThemedObstacleScript.ObstacleKind.GEYSER_BOUNCE,
+			"burst_interval": 2.6,
+			"knock_impulse": 20.5,
+			"zone_radius": 2.7,
+		})
+
+	# =========================================================================
+	# PLAYFUL AMBIENT BEANSTALK HAZARDS (Friendly Act I Young pacing)
+	# =========================================================================
+	# 1. 14 Giant Hornets / Snapping Vine-Pods (BITER, progressively denser toward the summit)
+	var biter_ts := progressive_ts(14, 0.09, 0.93, 1.65, 8011)
 	for i in range(biter_ts.size()):
 		var z := Z_START - biter_ts[i] * total_length
 		var side := -1.0 if (i % 2 == 0) else 1.0
@@ -817,67 +921,64 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 		var visual := _create_giant_hornet_visual(i) if is_hornet else _create_snapping_vine_pod_visual(i)
 		spawn_themed_biter(z, x_off, visual, {
 			"name": "Giant Hornet" if is_hornet else "Snapping Vine-Pod",
-			"patrol_radius": 4.4,
-			"move_speed": 4.0 + float(i % 3) * 0.16,
-			"detect_radius": 8.0,
-			"latch_duration": 1.75,
-			"tug_force": 36.0,
+			"patrol_radius": 4.2,
+			"move_speed": 3.6 + float(i % 3) * 0.16,
+			"detect_radius": 7.6,
+			"latch_duration": 1.55,
+			"tug_force": 32.0,
 			"hit_radius": 1.0,
 		})
 
-	# 2. 9 Armored Rhinoceros Beetles (PATROL_KNOCKBACK)
-	var patrol_ts := progressive_ts(9, 0.16, 0.94, 1.85, 8022)
+	# 2. 7 Armored Rhinoceros Beetles (PATROL_KNOCKBACK)
+	var patrol_ts := progressive_ts(7, 0.18, 0.93, 1.85, 8022)
 	for i in range(patrol_ts.size()):
 		var z := Z_START - patrol_ts[i] * total_length
 		var side := -1.0 if (i % 2 == 0) else 1.0
 		var x_off := side * rng.randf_range(x_max * 0.25, x_max * 0.85)
 		spawn_themed_patrol(z, x_off, _create_rhino_beetle_visual(i), {
 			"name": "Armored Rhinoceros Beetle",
-			"patrol_radius": 4.8,
-			"move_speed": 2.9 + float(i % 3) * 0.16,
-			"knockback_impulse": 21.0,
+			"patrol_radius": 4.6,
+			"move_speed": 2.7 + float(i % 3) * 0.15,
+			"knockback_impulse": 19.0,
 			"hit_radius": 1.5,
 		})
 
-	var placed_obstacle_zs: Array[float] = []
-	var upper_obstacle_anchors: Array[Dictionary] = []
-
-	# 3. 12 Bouncing Dewdrop / Leaf-Spring Pads (GEYSER_BOUNCE, kind = 2)
-	var bounce_ts := progressive_ts(12, 0.07, 0.93, 1.7, 8033)
+	# 3. 8 Bouncing Dewdrop / Leaf-Spring Pads (GEYSER_BOUNCE)
+	var bounce_ts := progressive_ts(8, 0.16, 0.86, 1.65, 8033)
 	for i in range(bounce_ts.size()):
 		var z := _resolve_spaced_z(Z_START - bounce_ts[i] * total_length, placed_obstacle_zs, 6.5)
 		placed_obstacle_zs.append(z)
 		var side := -1.0 if (i % 2 == 0) else 1.0
-		var x_off := side * rng.randf_range(x_max * 0.20, x_max * 0.85)
+		var x_off := side * rng.randf_range(x_max * 0.20, x_max * 0.82)
 		spawn_themed_obstacle(z, x_off, _create_dewdrop_bounce_visual(i), {
-			"kind": 2,
-			"burst_interval": 3.0,
-			"knock_impulse": 21.0,
-			"zone_radius": 2.5,
+			"kind": ThemedObstacleScript.ObstacleKind.GEYSER_BOUNCE,
+			"burst_interval": 2.95,
+			"knock_impulse": 20.0,
+			"zone_radius": 2.6,
 		})
 		if difficulty_at_z(z) > 0.6:
 			upper_obstacle_anchors.append({"z": z, "x": x_off})
 
-	# 4. 10 Swinging Thorny Vine Tendrils (SWEEPER_BAR, kind = 0)
-	var sweeper_ts := progressive_ts(10, 0.07, 0.93, 1.7, 8044)
+	# 4. 8 Swinging Thorny Vine Tendrils (SWEEPER_BAR)
+	var sweeper_ts := progressive_ts(8, 0.17, 0.87, 1.65, 8044)
 	for i in range(sweeper_ts.size()):
 		var z := _resolve_spaced_z(Z_START - sweeper_ts[i] * total_length, placed_obstacle_zs, 6.5)
 		placed_obstacle_zs.append(z)
 		var side := 1.0 if (i % 2 == 0) else -1.0
-		var x_off := side * rng.randf_range(0.15, x_max * 0.45)
+		var x_off := side * rng.randf_range(0.15, x_max * 0.42)
 		spawn_themed_obstacle(z, x_off, _create_thorny_vine_sweeper_visual(i), {
-			"kind": 0,
-			"speed": 1.8 + float(i % 3) * 0.18,
-			"knock_impulse": 17.5,
-			"zone_radius": 3.2,
+			"kind": ThemedObstacleScript.ObstacleKind.SWEEPER_BAR,
+			"speed": 1.65 + float(i % 3) * 0.16,
+			"knock_impulse": 16.5,
+			"zone_radius": 3.1,
 		})
 		if difficulty_at_z(z) > 0.6:
 			upper_obstacle_anchors.append({"z": z, "x": x_off})
 
-	# 5. Pair 4 extra Giant Hornets / Snapping Vine-Pods guarding upper obstacles (t > 0.6)
+	# 5. Pair 3 extra Giant Hornets / Snapping Vine-Pods guarding upper obstacles (t > 0.6)
 	var guard_count := 0
 	for idx in range(upper_obstacle_anchors.size()):
-		if idx % 3 != 0 or guard_count >= 4:
+		if idx % 3 != 0 or guard_count >= 3:
 			continue
 		var anchor: Dictionary = upper_obstacle_anchors[idx]
 		var gz := float(anchor["z"]) + (2.6 if (guard_count % 2 == 0) else -2.6)
@@ -886,11 +987,11 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 		var visual := _create_giant_hornet_visual(100 + guard_count) if is_hornet else _create_snapping_vine_pod_visual(100 + guard_count)
 		spawn_themed_biter(gz, gx, visual, {
 			"name": "Giant Hornet" if is_hornet else "Snapping Vine-Pod",
-			"patrol_radius": 4.2,
-			"move_speed": 4.2,
-			"detect_radius": 8.4,
-			"latch_duration": 1.8,
-			"tug_force": 37.0,
+			"patrol_radius": 4.0,
+			"move_speed": 3.9,
+			"detect_radius": 8.0,
+			"latch_duration": 1.6,
+			"tug_force": 33.0,
 			"hit_radius": 1.0,
 		})
 		guard_count += 1
@@ -998,4 +1099,53 @@ func _create_thorny_vine_sweeper_visual(idx: int) -> Node3D:
 	for tx: float in [-2.6, -1.6, -0.8, 0.8, 1.6, 2.6]:
 		add_horn(root, Vector3(tx, 1.06, 0.0), 0.11, 0.44, thorn, 0.24, Vector3.ZERO, "organic")
 		add_horn(root, Vector3(tx, 0.92, 0.18), 0.09, 0.38, thorn, 0.24, Vector3(90.0, 0.0, 0.0), "organic")
+	return root
+
+
+func _create_fairy_shroom_bounce_visual(idx: int) -> Node3D:
+	var root := Node3D.new()
+	root.name = "FairyShroomBounce_%d" % idx
+	var stem := make_mat(Color(0.95, 0.90, 0.78), 0.78, 0.02)
+	var cap := make_mat(Color(0.84, 0.22, 0.74), 0.36, 0.08, Color(0.66, 0.14, 0.62), 0.35)
+	var glow := make_mat(Color(0.42, 0.98, 0.84), 0.16, 0.15, Color(0.28, 0.96, 0.78), 1.35)
+	var spot := make_mat(Color(0.99, 0.98, 0.92), 0.45, 0.0)
+
+	add_fluted_column(root, Vector3(0.0, 0.34, 0.0), 0.56, 0.95, stem, 10, Vector3.ZERO, "organic")
+	add_torus(root, Vector3(0.0, 0.76, 0.0), 1.38, 0.18, glow, Vector3.ZERO, "organic")
+	add_ornate_dome(root, Vector3(0.0, 0.78, 0.0), 1.68, 0.78, cap, 14, "organic")
+	for sp_pos in [
+		Vector3(0.0, 1.54, 0.0),
+		Vector3(0.76, 1.30, 0.42),
+		Vector3(-0.74, 1.28, 0.48),
+		Vector3(0.58, 1.26, -0.66),
+		Vector3(-0.62, 1.30, -0.58),
+	]:
+		add_sphere(root, sp_pos, 0.20, spot, Vector3(1.15, 0.48, 1.15))
+	return root
+
+
+func _create_cloud_tailwind_visual(idx: int) -> Node3D:
+	var root := Node3D.new()
+	root.name = "CloudTailwindStrip_%d" % idx
+	var wind_cyan := make_mat(Color(0.54, 0.94, 1.0), 0.14, 0.18, Color(0.38, 0.88, 1.0), 1.25, 0.72)
+	var cloud_w := make_mat(Color(0.97, 0.99, 1.0), 0.85, 0.0, Color(0.86, 0.94, 1.0), 0.30, 0.82)
+	var gold_trim := make_mat(Color(1.0, 0.88, 0.34), 0.20, 0.75, Color(1.0, 0.82, 0.24), 0.75)
+
+	# Swirling sunlit cloud-breeze vortex rings & golden updraft vanes
+	add_torus(root, Vector3(0.0, 0.28, 0.0), 1.95, 0.15, wind_cyan, Vector3.ZERO, "glass")
+	add_torus(root, Vector3(0.0, 0.92, 0.0), 1.52, 0.12, cloud_w, Vector3(12.0, 0.0, 0.0), "cloud")
+	add_torus(root, Vector3(0.0, 1.55, 0.0), 1.10, 0.10, gold_trim, Vector3(-12.0, 0.0, 0.0), "metal")
+	for arm_i in range(3):
+		var ang := float(arm_i) * (TAU / 3.0)
+		var r := 1.45
+		add_horn(
+			root,
+			Vector3(cos(ang) * r, 0.36, sin(ang) * r),
+			0.12,
+			1.35,
+			wind_cyan,
+			0.42,
+			Vector3(18.0, -rad_to_deg(ang), 14.0),
+			"glass"
+		)
 	return root

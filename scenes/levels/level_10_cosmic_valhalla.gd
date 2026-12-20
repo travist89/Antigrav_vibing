@@ -108,9 +108,9 @@ func _build_level() -> void:
 				],
 			},
 		],
-		"summit_title": "HALL OF VALHALLA",
-		"summit_sign_text": "WELCOME TO VALHALLA!\n610m COSMIC LEGEND!",
-		"summit_mascot_quote": "SKAL! CAW CAW! RAISE THE HORNS — THE GREATEST CLIMBER IN THE NINE REALMS!",
+		"summit_title": "GATE TO MUSTARD HEAVEN",
+		"summit_sign_text": "MUSTARD HEAVEN AWAITS!\n610m COSMIC LEGEND!",
+		"summit_mascot_quote": "SKAL! CAW CAW! BEYOND VALHALLA'S GATES LIES ETERNAL MUSTARD HEAVEN!",
 		"boulder_ts": [0.23, 0.41, 0.59, 0.77, 0.91],
 		"slip_ts": [0.20, 0.38, 0.56, 0.74, 0.89],
 	})
@@ -647,6 +647,165 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 			"hit_radius": 1.0,
 		})
 		guard_count += 1
+
+	# 6. Cycle 5 Grand Finale Gauntlet (Rune-Etched Bifrost Walls, Starlight Squeezes, Tailwind Strips & Mustard Heaven Approach!)
+	_build_valhalla_finale_gauntlet()
+
+
+func _nudge_valhalla_z_clear_of_chasms(raw_z: float, approach_span: float) -> float:
+	var z_min := Z_START - 0.945 * total_length
+	var z_max := Z_START - 0.045 * total_length
+	var z := clampf(raw_z, z_min, z_max)
+	for _attempt in range(8):
+		var blocked := false
+		for ch in _planned_chasms:
+			var ch_hi := float(ch.get("z_start", 0.0)) + 4.5
+			var ch_lo := float(ch.get("z_end", 0.0)) - 4.5
+			var z_approach := z + approach_span
+			if (z <= ch_hi and z >= ch_lo) or (z_approach <= ch_hi and z_approach >= ch_lo):
+				blocked = true
+				z = clampf(ch_lo - 10.5, z_min, z_max)
+				break
+		if not blocked:
+			break
+	return z
+
+
+func _build_valhalla_finale_gauntlet() -> void:
+	var z_min := Z_START - 0.945 * total_length
+	var z_max := Z_START - 0.045 * total_length
+
+	var mat_obsidian := make_mat(Color(0.09, 0.07, 0.18), 0.34, 0.44)
+	var mat_gold := make_mat(Color(0.98, 0.80, 0.22), 0.22, 0.84, Color(0.96, 0.76, 0.18), 0.45)
+	var mat_violet_rune := make_mat(Color(0.84, 0.38, 1.0), 0.16, 0.20, Color(0.80, 0.32, 1.0), 2.1)
+	var mat_mustard_gold := make_mat(Color(1.0, 0.84, 0.18), 0.20, 0.65, Color(1.0, 0.80, 0.12), 2.4)
+
+	# 6a. 3 Rune-Etched Bifrost Barrier Walls (golden-violet runes) paired with ED Pill pickups!
+	var wall_ts: Array[float] = [0.23, 0.58, 0.79]
+	var bifrost_wall_col := Color(0.18, 0.12, 0.34)
+	var rune_crack_colors: Array[Color] = [
+		Color(1.0, 0.78, 0.24),  # Golden Asgardian rune fissure
+		Color(0.86, 0.40, 1.0),  # Cosmic violet Bifrost rune fissure
+		Color(1.0, 0.82, 0.20),  # Mustard-gold finale rune fissure
+	]
+	for wi in range(wall_ts.size()):
+		var wz := _nudge_valhalla_z_clear_of_chasms(Z_START - wall_ts[wi] * total_length, 11.5)
+		var wsp := sample_spine(wz)
+		var wcx := float(wsp["x"])
+		var whw := float(wsp["half_width"])
+		var wy := sample_surface_y(wcx, wz)
+		var wall := LevelTerrainToys.spawn_breakable_wall(
+			_hazards_root,
+			Vector3(wcx, wy, wz),
+			maxf(3.8, whw * 1.92),
+			4.0,
+			bifrost_wall_col,
+			rune_crack_colors[wi % rune_crack_colors.size()],
+			_player_node
+		)
+		if is_instance_valid(wall):
+			wall.name = "RuneEtchedBifrostWall_%d" % (wi + 1)
+			_terrain_toys.append(wall)
+		# ED Pill pickup positioned downhill (+Z) on the approach to smash through the barrier
+		var pill_z := clampf(wz + 11.5, z_min, z_max)
+		var pill_x := 1.25 if (wi % 2 == 0) else -1.25
+		spawn_ed_pill(pill_z, pill_x, 1.78, 16.0)
+
+	# 6b. 2 Starlight Bifrost Squeezes preceded by Wank It Size-Down pickups!
+	var squeeze_ts: Array[float] = [0.40, 0.73]
+	for si in range(squeeze_ts.size()):
+		var sz := _nudge_valhalla_z_clear_of_chasms(Z_START - squeeze_ts[si] * total_length, 10.5)
+		var ssp := sample_spine(sz)
+		var scx := float(ssp["x"])
+		var shw := float(ssp["half_width"])
+		var gap_half := 1.55  # 3.1m starlight squeeze corridor — smooth & crisp after Wank It shrink!
+		var block_w := maxf(1.4, (shw + 1.3) - gap_half)
+		var block_off := gap_half + block_w * 0.5
+		for side: float in [-1.0, 1.0]:
+			var bx := scx + side * block_off
+			var bgy := sample_surface_y(bx, sz)
+			var wall_h := 3.8
+			add_box(
+				_hazards_root,
+				Vector3(bx, bgy + wall_h * 0.5 - 0.5, sz),
+				Vector3(block_w, wall_h, 3.8),
+				mat_obsidian,
+				Vector3.ZERO,
+				true
+			)
+			# Gilded Asgardian rune framing & starlight crystal spires on the squeeze jaws
+			var inner_x := scx + side * (gap_half + 0.14)
+			var inner_gy := sample_surface_y(inner_x, sz)
+			add_fluted_column(_hazards_root, Vector3(inner_x, inner_gy + 2.2, sz + 1.4), 0.34, 4.4, mat_gold, 10, Vector3.ZERO, "metal")
+			add_fluted_column(_hazards_root, Vector3(inner_x, inner_gy + 2.2, sz - 1.4), 0.34, 4.4, mat_gold, 10, Vector3.ZERO, "metal")
+			add_beveled_box(_hazards_root, Vector3(scx + side * (gap_half + 0.05), inner_gy + 1.75, sz), Vector3(0.16, 2.7, 3.5), mat_violet_rune, Vector3.ZERO, 0.04, "rune")
+			add_prism(_hazards_root, Vector3(inner_x, inner_gy + 4.9, sz), Vector3(0.72, 1.45, 0.72), mat_violet_rune)
+		# Wank It pickup right before each Starlight Bifrost Squeeze
+		spawn_wank_it(clampf(sz + 10.5, z_min, z_max), 0.0, 0.48, 15.0)
+
+	# 6c. 4 Cosmic Tailwind Sprint Strips (WIND_CONVEYOR pushing uphill -Z!)
+	var tailwind_ts: Array[float] = [0.27, 0.46, 0.64, 0.89]
+	for ti in range(tailwind_ts.size()):
+		var tz := _nudge_valhalla_z_clear_of_chasms(Z_START - tailwind_ts[ti] * total_length, 4.0)
+		var x_off := 0.0 if (ti == 3) else (-0.8 if (ti % 2 == 0) else 0.8)
+		spawn_themed_obstacle(tz, x_off, _create_cosmic_tailwind_strip_visual(), {
+			"kind": ThemedObstacleScript.ObstacleKind.WIND_CONVEYOR,
+			"speed": 2.6,
+			"zone_radius": 3.4,
+			"push_direction": Vector3(0.0, 0.15, -1.0),
+			"push_force": 82.0,
+		})
+
+	# 6d. Epic Final-Approach Signage Heralding MUSTARD HEAVEN at the Summit!
+	var finale_signs: Array[Dictionary] = [
+		{
+			"t": 0.885,
+			"side": 1.0,
+			"text": "BEYOND THIS BRIDGE:\nMUSTARD HEAVEN!",
+		},
+		{
+			"t": 0.935,
+			"side": -1.0,
+			"text": "GOLDEN CONDIMENT GATES\nAHEAD — ONE LAST PUSH!",
+		},
+		{
+			"t": 0.975,
+			"side": 1.0,
+			"text": "YOU CAN SMELL IT!\nMUSTARD HEAVEN SUMMIT!",
+		},
+	]
+	for fs in finale_signs:
+		var fz := Z_START - float(fs["t"]) * total_length
+		var fsp := sample_spine(fz)
+		var fcx := float(fsp["x"])
+		var fhw := float(fsp["half_width"])
+		var fside := float(fs["side"])
+		var sign_x := fcx + fside * (fhw - 1.15)
+		var sign_y := sample_surface_y(sign_x, fz)
+		spawn_sign(_course_root, Vector3(sign_x, sign_y, fz), str(fs["text"]), -fside * 22.0)
+		# Radiant golden-mustard Bifrost beacon torch flanking each final-approach sign
+		var bx := fcx + fside * (fhw + 0.95)
+		var bgy := sample_surface_y(bx, fz)
+		add_fluted_column(_props_root, Vector3(bx, bgy + 2.4, fz), 0.30, 4.8, mat_gold, 10, Vector3.ZERO, "metal")
+		add_torus(_props_root, Vector3(bx, bgy + 4.9, fz), 0.56, 0.11, mat_mustard_gold, Vector3.ZERO, "rune")
+		add_sphere(_props_root, Vector3(bx, bgy + 5.3, fz), 0.46, mat_mustard_gold)
+
+
+func _create_cosmic_tailwind_strip_visual() -> Node3D:
+	var root := Node3D.new()
+	root.name = "CosmicTailwindSprintStrip"
+	var gold_mat := make_mat(Color(1.0, 0.84, 0.24), 0.18, 0.72, Color(1.0, 0.80, 0.18), 1.65)
+	var cyan_mat := make_mat(Color(0.28, 0.96, 1.0), 0.12, 0.15, Color(0.24, 0.94, 1.0), 2.1, 0.78)
+	var violet_mat := make_mat(Color(0.84, 0.36, 1.0), 0.14, 0.18, Color(0.78, 0.28, 1.0), 1.85, 0.72)
+
+	add_torus(root, Vector3(0.0, 0.18, 0.0), 2.15, 0.12, gold_mat, Vector3.ZERO, "rune")
+	add_torus(root, Vector3(0.0, 0.58, 0.0), 1.55, 0.09, cyan_mat, Vector3.ZERO, "rune")
+	add_torus(root, Vector3(0.0, 1.02, 0.0), 1.05, 0.08, violet_mat, Vector3.ZERO, "rune")
+	# Forward-pointing starlight speed chevrons indicating uphill -Z boost
+	for cz: float in [-0.9, 0.0, 0.9]:
+		add_beveled_box(root, Vector3(-0.48, 0.26, cz), Vector3(1.15, 0.12, 0.22), cyan_mat, Vector3(0.0, 34.0, 0.0), 0.03, "rune")
+		add_beveled_box(root, Vector3(0.48, 0.26, cz), Vector3(1.15, 0.12, 0.22), cyan_mat, Vector3(0.0, -34.0, 0.0), 0.03, "rune")
+	return root
 
 
 func _create_star_skull_visual() -> Node3D:

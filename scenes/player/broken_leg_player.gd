@@ -237,12 +237,18 @@ func apply_size_elixir(target_scale: float = 1.6, duration: float = 15.0) -> voi
 	if _age_stage == AgeStage.YOUNG:
 		return
 	var pwr := get_active_age_powerup_id()
+	var is_shrink := target_scale < 1.0
 	var final_dur := duration * (2.0 if pwr == "extended_elixir" else 1.0)
-	var final_scale := 2.0 if pwr == "elixir_colossus" else target_scale
+	var final_scale := target_scale
+	if not is_shrink and pwr == "elixir_colossus":
+		final_scale = 2.0
 	_elixir_scale = clampf(final_scale, 0.4, 2.2)
 	_elixir_timer = maxf(1.0, final_dur)
 	_apply_third_leg_scale_visuals(_elixir_scale)
-	trigger_trick_callout("VITALITY ELIXIR! 3RD LEG ENLARGED (%.0fs)!" % final_dur, 2.2)
+	if is_shrink:
+		trigger_trick_callout("WANK IT! COMPACT 3RD LEG (%.0fs)!" % final_dur, 2.2)
+	else:
+		trigger_trick_callout("ED PILL! MASSIVE 3RD LEG (%.0fs)!" % final_dur, 2.2)
 
 
 func set_active_age_powerup(powerup: Dictionary) -> void:

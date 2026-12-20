@@ -625,7 +625,7 @@ func _populate_level_scenery(parent: Node3D) -> void:
 	_build_grazing_sheep(parent, _summit_pos + Vector3(summit_sheep_x, 0.0, -10.5), -38.0, 1.0)
 
 
-func _populate_level_hazards(_parent: Node3D) -> void:
+func _populate_level_hazards(parent: Node3D) -> void:
 	_ensure_shared_materials()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3501
@@ -650,8 +650,113 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 		used_obs_zs.append(candidate)
 		return candidate
 
-	# 1. 18 Rabid Highland Badgers (custom biters that chase, latch & spray red liquid)
-	var badger_ts: Array[float] = progressive_ts(18, 0.05, 0.94, 1.65, 3101)
+	var place_callout_sign := func(t_pos: float, side: float, text: String) -> void:
+		var sz := Z_START - t_pos * total_length
+		var sp := sample_spine(sz)
+		var hw := float(sp["half_width"])
+		var sx := float(sp["x"]) + side * (hw - 1.05)
+		spawn_sign(parent, Vector3(sx, 0.0, sz), text, -side * 18.0)
+
+	# =========================================================================
+	# ACT I (YOUNG GRADUATION) SET-PIECE 1: Meadow Barrel-Roll Dodge Lane
+	# Playful Q / E Barrel Roll slalom past Charging Highland Rams & Toadstools!
+	# =========================================================================
+	place_callout_sign.call(0.194, 1.0, "TAP [Q] / [E] TO BARREL ROLL!\nDODGE THE CHARGING HIGHLAND RAMS!")
+	var dodge_ram_ts: Array[float] = [0.212, 0.242, 0.272]
+	for r_idx in range(dodge_ram_ts.size()):
+		var rz := clampf(Z_START - dodge_ram_ts[r_idx] * total_length, z_min, z_max)
+		var r_side := -1.0 if (r_idx % 2 == 0) else 1.0
+		spawn_themed_patrol(rz, r_side * (max_x * 0.44), _create_charging_ram_visual(200 + r_idx), {
+			"name": "Charging Highland Ram",
+			"patrol_radius": 4.2,
+			"move_speed": 3.1 + float(r_idx) * 0.22,
+			"knockback_impulse": 20.0,
+			"hit_radius": 1.45,
+			"cooldown": 2.4,
+		})
+	for d_idx in range(2):
+		var dz := float(place_spaced_obs_z.call(Z_START - (0.227 + float(d_idx) * 0.030) * total_length))
+		var dx := (1.0 if d_idx == 0 else -1.0) * (max_x * 0.62)
+		spawn_themed_obstacle(dz, dx, _create_toadstool_visual(200 + d_idx), {
+			"kind": ThemedObstacleScript.ObstacleKind.GEYSER_BOUNCE,
+			"burst_interval": 2.85,
+			"knock_impulse": 20.5,
+			"zone_radius": 2.6,
+		})
+
+	# =========================================================================
+	# ACT I (YOUNG GRADUATION) SET-PIECE 2: Rhythmic Windmill Sweeper Duck Alley
+	# Gecko Crawl (Hold SHIFT / LMB) smoothly under graduated rhythmic sweepers!
+	# =========================================================================
+	place_callout_sign.call(0.376, -1.0, "HOLD [SHIFT] TO GECKO CRAWL!\nDUCK LOW UNDER RHYTHMIC SWEEPERS!")
+	var duck_sweeper_ts: Array[float] = [0.396, 0.424, 0.452]
+	for s_idx in range(duck_sweeper_ts.size()):
+		var sz := float(place_spaced_obs_z.call(Z_START - duck_sweeper_ts[s_idx] * total_length))
+		var sx := (-0.18 if s_idx == 0 else (0.18 if s_idx == 1 else 0.0)) * max_x
+		spawn_themed_obstacle(sz, sx, _create_farm_gate_sweeper_visual(200 + s_idx), {
+			"kind": ThemedObstacleScript.ObstacleKind.SWEEPER_BAR,
+			"speed": 1.65 + float(s_idx) * 0.20,
+			"knock_impulse": 16.5,
+			"zone_radius": 3.0,
+		})
+
+	# =========================================================================
+	# ACT I (YOUNG GRADUATION) SET-PIECE 3: Highland Toadstool Leap & Roll Trial
+	# Chain Charged Leaps (SPACE + W) across Giant Toadstools & roll past Badgers!
+	# =========================================================================
+	place_callout_sign.call(0.562, 1.0, "HOLD [SPACE] + [W] TO CHARGED LEAP!\nCHAIN TOADSTOOL VAULTS & [Q]/[E] ROLLS!")
+	var trial_shroom_ts: Array[float] = [0.580, 0.606, 0.632]
+	for t_idx in range(trial_shroom_ts.size()):
+		var tz := float(place_spaced_obs_z.call(Z_START - trial_shroom_ts[t_idx] * total_length))
+		var tx := (-0.42 if t_idx % 2 == 0 else 0.42) * max_x
+		spawn_themed_obstacle(tz, tx, _create_toadstool_visual(210 + t_idx), {
+			"kind": ThemedObstacleScript.ObstacleKind.GEYSER_BOUNCE,
+			"burst_interval": 2.70,
+			"knock_impulse": 21.5,
+			"zone_radius": 2.65,
+		})
+	for b_idx in range(2):
+		var bz := clampf(Z_START - (0.593 + float(b_idx) * 0.026) * total_length, z_min, z_max)
+		var bx := (0.60 if b_idx == 0 else -0.60) * max_x
+		spawn_themed_biter(bz, bx, _create_badger_visual(200 + b_idx), {
+			"name": "Rabid Highland Badger",
+			"patrol_radius": 3.5,
+			"move_speed": 3.9,
+			"detect_radius": 7.6,
+			"latch_duration": 1.65,
+			"tug_force": 34.0,
+			"cooldown": 2.6,
+		})
+
+	# =========================================================================
+	# ACT I (YOUNG GRADUATION) SET-PIECE 4: Wind-Assisted Final Meadow Sprint
+	# Exhilarating Highland Tailwind corridor (-Z) into a final summit Toadstool!
+	# =========================================================================
+	place_callout_sign.call(0.864, -1.0, "HIGHLAND TAILWIND SPRINT!\nRIDE THE MEADOW GUST TO THE CROWN!")
+	var sprint_wind_ts: Array[float] = [0.878, 0.896, 0.912]
+	for w_idx in range(sprint_wind_ts.size()):
+		var wz := float(place_spaced_obs_z.call(Z_START - sprint_wind_ts[w_idx] * total_length))
+		var wx := (-0.20 if w_idx == 0 else (0.20 if w_idx == 1 else 0.0)) * max_x
+		spawn_themed_obstacle(wz, wx, _create_meadow_tailwind_visual(w_idx), {
+			"kind": ThemedObstacleScript.ObstacleKind.WIND_CONVEYOR,
+			"push_direction": Vector3(0.0, 0.16, -1.0),
+			"push_force": 56.0,
+			"zone_radius": 3.2,
+			"speed": 2.1,
+		})
+	var finale_shroom_z := float(place_spaced_obs_z.call(Z_START - 0.928 * total_length))
+	spawn_themed_obstacle(finale_shroom_z, 0.0, _create_toadstool_visual(220), {
+		"kind": ThemedObstacleScript.ObstacleKind.GEYSER_BOUNCE,
+		"burst_interval": 2.55,
+		"knock_impulse": 22.0,
+		"zone_radius": 2.75,
+	})
+
+	# =========================================================================
+	# PLAYFUL HIGHLAND AMBIENT HAZARDS (Act I Young Graduation pacing)
+	# =========================================================================
+	# 1. 15 Rabid Highland Badgers (custom biters that chase, latch & spray red liquid)
+	var badger_ts: Array[float] = progressive_ts(15, 0.07, 0.85, 1.65, 3101)
 	for i in range(badger_ts.size()):
 		var bz := clampf(Z_START - badger_ts[i] * total_length, z_min, z_max)
 		var side: float = -1.0 if (i % 2 == 0) else 1.0
@@ -659,15 +764,15 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 		spawn_themed_biter(bz, x_off, _create_badger_visual(i), {
 			"name": "Rabid Highland Badger",
 			"patrol_radius": 3.8,
-			"move_speed": 4.0,
-			"detect_radius": 7.8,
-			"latch_duration": 1.8,
-			"tug_force": 36.0,
+			"move_speed": 3.9,
+			"detect_radius": 7.6,
+			"latch_duration": 1.7,
+			"tug_force": 35.0,
 			"cooldown": 2.6,
 		})
 
-	# 2. 9 Charging Highland Rams (woolly horned patrol guardians that headbutt the player)
-	var ram_ts: Array[float] = progressive_ts(9, 0.16, 0.94, 1.85, 3201)
+	# 2. 7 Charging Highland Rams (woolly horned patrol guardians that headbutt the player)
+	var ram_ts: Array[float] = progressive_ts(7, 0.16, 0.86, 1.85, 3201)
 	for i in range(ram_ts.size()):
 		var rz := clampf(Z_START - ram_ts[i] * total_length, z_min, z_max)
 		var side: float = 1.0 if (i % 2 == 0) else -1.0
@@ -676,42 +781,42 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 			"name": "Charging Highland Ram",
 			"patrol_radius": 4.4,
 			"move_speed": 3.2,
-			"knockback_impulse": 21.0,
+			"knockback_impulse": 20.5,
 			"hit_radius": 1.5,
 			"cooldown": 2.4,
 		})
 
-	# 3. 11 Swinging Windmill / Farm-Gate Sweepers (SWEEPER_BAR, kind = 0)
-	var sweeper_ts: Array[float] = progressive_ts(11, 0.07, 0.93, 1.7, 3301)
+	# 3. 8 Swinging Windmill / Farm-Gate Sweepers (SWEEPER_BAR)
+	var sweeper_ts: Array[float] = progressive_ts(8, 0.08, 0.85, 1.7, 3301)
 	for i in range(sweeper_ts.size()):
 		var sz := float(place_spaced_obs_z.call(Z_START - sweeper_ts[i] * total_length))
 		var x_off: float = rng.randf_range(-0.32, 0.32) * max_x
 		spawn_themed_obstacle(sz, x_off, _create_farm_gate_sweeper_visual(i), {
-			"kind": 0,
+			"kind": ThemedObstacleScript.ObstacleKind.SWEEPER_BAR,
 			"speed": 1.75 + float(i % 3) * 0.14,
-			"knock_impulse": 18.0,
+			"knock_impulse": 17.5,
 			"zone_radius": 3.0,
 		})
 		if difficulty_at_z(sz) > 0.6:
 			upper_obs_anchors.append(Vector2(sz, x_off))
 
-	# 4. 11 Bouncing Giant Toadstools (GEYSER_BOUNCE, kind = 2)
-	var shroom_ts: Array[float] = progressive_ts(11, 0.07, 0.93, 1.7, 3401)
+	# 4. 7 Bouncing Giant Toadstools (GEYSER_BOUNCE)
+	var shroom_ts: Array[float] = progressive_ts(7, 0.08, 0.84, 1.7, 3401)
 	for i in range(shroom_ts.size()):
 		var tz := float(place_spaced_obs_z.call(Z_START - shroom_ts[i] * total_length))
 		var side: float = 1.0 if (i % 2 == 0) else -1.0
-		var x_off: float = side * rng.randf_range(0.22, 0.95) * max_x
+		var x_off: float = side * rng.randf_range(0.22, 0.92) * max_x
 		spawn_themed_obstacle(tz, x_off, _create_toadstool_visual(i), {
-			"kind": 2,
+			"kind": ThemedObstacleScript.ObstacleKind.GEYSER_BOUNCE,
 			"burst_interval": 3.0 + float(i % 3) * 0.25,
-			"knock_impulse": 22.0,
+			"knock_impulse": 21.5,
 			"zone_radius": 2.6,
 		})
 		if difficulty_at_z(tz) > 0.6:
 			upper_obs_anchors.append(Vector2(tz, x_off))
 
-	# 5. Pair 4 extra Rabid Highland Badgers near upper obstacles (t > 0.6)
-	var pair_count := mini(4, upper_obs_anchors.size())
+	# 5. Pair 3 extra Rabid Highland Badgers near upper obstacles (t > 0.6)
+	var pair_count := mini(3, upper_obs_anchors.size())
 	for p_idx in range(pair_count):
 		var anchor_idx := int((float(p_idx) + 0.5) * float(upper_obs_anchors.size()) / float(pair_count))
 		var anchor: Vector2 = upper_obs_anchors[clampi(anchor_idx, 0, upper_obs_anchors.size() - 1)]
@@ -721,10 +826,10 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 		spawn_themed_biter(bz, bx, _create_badger_visual(100 + p_idx), {
 			"name": "Rabid Highland Badger",
 			"patrol_radius": 3.5,
-			"move_speed": 4.1,
-			"detect_radius": 7.8,
-			"latch_duration": 1.8,
-			"tug_force": 36.0,
+			"move_speed": 4.0,
+			"detect_radius": 7.6,
+			"latch_duration": 1.7,
+			"tug_force": 35.0,
 			"cooldown": 2.6,
 		})
 
@@ -850,6 +955,33 @@ func _create_toadstool_visual(idx: int) -> Node3D:
 		Vector3(-0.74, 1.72, -0.64),
 	]:
 		add_sphere(root, spot_pos, 0.23, spot_m, Vector3(1.1, 0.52, 1.1))
+	return root
+
+
+func _create_meadow_tailwind_visual(idx: int) -> Node3D:
+	var root := Node3D.new()
+	root.name = "MeadowTailwindGust_%d" % idx
+	var gust_emerald := make_mat(Color(0.36, 0.98, 0.62), 0.16, 0.15, Color(0.24, 0.94, 0.54), 1.25, 0.72)
+	var gust_gold: StandardMaterial3D = _mats["spore_glow"]
+	var sail_m: StandardMaterial3D = _mats["sail_cream"]
+
+	# Swirling sunlit Highland tailwind rings & spinning clover-breeze vanes
+	add_torus(root, Vector3(0.0, 0.30, 0.0), 2.05, 0.15, gust_emerald, Vector3.ZERO, "glass")
+	add_torus(root, Vector3(0.0, 0.96, 0.0), 1.56, 0.12, gust_gold, Vector3(12.0, 0.0, 0.0), "organic")
+	add_torus(root, Vector3(0.0, 1.62, 0.0), 1.12, 0.10, sail_m, Vector3(-12.0, 0.0, 0.0), "cloth")
+	for arm_i in range(3):
+		var ang := float(arm_i) * (TAU / 3.0)
+		var r := 1.48
+		add_horn(
+			root,
+			Vector3(cos(ang) * r, 0.38, sin(ang) * r),
+			0.12,
+			1.40,
+			gust_emerald,
+			0.44,
+			Vector3(18.0, -rad_to_deg(ang), 14.0),
+			"organic"
+		)
 	return root
 
 

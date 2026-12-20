@@ -818,6 +818,89 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 		used_obs_zs.append(candidate)
 		return candidate
 
+	# 0A. Cycle 5 Adult Technical Set-Pieces: Glacial Ice-Wall Barricades + ED Pill pickups!
+	var ice_wall_ts: Array[float] = [0.27, 0.61, 0.79]
+	var ice_wall_col := Color(0.76, 0.93, 1.0)
+	var ice_crack_col := Color(0.18, 0.94, 1.0)
+	for w_idx in range(ice_wall_ts.size()):
+		var wz: float = clampf(Z_START - ice_wall_ts[w_idx] * total_length, z_min, z_max)
+		var wsp := sample_spine(wz)
+		var whw := float(wsp["half_width"])
+		var wx := float(wsp["x"])
+		var wy := sample_surface_y(wx, wz)
+		var wall_w := clampf(whw * 1.65, 5.2, 9.8)
+		var wall := LevelTerrainToys.spawn_breakable_wall(
+			_hazards_root,
+			Vector3(wx, wy, wz),
+			wall_w,
+			3.6,
+			ice_wall_col,
+			ice_crack_col,
+			_player_node
+		)
+		if is_instance_valid(wall):
+			_terrain_toys.append(wall)
+		used_obs_zs.append(wz)
+		# Preceding ED Pill (Size-Up 3rd leg!) downhill (+Z) so the player can smash straight through
+		var pill_z := wz + 9.2
+		spawn_ed_pill(pill_z, 0.0)
+		used_obs_zs.append(pill_z)
+		if w_idx == 0:
+			var sign_z := wz + 12.6
+			var ssp := sample_spine(sign_z)
+			var shw := float(ssp["half_width"])
+			spawn_sign(
+				_course_root,
+				Vector3(float(ssp["x"]) + shw - 0.9, float(ssp["y"]), sign_z),
+				"GLACIAL ICE-WALL AHEAD!\nPOP THE ED PILL & SMASH THROUGH!",
+				-18.0
+			)
+
+	# 0B. Cycle 5 Adult Technical Set-Piece: Narrow Ice-Ridge Blizzard Squeeze + Wank It + Cast-Anchor SHIFT Tip!
+	var squeeze_z: float = clampf(Z_START - 0.45 * total_length, z_min, z_max)
+	_build_ice_ridge_blizzard_squeeze(squeeze_z)
+	used_obs_zs.append(squeeze_z)
+	used_obs_zs.append(squeeze_z - 5.8)
+	var wank_z := squeeze_z + 9.2
+	spawn_wank_it(wank_z, 0.0)
+	used_obs_zs.append(wank_z)
+	var tip_z := squeeze_z + 12.6
+	var tsp := sample_spine(tip_z)
+	var thw := float(tsp["half_width"])
+	spawn_sign(
+		_course_root,
+		Vector3(float(tsp["x"]) - thw + 0.9, float(tsp["y"]), tip_z),
+		"ICE-RIDGE BLIZZARD SQUEEZE!\nGRAB WANK IT TO SHRINK!\nHOLD [SHIFT] TO ANCHOR IN GUSTS!",
+		18.0
+	)
+	# Extra upper-mountain Wank It pickup before the Death Zone gusts
+	var upper_wank_z: float = clampf(Z_START - 0.72 * total_length, z_min, z_max)
+	spawn_wank_it(upper_wank_z, 0.0)
+
+	# 0C. Cycle 5 Exhilarating Avalanche Updraft Geysers (GEYSER_BOUNCE, kind = 2) to vault past icy hazards!
+	var geyser_ts: Array[float] = [0.19, 0.36, 0.54, 0.71, 0.88]
+	for g_idx in range(geyser_ts.size()):
+		var gz_raw := Z_START - geyser_ts[g_idx] * total_length
+		var gz: float = float(place_spaced_obs_z.call(gz_raw))
+		var g_side: float = -1.0 if (g_idx % 2 == 0) else 1.0
+		var gx_off: float = g_side * rng.randf_range(0.15, 0.48) * max_x
+		spawn_themed_obstacle(gz, gx_off, _build_avalanche_updraft_visual(), {
+			"kind": 2,
+			"knock_impulse": 19.5,
+			"burst_interval": 2.6,
+			"zone_radius": 2.85,
+		})
+		if g_idx == 0:
+			var gsign_z := gz + 7.5
+			var gsp := sample_spine(gsign_z)
+			var ghw := float(gsp["half_width"])
+			spawn_sign(
+				_course_root,
+				Vector3(float(gsp["x"]) - ghw + 0.9, float(gsp["y"]), gsign_z),
+				"AVALANCHE UPDRAFT GEYSERS!\nHIT FROM DOWNHILL TO SKY-VAULT!",
+				18.0
+			)
+
 	# 1. 18 Frost Wolves chasing & latching onto the third leg with icy fangs + red spray!
 	var wolf_ts: Array[float] = progressive_ts(18, 0.05, 0.94, 1.65, 2101)
 	for idx in range(wolf_ts.size()):
@@ -1016,4 +1099,74 @@ func _build_alpine_snowplow_visual() -> Node3D:
 	for sx in [-1.0, 1.0]:
 		add_beveled_box(root, Vector3(sx * 1.58, 0.56, 0.0), Vector3(0.24, 0.92, 2.15), blade_yellow, Vector3(0.0, 0.0, sx * 16.0), 0.05, "metal")
 		add_beveled_box(root, Vector3(sx * 1.66, 0.16, 0.0), Vector3(0.15, 0.16, 2.18), steel_mat, Vector3.ZERO, 0.03, "metal")
+	return root
+
+
+func _build_ice_ridge_blizzard_squeeze(z_entry: float) -> void:
+	## Twin glacial ice-ridge pinch gates forming a tight central squeeze corridor (2.7m gap)
+	## so grabbing the preceding Wank It pickup + holding SHIFT in gusts feels rewarding.
+	var ice_wall_mat := make_mat(Color(0.54, 0.86, 0.98), 0.22, 0.14, Color(0.16, 0.72, 0.94), 0.45)
+	var ice_core_mat := make_mat(Color(0.84, 0.95, 1.0), 0.52, 0.06)
+	var aurora_trim_mat := make_mat(Color(0.24, 0.96, 0.88), 0.16, 0.18, Color(0.18, 0.94, 0.86), 1.35)
+	var gap_half := 1.35
+
+	for gate_i in range(2):
+		var gz := z_entry - float(gate_i) * 5.8
+		var sp := sample_spine(gz)
+		var cx := float(sp["x"])
+		var hw := float(sp["half_width"])
+		var wall_w := maxf(1.4, hw + 0.5 - gap_half)
+		var wall_h := 3.8
+		var wall_d := 1.85
+
+		for side: float in [-1.0, 1.0]:
+			var inner_x := cx + side * gap_half
+			var wx := inner_x + side * (wall_w * 0.5)
+			var gy := sample_surface_y(wx, gz)
+			# Solid Jolt-safe glacial ice block narrowing the trail
+			add_box(
+				_hazards_root,
+				Vector3(wx, gy + wall_h * 0.5 - 0.35, gz),
+				Vector3(wall_w, wall_h, wall_d),
+				ice_wall_mat,
+				Vector3.ZERO,
+				true
+			)
+			# High-poly visual glacier crest & aurora crystal edge beacon
+			add_fluted_column(
+				_hazards_root,
+				Vector3(inner_x + side * 0.45, gy + 2.3, gz),
+				0.58,
+				4.8,
+				ice_core_mat,
+				8,
+				Vector3(0.0, float(gate_i) * 20.0, -side * 6.0),
+				"ice"
+			)
+			add_prism(
+				_hazards_root,
+				Vector3(inner_x + side * 0.45, gy + 4.95, gz),
+				Vector3(0.95, 1.45, 0.95),
+				aurora_trim_mat
+			)
+
+
+func _build_avalanche_updraft_visual() -> Node3D:
+	## Sculpted glacial snow-vent crater with glowing cyan/aurora updraft rings & rising crystal plume.
+	var root := Node3D.new()
+	root.name = "AvalancheUpdraftGeyser"
+
+	var vent_stone := make_mat(Color(0.24, 0.32, 0.42), 0.78, 0.12)
+	var snow_rim := make_mat(Color(0.92, 0.97, 1.0), 0.80)
+	var updraft_cyan := make_mat(Color(0.26, 0.94, 1.0), 0.18, 0.10, Color(0.20, 0.92, 1.0), 1.85, 0.68)
+	var updraft_aurora := make_mat(Color(0.28, 0.98, 0.84), 0.16, 0.10, Color(0.22, 0.96, 0.82), 1.65, 0.54)
+
+	# Grounded glacial crater rim
+	add_cylinder(root, Vector3(0.0, 0.22, 0.0), 1.35, 1.75, 0.44, vent_stone)
+	add_torus(root, Vector3(0.0, 0.40, 0.0), 1.42, 0.22, snow_rim, Vector3.ZERO, "snow")
+	# Glowing vertical avalanche updraft plume + rising concentric wind rings
+	add_cylinder(root, Vector3(0.0, 1.55, 0.0), 1.15, 0.72, 2.35, updraft_cyan)
+	add_torus(root, Vector3(0.0, 0.95, 0.0), 1.25, 0.10, updraft_aurora, Vector3.ZERO, "ice")
+	add_torus(root, Vector3(0.0, 1.85, 0.0), 1.55, 0.09, updraft_cyan, Vector3.ZERO, "ice")
+	add_torus(root, Vector3(0.0, 2.65, 0.0), 1.85, 0.08, updraft_aurora, Vector3.ZERO, "ice")
 	return root

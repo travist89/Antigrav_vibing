@@ -42,7 +42,7 @@ func _build_level() -> void:
 		"pad_color": Color(0.68, 0.66, 0.62),
 		"summit_accent": Color(0.94, 0.87, 0.72),
 		"mascot_accent": Color(0.88, 0.24, 0.18),
-		"opening_sign": "SAN FRANCISCO — 35% GRADE!\nDRAG THAT LEG TO COIT TOWER!",
+		"opening_sign": "SAN FRANCISCO — 35% GRADE!\nADULT 3RD LEG: LMB SWING, CAST-VAULT & Q/E ROLL!",
 		"mascot_name": "Sourdough Sam",
 		"mascot_bubble_height": 3.0,
 		"milestones": [
@@ -907,6 +907,8 @@ func _build_distant_skyline(
 
 
 func _populate_level_hazards(_parent: Node3D) -> void:
+	_build_adult_set_pieces()
+
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1501
 	var max_x := maxf(1.5, path_half_width - 1.3)
@@ -1129,4 +1131,159 @@ func _build_steam_manhole_visual() -> Node3D:
 	add_sphere(root, Vector3(-0.22, 1.55, 0.12), 0.52, steam_mat)
 	add_sphere(root, Vector3(0.24, 1.80, -0.10), 0.48, steam_mat)
 	add_sphere(root, Vector3(0.0, 2.05, 0.04), 0.58, steam_mat)
+	return root
+
+
+func _build_adult_set_pieces() -> void:
+	# 1. Early Adult 3rd-Leg Tutorial Signs (Cast-Vault, LMB Swing, Q/E Roll)
+	var tut_signs: Array[Dictionary] = [
+		{
+			"t": 0.035,
+			"side": -1.0,
+			"text": "ADULT 3RD LEG UNLOCKED!\nHOLD LMB + DRAG TO SWING & CAST-VAULT!",
+		},
+		{
+			"t": 0.085,
+			"side": 1.0,
+			"text": "STEEP HILL PRO TIP:\nTAP Q / E TO ROLL & BRACE ON LEDGES!",
+		},
+	]
+	for ts in tut_signs:
+		var tz: float = Z_START - float(ts["t"]) * total_length
+		var tsp: Dictionary = sample_spine(tz)
+		var thw: float = float(tsp["half_width"])
+		var side_f: float = float(ts["side"])
+		var sx: float = float(tsp["x"]) + side_f * (thw - 1.15)
+		var sy: float = sample_surface_y(sx, tz)
+		spawn_sign(_course_root, Vector3(sx, sy, tz), str(ts["text"]), -side_f * 18.0)
+
+	# 2. Chariot Express Lane (t = 0.21..0.275) — glowing uphill tailwind boost lane!
+	var exp_sign_z: float = Z_START - 0.205 * total_length
+	var exp_sign_sp: Dictionary = sample_spine(exp_sign_z)
+	var exp_sign_x: float = float(exp_sign_sp["x"]) + (float(exp_sign_sp["half_width"]) - 1.15)
+	spawn_sign(
+		_course_root,
+		Vector3(exp_sign_x, sample_surface_y(exp_sign_x, exp_sign_z), exp_sign_z),
+		"CHARIOT EXPRESS LANE!\nLOAD WHEELBARROW & RIDE THE BAY TAILWIND!",
+		-18.0
+	)
+
+	var lane_gold := make_mat(Color(1.0, 0.80, 0.20), 0.30, 0.20, Color(1.0, 0.76, 0.16), 1.35)
+	var lane_cyan := make_mat(Color(0.32, 0.90, 1.0), 0.25, 0.10, Color(0.28, 0.88, 1.0), 1.45)
+	for step_i in range(7):
+		var lt: float = lerpf(0.212, 0.276, float(step_i) / 6.0)
+		var lz: float = Z_START - lt * total_length
+		var lsp: Dictionary = sample_spine(lz)
+		var lcx: float = float(lsp["x"])
+		var slope_deg: float = rad_to_deg(float(lsp["slope_rad"]))
+		var fwd: Vector3 = lsp["forward"] as Vector3
+		var yaw_deg: float = rad_to_deg(atan2(-fwd.x, -fwd.z))
+		var rot_v := Vector3(slope_deg, yaw_deg, 0.0)
+		# Flat glowing lane boundary rails & forward chevrons (zero collision)
+		for edge_x: float in [-2.0, 2.0]:
+			var ex: float = lcx + edge_x
+			var ey: float = sample_surface_y(ex, lz) + 0.04
+			add_box(_course_root, Vector3(ex, ey, lz), Vector3(0.18, 0.04, 4.4), lane_gold, rot_v, false)
+		var cy_mid: float = sample_surface_y(lcx, lz) + 0.05
+		add_box(_course_root, Vector3(lcx - 0.55, cy_mid, lz), Vector3(0.22, 0.04, 1.55), lane_cyan, Vector3(slope_deg, yaw_deg + 32.0, 0.0), false)
+		add_box(_course_root, Vector3(lcx + 0.55, cy_mid, lz), Vector3(0.22, 0.04, 1.55), lane_cyan, Vector3(slope_deg, yaw_deg - 32.0, 0.0), false)
+
+	for boost_t: float in [0.220, 0.246, 0.270]:
+		var bz: float = Z_START - boost_t * total_length
+		spawn_themed_obstacle(bz, 0.0, _build_bay_tailwind_visual(), {
+			"kind": 3,
+			"speed": 1.6,
+			"push_direction": Vector3(0.0, 0.20, -1.0),
+			"push_force": 76.0,
+			"zone_radius": 3.3,
+			"no_difficulty_scale": true,
+			"bypass_rules": true,
+		})
+
+	# 3. Narrow Cable-Car Squeeze Alley (t = 0.43..0.455) preceded by glowing Wank It pickup + funny sign
+	var wank_z: float = Z_START - 0.430 * total_length
+	spawn_wank_it(wank_z, 0.0)
+	var wank_sp: Dictionary = sample_spine(wank_z)
+	var wank_sign_x: float = float(wank_sp["x"]) - (float(wank_sp["half_width"]) - 1.15)
+	spawn_sign(
+		_course_root,
+		Vector3(wank_sign_x, sample_surface_y(wank_sign_x, wank_z + 1.4), wank_z + 1.4),
+		"CABLE-CAR SQUEEZE ALLEY!\nGRAB 'WANK IT' TO SHRINK YOUR 3RD LEG!",
+		18.0
+	)
+	_build_cable_car_squeeze_alley(Z_START - 0.452 * total_length)
+
+	# 4. Cracked Brick Roadblock (t = 0.612..0.634) preceded by glowing ED Pill pickup + funny sign
+	var pill_z: float = Z_START - 0.612 * total_length
+	spawn_ed_pill(pill_z, 0.0)
+	var pill_sp: Dictionary = sample_spine(pill_z)
+	var pill_sign_x: float = float(pill_sp["x"]) + (float(pill_sp["half_width"]) - 1.15)
+	spawn_sign(
+		_course_root,
+		Vector3(pill_sign_x, sample_surface_y(pill_sign_x, pill_z + 1.4), pill_z + 1.4),
+		"CRACKED BRICK ROADBLOCK!\nPOP THE ED PILL & SMASH STRAIGHT THROUGH!",
+		-18.0
+	)
+	var wall_z: float = Z_START - 0.634 * total_length
+	var wall_sp: Dictionary = sample_spine(wall_z)
+	var wall_x: float = float(wall_sp["x"])
+	var wall_y: float = sample_surface_y(wall_x, wall_z)
+	var wall_w: float = float(wall_sp["half_width"]) * 1.85
+	var brick_wall := LevelTerrainToys.spawn_breakable_wall(
+		_hazards_root,
+		Vector3(wall_x, wall_y, wall_z),
+		wall_w,
+		3.9,
+		Color(0.66, 0.28, 0.20),
+		Color(1.0, 0.72, 0.22),
+		_player_node
+	)
+	if is_instance_valid(brick_wall):
+		_terrain_toys.append(brick_wall)
+
+
+func _build_cable_car_squeeze_alley(alley_z: float) -> void:
+	var sp: Dictionary = sample_spine(alley_z)
+	var cx: float = float(sp["x"])
+	var hw: float = float(sp["half_width"])
+	var slope_deg: float = rad_to_deg(float(sp["slope_rad"]))
+	var fwd: Vector3 = sp["forward"] as Vector3
+	var yaw_deg: float = rad_to_deg(atan2(-fwd.x, -fwd.z))
+
+	var trolley_red := make_mat(Color(0.82, 0.16, 0.14), 0.36, 0.22)
+	var cream_trim := make_mat(Color(0.95, 0.91, 0.82), 0.65)
+	var gold_stripe := make_mat(Color(0.96, 0.78, 0.22), 0.26, 0.75, Color(1.0, 0.80, 0.22), 0.35)
+	var hazard_amber := make_mat(Color(1.0, 0.68, 0.14), 0.32, 0.15, Color(1.0, 0.62, 0.10), 0.95)
+
+	# Leave a tight 3.2m central gap (half_gap = 1.6m) between two grounded cable-car barricades
+	var half_gap: float = 1.60
+	var bar_w: float = maxf(2.2, hw - half_gap + 0.65)
+	var bar_h: float = 3.10
+	var bar_len: float = 6.20
+	var rot_v := Vector3(slope_deg, yaw_deg, 0.0)
+
+	for side_i in [-1, 1]:
+		var s_f: float = float(side_i)
+		var bx: float = cx + s_f * (half_gap + bar_w * 0.5)
+		var by: float = sample_surface_y(bx, alley_z)
+		# Solid cable-car hull collider
+		add_box(_course_root, Vector3(bx, by + bar_h * 0.5 - 0.15, alley_z), Vector3(bar_w, bar_h, bar_len), trolley_red, rot_v, true)
+		# Cream roof & gold belt trim (non-colliding visual polish)
+		add_box(_course_root, Vector3(bx, by + bar_h + 0.05, alley_z), Vector3(bar_w + 0.25, 0.26, bar_len + 0.35), cream_trim, rot_v, false)
+		add_box(_course_root, Vector3(bx, by + 1.35, alley_z), Vector3(bar_w + 0.12, 0.18, bar_len + 0.12), gold_stripe, rot_v, false)
+		# Glowing amber clearance markers on the downhill entry face
+		var marker_x: float = cx + s_f * (half_gap + 0.22)
+		var marker_z: float = alley_z + bar_len * 0.5 + 0.08
+		var marker_y: float = sample_surface_y(marker_x, marker_z) + 1.55
+		add_sphere(_course_root, Vector3(marker_x, marker_y, marker_z), 0.22, hazard_amber)
+
+
+func _build_bay_tailwind_visual() -> Node3D:
+	var root := Node3D.new()
+	root.name = "BayTailwindStream"
+	var breeze_mat := make_mat(Color(0.36, 0.92, 1.0), 0.22, 0.0, Color(0.32, 0.88, 1.0), 1.45, 0.42)
+	var gold_ring := make_mat(Color(1.0, 0.84, 0.28), 0.24, 0.55, Color(1.0, 0.78, 0.22), 1.25, 0.58)
+	add_torus(root, Vector3(0.0, 0.28, 0.0), 2.25, 0.07, gold_ring, Vector3.ZERO, "metal")
+	add_torus(root, Vector3(0.0, 0.95, 0.0), 1.75, 0.055, breeze_mat, Vector3(8.0, 0.0, 0.0), "emissive")
+	add_torus(root, Vector3(0.0, 1.60, 0.0), 1.25, 0.05, breeze_mat, Vector3(-8.0, 0.0, 0.0), "emissive")
 	return root

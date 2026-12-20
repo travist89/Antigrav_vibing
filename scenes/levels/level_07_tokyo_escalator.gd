@@ -840,6 +840,104 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 	var x_max := maxf(1.5, path_half_width - 1.3)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7007
+	var z_min := Z_START - 0.945 * total_length
+	var z_max := Z_START - 0.045 * total_length
+
+	var placed_obstacle_zs: Array[float] = []
+	var conveyor_zs: Array[float] = []
+	var upper_obstacle_anchors: Array[Dictionary] = []
+
+	# 0A. Cycle 5 Tokyo Set-Pieces: Cracked Neon Security Shutters (breakable walls) + ED Pill pickups!
+	var shutter_ts: Array[float] = [0.22, 0.56, 0.80]
+	var shutter_steel := Color(0.20, 0.24, 0.36)
+	for s_idx in range(shutter_ts.size()):
+		var wz: float = clampf(Z_START - shutter_ts[s_idx] * total_length, z_min, z_max)
+		var wsp := sample_spine(wz)
+		var whw := float(wsp["half_width"])
+		var wx := float(wsp["x"])
+		var wy := sample_surface_y(wx, wz)
+		var crack_col := Color(1.0, 0.16, 0.72) if (s_idx % 2 == 0) else Color(0.12, 0.96, 1.0)
+		var wall := LevelTerrainToys.spawn_breakable_wall(
+			_hazards_root,
+			Vector3(wx, wy, wz),
+			clampf(whw * 1.60, 5.2, 9.6),
+			3.6,
+			shutter_steel,
+			crack_col,
+			_player_node
+		)
+		if is_instance_valid(wall):
+			_terrain_toys.append(wall)
+		placed_obstacle_zs.append(wz)
+		var pill_z := wz + 9.0
+		spawn_ed_pill(pill_z, 0.0)
+		placed_obstacle_zs.append(pill_z)
+		if s_idx == 0:
+			var ssign_z := wz + 12.2
+			var ssp := sample_spine(ssign_z)
+			var shw := float(ssp["half_width"])
+			spawn_sign(
+				_course_root,
+				Vector3(float(ssp["x"]) + shw - 0.85, float(ssp["y"]), ssign_z),
+				"CRACKED SECURITY SHUTTER!\nPOP THE ED PILL & SMASH THE NEON GATE!",
+				-18.0
+			)
+
+	# 0B. Cycle 5 Tokyo Set-Piece: Tight Neon Vending-Alley Squeeze + Wank It pickup + Punchy Signage!
+	var alley_z: float = clampf(Z_START - 0.37 * total_length, z_min, z_max)
+	_build_neon_vending_alley_squeeze(alley_z)
+	placed_obstacle_zs.append(alley_z)
+	placed_obstacle_zs.append(alley_z - 5.6)
+	var wank_z := alley_z + 9.0
+	spawn_wank_it(wank_z, 0.0)
+	placed_obstacle_zs.append(wank_z)
+	var alley_sign_z := alley_z + 12.2
+	var asp := sample_spine(alley_sign_z)
+	var ahw := float(asp["half_width"])
+	spawn_sign(
+		_course_root,
+		Vector3(float(asp["x"]) - ahw + 0.85, float(asp["y"]), alley_sign_z),
+		"NEON VENDING-ALLEY SQUEEZE!\nGRAB WANK IT TO SHRINK & SLIP THROUGH!",
+		18.0
+	)
+	# Extra upper Shibuya Wank It pickup + SHIFT anchor tip sign before the final arcade blitz
+	var upper_wank_z: float = clampf(Z_START - 0.72 * total_length, z_min, z_max)
+	spawn_wank_it(upper_wank_z, 0.0)
+	var rush_sign_z := upper_wank_z + 4.5
+	var rsp := sample_spine(rush_sign_z)
+	var rhw := float(rsp["half_width"])
+	spawn_sign(
+		_course_root,
+		Vector3(float(rsp["x"]) + rhw - 0.85, float(rsp["y"]), rush_sign_z),
+		"SHIBUYA OVERDRIVE!\nHOLD [SHIFT] TO ANCHOR ON REVERSE BELTS!",
+		-18.0
+	)
+
+	# 0C. Cycle 5 Turbo Up-Escalator Tailwind Lanes (WIND_CONVEYOR kind = 3 pushing uphill -Z!)
+	var turbo_ts: Array[float] = [0.12, 0.28, 0.46, 0.64, 0.82]
+	for t_idx in range(turbo_ts.size()):
+		var tz := _resolve_spaced_z(Z_START - turbo_ts[t_idx] * total_length, placed_obstacle_zs, 6.5, conveyor_zs, 14.0)
+		placed_obstacle_zs.append(tz)
+		conveyor_zs.append(tz)
+		var t_side := 1.0 if (t_idx % 2 == 0) else -1.0
+		var tx_off := t_side * rng.randf_range(x_max * 0.12, x_max * 0.42)
+		spawn_themed_obstacle(tz, tx_off, _create_turbo_escalator_lane_visual(t_idx), {
+			"kind": 3,
+			"speed": 2.6,
+			"zone_radius": 2.95,
+			"push_direction": Vector3(0.0, 0.0, -1.0),
+			"push_force": 76.0,
+		})
+		if t_idx == 0:
+			var tsign_z := tz + 7.2
+			var tsp := sample_spine(tsign_z)
+			var thw := float(tsp["half_width"])
+			spawn_sign(
+				_course_root,
+				Vector3(float(tsp["x"]) - thw + 0.85, float(tsp["y"]), tsign_z),
+				"TURBO UP-ESCALATOR LANE!\nRIDE THE GREEN NEON CHEVRONS UPHILL!",
+				18.0
+			)
 
 	# 1. 18 Rogue Cyber-Cats / Glitch Roombas (BITER, progressively denser toward the summit)
 	var biter_ts := progressive_ts(18, 0.05, 0.94, 1.65, 7011)
@@ -870,10 +968,6 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 			"knockback_impulse": 20.5,
 			"hit_radius": 1.55,
 		})
-
-	var placed_obstacle_zs: Array[float] = []
-	var conveyor_zs: Array[float] = []
-	var upper_obstacle_anchors: Array[Dictionary] = []
 
 	# 3. 12 Sliding Neon Subway Turnstiles (MOVING_CROSSER, kind = 1)
 	var crosser_ts := progressive_ts(12, 0.07, 0.93, 1.7, 7033)
@@ -1036,4 +1130,88 @@ func _create_reverse_conveyor_visual(idx: int) -> Node3D:
 	for cz: float in [-1.35, 0.0, 1.35]:
 		add_beveled_box(root, Vector3(-0.48, 0.14, cz - 0.22), Vector3(1.15, 0.06, 0.22), neon_cyan, Vector3(0.0, 32.0, 0.0), 0.02, "neon")
 		add_beveled_box(root, Vector3(0.48, 0.14, cz - 0.22), Vector3(1.15, 0.06, 0.22), neon_cyan, Vector3(0.0, -32.0, 0.0), 0.02, "neon")
+	return root
+
+
+func _build_neon_vending_alley_squeeze(z_entry: float) -> void:
+	## Tight cyberpunk Tokyo vending-machine alley (2.7m center gap) flanking both sides of the
+	## escalator, rewarding players who grab the preceding Wank It pickup to shrink their 3rd leg!
+	var steel_mat := make_mat(Color(0.14, 0.16, 0.24), 0.36, 0.78)
+	var vm_red := make_mat(Color(0.88, 0.14, 0.24), 0.32, 0.48)
+	var vm_blue := make_mat(Color(0.14, 0.42, 0.92), 0.32, 0.48)
+	var neon_pink := make_mat(Color(1.0, 0.18, 0.70), 0.16, 0.20, Color(1.0, 0.14, 0.66), 2.0)
+	var neon_cyan := make_mat(Color(0.12, 0.96, 1.0), 0.16, 0.20, Color(0.08, 0.92, 1.0), 2.0)
+	var neon_gold := make_mat(Color(1.0, 0.80, 0.14), 0.18, 0.15, Color(1.0, 0.74, 0.08), 1.75)
+	var gap_half := 1.35
+
+	for gate_i in range(2):
+		var gz := z_entry - float(gate_i) * 5.6
+		var sp := sample_spine(gz)
+		var cx := float(sp["x"])
+		var hw := float(sp["half_width"])
+		var wall_w := maxf(1.4, hw + 0.5 - gap_half)
+		var wall_h := 3.4
+		var wall_d := 2.1
+
+		for side: float in [-1.0, 1.0]:
+			var inner_x := cx + side * gap_half
+			var wx := inner_x + side * (wall_w * 0.5)
+			var gy := sample_surface_y(wx, gz)
+			var body_mat: StandardMaterial3D = vm_red if ((gate_i + (0 if side < 0.0 else 1)) % 2 == 0) else vm_blue
+			var trim_mat: StandardMaterial3D = neon_pink if side < 0.0 else neon_cyan
+
+			# Solid Jolt-safe vending-machine bank narrowing the lane
+			add_box(
+				_hazards_root,
+				Vector3(wx, gy + wall_h * 0.5 - 0.30, gz),
+				Vector3(wall_w, wall_h, wall_d),
+				body_mat,
+				Vector3.ZERO,
+				true
+			)
+			# Glowing inner alley display face & cyberpunk neon trim
+			add_beveled_box(
+				_hazards_root,
+				Vector3(inner_x + side * 0.08, gy + 1.85, gz),
+				Vector3(0.14, 1.65, 1.65),
+				trim_mat,
+				Vector3.ZERO,
+				0.03,
+				"neon"
+			)
+			add_beveled_box(
+				_hazards_root,
+				Vector3(inner_x + side * 0.18, gy + wall_h - 0.15, gz),
+				Vector3(0.32, 0.24, wall_d + 0.12),
+				neon_gold,
+				Vector3.ZERO,
+				0.04,
+				"neon"
+			)
+			add_beveled_box(
+				_hazards_root,
+				Vector3(wx, gy + wall_h + 0.22, gz),
+				Vector3(wall_w + 0.15, 0.32, wall_d + 0.15),
+				steel_mat,
+				Vector3.ZERO,
+				0.06,
+				"metal"
+			)
+
+
+func _create_turbo_escalator_lane_visual(idx: int) -> Node3D:
+	## Electric emerald-green & cyan Turbo Up-Escalator Tailwind pad with bold uphill (-Z) chevrons!
+	var root := Node3D.new()
+	root.name = "TurboUpEscalatorLane_%d" % idx
+	var dark_deck := make_mat(Color(0.08, 0.14, 0.18), 0.36, 0.78)
+	var turbo_green := make_mat(Color(0.14, 1.0, 0.48), 0.14, 0.20, Color(0.10, 0.98, 0.44), 2.2)
+	var neon_cyan := make_mat(Color(0.12, 0.96, 1.0), 0.14, 0.20, Color(0.08, 0.92, 1.0), 1.9)
+
+	add_cylinder(root, Vector3(0.0, 0.06, 0.0), 2.85, 2.95, 0.12, dark_deck)
+	add_torus(root, Vector3(0.0, 0.12, 0.0), 2.96, 0.09, turbo_green, Vector3.ZERO, "neon")
+	add_torus(root, Vector3(0.0, 0.16, 0.0), 2.35, 0.05, neon_cyan, Vector3.ZERO, "neon")
+	# Uphill-pointing (-Z) glowing emerald speed chevrons
+	for cz: float in [-1.45, 0.0, 1.45]:
+		add_beveled_box(root, Vector3(-0.52, 0.15, cz + 0.22), Vector3(1.22, 0.06, 0.24), turbo_green, Vector3(0.0, -32.0, 0.0), 0.02, "neon")
+		add_beveled_box(root, Vector3(0.52, 0.15, cz + 0.22), Vector3(1.22, 0.06, 0.24), turbo_green, Vector3(0.0, 32.0, 0.0), 0.02, "neon")
 	return root

@@ -701,6 +701,88 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 	var x_max := maxf(1.5, path_half_width - 1.3)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 9009
+	var placed_obstacle_zs: Array[float] = []
+	var upper_obstacle_anchors: Array[Dictionary] = []
+
+	# --- Cycle 5 Act III (OLD-AGE) Martian Crater Gauntlet Set-Pieces ---
+	# A. 3 Pressurized Airlock Bulkheads (Martian steel/orange) paired with ED Pill sprints
+	var bulkhead_specs: Array[Dictionary] = [
+		{"t": 0.11, "pill_dz": 11.0, "pill_ox": 0.0, "h": 3.9, "w_mult": 1.84, "sign": "PRESSURIZED AIRLOCK BULKHEAD!\nPOP AN ED PILL & SPRINT-SMASH!"},
+		{"t": 0.44, "pill_dz": 12.5, "pill_ox": -1.4, "h": 4.1, "w_mult": 1.86, "sign": "AIRLOCK SECTOR 4!\nED PILL SPRINT TO BREACH!"},
+		{"t": 0.79, "pill_dz": 12.5, "pill_ox": 1.4, "h": 4.2, "w_mult": 1.88, "sign": "CALDERA PRESSURE BULKHEAD!\nFULL-SPEED LEG BREACH!"},
+	]
+	var martian_steel_col := Color(0.32, 0.36, 0.42)
+	var martian_orange_crack := Color(1.0, 0.46, 0.12)
+	for b_idx in range(bulkhead_specs.size()):
+		var spec: Dictionary = bulkhead_specs[b_idx]
+		var wz := Z_START - float(spec["t"]) * total_length
+		var wsp := sample_spine(wz)
+		var whw := float(wsp["half_width"])
+		var wcx := float(wsp["x"])
+		var wcy := sample_surface_y(wcx, wz)
+		var wall := LevelTerrainToys.spawn_breakable_wall(
+			_hazards_root,
+			Vector3(wcx, wcy, wz),
+			whw * float(spec["w_mult"]),
+			float(spec["h"]),
+			martian_steel_col,
+			martian_orange_crack,
+			_player_node
+		)
+		if is_instance_valid(wall):
+			_terrain_toys.append(wall)
+		placed_obstacle_zs.append(wz)
+		# ED Pill positioned ahead for a full-momentum low-gravity Martian sprint-smash
+		var pill_z := wz + float(spec["pill_dz"])
+		spawn_ed_pill(pill_z, float(spec["pill_ox"]), 1.80, 18.0)
+		placed_obstacle_zs.append(pill_z)
+		var sign_z := pill_z + 4.5
+		var ssp := sample_spine(sign_z)
+		var sign_side := 1.0 if (b_idx % 2 == 0) else -1.0
+		var sign_x := float(ssp["x"]) + sign_side * (float(ssp["half_width"]) - 0.8)
+		spawn_sign(_props_root, Vector3(sign_x, sample_surface_y(sign_x, sign_z), sign_z), str(spec["sign"]), -sign_side * 22.0)
+
+	# B. Dust-Devil Thermal Vault Chain (low-gravity updraft bounce chains!)
+	var chain_ts: Array[float] = [0.23, 0.252, 0.274, 0.296, 0.56, 0.585]
+	var chain_start_z := Z_START - 0.23 * total_length
+	spawn_ed_pill(chain_start_z + 9.5, 0.0, 1.76, 18.0)
+	placed_obstacle_zs.append(chain_start_z + 9.5)
+	var chain_sign_z := chain_start_z + 14.0
+	var csp := sample_spine(chain_sign_z)
+	var cx_sign := float(csp["x"]) - (float(csp["half_width"]) - 0.8)
+	spawn_sign(
+		_props_root,
+		Vector3(cx_sign, sample_surface_y(cx_sign, chain_sign_z), chain_sign_z),
+		"DUST-DEVIL THERMAL VAULT!\nRIDE THE LOW-G UPDRAFT CHAIN!",
+		22.0
+	)
+	for c_idx in range(chain_ts.size()):
+		var cz := Z_START - chain_ts[c_idx] * total_length
+		placed_obstacle_zs.append(cz)
+		var c_ox := (-1.1 if (c_idx % 2 == 0) else 1.1) if c_idx < 4 else 0.0
+		spawn_themed_obstacle(cz, c_ox, _create_thermal_vault_visual(c_idx), {
+			"kind": 2,
+			"burst_interval": 2.25,
+			"zone_radius": 2.8,
+			"knock_impulse": 27.5 + float(c_idx % 3) * 1.5,
+			"no_difficulty_scale": true,
+		})
+
+	# C. Narrow Canyon Rover Squeeze (t = 0.63) preceded by a Wank It pickup!
+	var squeeze_z := Z_START - 0.63 * total_length
+	var wank_z := squeeze_z + 13.5
+	spawn_wank_it(wank_z, 0.0, 0.46, 16.0)
+	placed_obstacle_zs.append(wank_z)
+	var sq_sign_z := wank_z + 4.5
+	var sq_sp := sample_spine(sq_sign_z)
+	var sq_sign_x := float(sq_sp["x"]) + (float(sq_sp["half_width"]) - 0.8)
+	spawn_sign(
+		_props_root,
+		Vector3(sq_sign_x, sample_surface_y(sq_sign_x, sq_sign_z), sq_sign_z),
+		"CANYON ROVER SQUEEZE!\nWANK IT TO SHRINK PAST THE WRECKAGE!",
+		-22.0
+	)
+	_build_canyon_rover_squeeze(_hazards_root, squeeze_z, placed_obstacle_zs)
 
 	# 1. 18 Martian Dust-Spiders (skitter, latch & spray red liquid, progressively denser!)
 	var spider_ts := progressive_ts(18, 0.05, 0.94, 1.65, 9011)
@@ -732,9 +814,6 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 			"hit_radius": 1.55,
 			"cooldown": 2.4,
 		})
-
-	var placed_obstacle_zs: Array[float] = []
-	var upper_obstacle_anchors: Array[Dictionary] = []
 
 	# 3. 12 Swirling Martian Dust Devils (WIND_CONVEYOR, kind = 3) shoving climbers sideways!
 	var devil_ts := progressive_ts(12, 0.07, 0.93, 1.7, 9033)
@@ -787,6 +866,116 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 			"hit_radius": 0.95,
 		})
 		guard_count += 1
+
+	# 6. Escalating Martian Patrol Pressure near the Caldera Rim (t = 0.86..0.94)
+	spawn_ed_pill(Z_START - 0.87 * total_length, 0.0, 1.82, 18.0)
+	var rim_rover_ts: Array[float] = [0.875, 0.905, 0.935]
+	for r_idx in range(rim_rover_ts.size()):
+		var rz := Z_START - rim_rover_ts[r_idx] * total_length
+		var r_side := 1.0 if (r_idx % 2 == 0) else -1.0
+		spawn_themed_patrol(rz, r_side * x_max * 0.45, _create_rogue_rover_visual(), {
+			"name": "Caldera Rim Rover",
+			"patrol_radius": 5.0,
+			"move_speed": 3.8 + float(r_idx) * 0.32,
+			"knockback_impulse": 24.5,
+			"hit_radius": 1.6,
+			"cooldown": 1.85,
+		})
+	var rim_spider_ts: Array[float] = [0.89, 0.925]
+	for s_idx in range(rim_spider_ts.size()):
+		var sz := Z_START - rim_spider_ts[s_idx] * total_length
+		var s_side := -1.0 if (s_idx % 2 == 0) else 1.0
+		spawn_themed_biter(sz, s_side * x_max * 0.65, _create_martian_spider_visual(), {
+			"name": "Caldera Dust-Spider",
+			"patrol_radius": 4.2,
+			"move_speed": 4.6,
+			"detect_radius": 8.8,
+			"latch_duration": 1.9,
+			"tug_force": 40.0,
+			"hit_radius": 0.95,
+		})
+
+
+func _build_canyon_rover_squeeze(parent: Node3D, center_z: float, placed_zs: Array[float]) -> void:
+	var squeeze_root := Node3D.new()
+	squeeze_root.name = "CanyonRoverSqueeze"
+	parent.add_child(squeeze_root)
+
+	var rust_rock_mat := make_mat(Color(0.50, 0.20, 0.12), 0.92, 0.03)
+	var steel_mat := make_mat(Color(0.34, 0.38, 0.44), 0.44, 0.68)
+	var orange_mat := make_mat(Color(0.95, 0.42, 0.14), 0.40, 0.12)
+	var gold_foil_mat := make_mat(Color(0.92, 0.72, 0.22), 0.30, 0.76)
+	var beacon_mat := make_mat(Color(1.0, 0.32, 0.14), 0.16, 0.10, Color(1.0, 0.28, 0.10), 2.4)
+
+	# 3 staggered pinch gates of craggy Martian rock spurs & wrecked rover chassis
+	var gate_specs: Array[Dictionary] = [
+		{"dz": 6.0, "slot_x": 0.80, "gap_hw": 1.76},
+		{"dz": 0.0, "slot_x": -0.85, "gap_hw": 1.68},
+		{"dz": -6.0, "slot_x": 0.75, "gap_hw": 1.74},
+	]
+	var block_hw := 0.95
+	for g_idx in range(gate_specs.size()):
+		var g: Dictionary = gate_specs[g_idx]
+		var gz := center_z + float(g["dz"])
+		placed_zs.append(gz)
+		var gsp := sample_spine(gz)
+		var gcx := float(gsp["x"])
+		var ghw := float(gsp["half_width"])
+		var slot_x := float(g["slot_x"])
+		var gap_hw := float(g["gap_hw"])
+
+		var offsets: Array[float] = [
+			clampf(slot_x - gap_hw - block_hw, -ghw + 0.7, ghw - 0.7),
+			clampf(slot_x + gap_hw + block_hw, -ghw + 0.7, ghw - 0.7),
+		]
+		for side_idx in range(offsets.size()):
+			var wx := gcx + offsets[side_idx]
+			var wy := sample_surface_y(wx, gz) - 0.15
+			var pos := Vector3(wx, wy, gz)
+			var is_rover_wreck := ((g_idx + side_idx) % 2 == 0)
+			if is_rover_wreck:
+				# Tilted wrecked Martian rover hull blocking the canyon shoulder
+				var yaw := 18.0 if (side_idx == 0) else -22.0
+				add_beveled_box(squeeze_root, pos + Vector3(0.0, 1.05, 0.0), Vector3(1.85, 1.8, 2.2), gold_foil_mat, Vector3(6.0, yaw, -8.0 if side_idx == 0 else 8.0), 0.14, "metal")
+				add_beveled_box(squeeze_root, pos + Vector3(0.0, 2.05, 0.0), Vector3(1.65, 0.32, 1.9), steel_mat, Vector3(6.0, yaw, -8.0 if side_idx == 0 else 8.0), 0.06, "metal")
+				add_torus(squeeze_root, pos + Vector3(0.0, 2.38, 0.0), 0.52, 0.09, orange_mat, Vector3.ZERO, "metal")
+				add_sphere(squeeze_root, pos + Vector3(0.0, 2.68, 0.0), 0.22, beacon_mat)
+			else:
+				# Craggy red-rock Martian canyon pinch spire
+				add_sculpted_rock(squeeze_root, pos + Vector3(0.0, 1.55, 0.0), 1.45, rust_rock_mat, 90 + g_idx * 4 + side_idx, Vector3(0.95, 1.55, 1.05), Vector3(0.0, float(g_idx * 47), 0.0), "rock")
+				add_torus(squeeze_root, pos + Vector3(0.0, 2.85, 0.0), 0.62, 0.10, orange_mat, Vector3.ZERO, "metal")
+
+			# Solid Jolt-safe StaticBody3D collider enforcing the narrow squeeze!
+			var body := StaticBody3D.new()
+			body.name = "CanyonSqueezeCollider_%d_%d" % [g_idx, side_idx]
+			body.collision_layer = 1
+			body.collision_mask = 0
+			body.position = pos + Vector3(0.0, 1.6, 0.0)
+			var cs := CollisionShape3D.new()
+			var box := BoxShape3D.new()
+			box.size = Vector3(block_hw * 2.0, 3.2, 2.1)
+			cs.shape = box
+			body.add_child(cs)
+			squeeze_root.add_child(body)
+
+
+func _create_thermal_vault_visual(idx: int) -> Node3D:
+	var root := Node3D.new()
+	root.name = "DustDevilThermalVault_%d" % idx
+	var crater_mat := make_mat(Color(0.42, 0.16, 0.10), 0.92, 0.04)
+	var steel_mat := make_mat(Color(0.38, 0.42, 0.48), 0.36, 0.72)
+	var thermal_mat := make_mat(Color(1.0, 0.56, 0.18), 0.18, 0.05, Color(1.0, 0.46, 0.10), 2.3, 0.56)
+	var core_mat := make_mat(Color(0.40, 0.94, 1.0), 0.14, 0.05, Color(0.28, 0.90, 1.0), 2.6, 0.62)
+
+	# Grounded Martian thermal vent ring + ascending orange-cyan dust-devil updraft rings
+	add_sculpted_rock(root, Vector3(0.0, 0.12, 0.0), 1.45, crater_mat, 30 + idx, Vector3(1.18, 0.34, 1.18), Vector3.ZERO, "rock")
+	add_torus(root, Vector3(0.0, 0.42, 0.0), 1.12, 0.15, steel_mat, Vector3.ZERO, "metal")
+	add_cylinder(root, Vector3(0.0, 1.8, 0.0), 1.12, 0.56, 2.8, thermal_mat)
+	add_cylinder(root, Vector3(0.0, 1.7, 0.0), 0.52, 0.32, 2.6, core_mat)
+	add_torus(root, Vector3(0.0, 1.15, 0.0), 1.18, 0.10, thermal_mat, Vector3(8.0, 0.0, 0.0), "energy")
+	add_torus(root, Vector3(0.0, 2.15, 0.0), 1.42, 0.11, core_mat, Vector3(-7.0, 0.0, 5.0), "energy")
+	add_torus(root, Vector3(0.0, 3.05, 0.0), 1.65, 0.09, thermal_mat, Vector3(6.0, 0.0, -6.0), "energy")
+	return root
 
 
 func _create_martian_spider_visual() -> Node3D:

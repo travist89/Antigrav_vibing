@@ -852,6 +852,9 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 6006
 
+	# 0. Fortress rampart set pieces: 2 Cracked Fortress Gates (+ ED Pills), Battlement Squeeze (+ Wank It), & Upper Gauntlet
+	_build_fortress_set_pieces(stone_mat, crimson_mat, gold_mat, jade_mat, clay_mat, armor_mat, bronze_mat, wood_dark_mat)
+
 	# 1. 18 Jade Foo-Pups (biters progressively denser toward the summit)
 	var foo_ts := progressive_ts(18, 0.05, 0.94, 1.65, 6011)
 	for i in range(foo_ts.size()):
@@ -1026,3 +1029,154 @@ func _create_war_drum_crosser_visual(
 	add_torus(root, Vector3(-0.74, 1.55, 0.0), 0.93, 0.08, gold_mat, Vector3(0.0, 0.0, 90.0), "metal")
 	add_torus(root, Vector3(0.74, 1.55, 0.0), 0.93, 0.08, gold_mat, Vector3(0.0, 0.0, 90.0), "metal")
 	return root
+
+
+func _build_fortress_set_pieces(
+	stone_mat: Material,
+	crimson_mat: Material,
+	gold_mat: Material,
+	jade_mat: Material,
+	clay_mat: Material,
+	armor_mat: Material,
+	bronze_mat: Material,
+	wood_dark_mat: Material
+) -> void:
+	# 1. Two Themed Cracked Fortress Gates preceded by glowing ED Pill pickups + signs
+	var fortress_gates: Array[Dictionary] = [
+		{
+			"pill_t": 0.225,
+			"wall_t": 0.246,
+			"sign_side": 1.0,
+			"sign_text": "CRACKED FORTRESS GATE AHEAD!\nPOP THE ED PILL & SMASH THE WALL!",
+			"wall_col": Color(0.50, 0.47, 0.42),
+			"crack_col": Color(0.24, 0.90, 0.58),
+			"height": 4.1,
+		},
+		{
+			"pill_t": 0.578,
+			"wall_t": 0.598,
+			"sign_side": -1.0,
+			"sign_text": "IMPERIAL GATE ROADBLOCK!\nPOP THE ED PILL & BREACH THE RAMPART!",
+			"wall_col": Color(0.68, 0.20, 0.16),
+			"crack_col": Color(1.0, 0.78, 0.22),
+			"height": 4.2,
+		},
+	]
+	for gate_cfg in fortress_gates:
+		var pill_z: float = Z_START - float(gate_cfg["pill_t"]) * total_length
+		spawn_ed_pill(pill_z, 0.0)
+		var pill_sp: Dictionary = sample_spine(pill_z)
+		var sign_side: float = float(gate_cfg["sign_side"])
+		var sx: float = float(pill_sp["x"]) + sign_side * (float(pill_sp["half_width"]) - 1.15)
+		spawn_sign(
+			_course_root,
+			Vector3(sx, sample_surface_y(sx, pill_z + 1.5), pill_z + 1.5),
+			str(gate_cfg["sign_text"]),
+			-sign_side * 18.0
+		)
+
+		var wall_z: float = Z_START - float(gate_cfg["wall_t"]) * total_length
+		var wall_sp: Dictionary = sample_spine(wall_z)
+		var wall_x: float = float(wall_sp["x"])
+		var wall_y: float = sample_surface_y(wall_x, wall_z)
+		var wall_w: float = float(wall_sp["half_width"]) * 1.85
+		var gate_wall := LevelTerrainToys.spawn_breakable_wall(
+			_hazards_root,
+			Vector3(wall_x, wall_y, wall_z),
+			wall_w,
+			float(gate_cfg["height"]),
+			gate_cfg["wall_col"] as Color,
+			gate_cfg["crack_col"] as Color,
+			_player_node
+		)
+		if is_instance_valid(gate_wall):
+			_terrain_toys.append(gate_wall)
+
+	# 2. Tight Battlement Squeeze (t = 0.398..0.422) preceded by glowing Wank It pickup + funny sign
+	var wank_z: float = Z_START - 0.398 * total_length
+	spawn_wank_it(wank_z, 0.0)
+	var wank_sp: Dictionary = sample_spine(wank_z)
+	var wank_sign_x: float = float(wank_sp["x"]) + (float(wank_sp["half_width"]) - 1.15)
+	spawn_sign(
+		_course_root,
+		Vector3(wank_sign_x, sample_surface_y(wank_sign_x, wank_z + 1.5), wank_z + 1.5),
+		"NARROW BATTLEMENT SQUEEZE!\nGRAB 'WANK IT' TO SHRINK & SLIP THROUGH!",
+		-18.0
+	)
+	_build_battlement_squeeze(Z_START - 0.422 * total_length, stone_mat, crimson_mat, gold_mat, jade_mat)
+
+	# 3. Escalating Upper Watchtower Sweeper + Terracotta Patrol Gauntlets (t = 0.71..0.90)
+	var g_sign_z: float = Z_START - 0.710 * total_length
+	var g_sign_sp: Dictionary = sample_spine(g_sign_z)
+	var g_sign_x: float = float(g_sign_sp["x"]) - (float(g_sign_sp["half_width"]) - 1.15)
+	spawn_sign(
+		_course_root,
+		Vector3(g_sign_x, sample_surface_y(g_sign_x, g_sign_z), g_sign_z),
+		"UPPER WATCHTOWER GAUNTLET!\nDODGE SWEEPERS & TERRACOTTA GUARDS!",
+		18.0
+	)
+
+	var gauntlet_tiers: Array[Dictionary] = [
+		{"t": 0.735, "side": 1.0, "sweeper_spd": 1.75, "patrol_spd": 2.85, "knock": 19.0},
+		{"t": 0.805, "side": -1.0, "sweeper_spd": 1.95, "patrol_spd": 3.05, "knock": 20.5},
+		{"t": 0.895, "side": 1.0, "sweeper_spd": 2.15, "patrol_spd": 3.25, "knock": 22.0},
+	]
+	for tier in gauntlet_tiers:
+		var gz: float = Z_START - float(tier["t"]) * total_length
+		var s_f: float = float(tier["side"])
+		spawn_themed_obstacle(gz, s_f * 0.65, _create_lacquer_gate_bar_visual(stone_mat, crimson_mat, gold_mat), {
+			"kind": 0,
+			"speed": float(tier["sweeper_spd"]),
+			"knock_impulse": float(tier["knock"]),
+			"zone_radius": 3.1,
+		})
+		spawn_themed_patrol(gz - 5.2, -s_f * 2.1, _create_terracotta_warrior_visual(clay_mat, armor_mat, crimson_mat, bronze_mat, wood_dark_mat), {
+			"name": "Watchtower Guard",
+			"patrol_radius": 4.2,
+			"move_speed": float(tier["patrol_spd"]),
+			"knockback_impulse": float(tier["knock"]) + 1.5,
+			"hit_radius": 1.45,
+			"cooldown": 2.1,
+		})
+
+
+func _build_battlement_squeeze(
+	squeeze_z: float,
+	stone_mat: Material,
+	crimson_mat: Material,
+	gold_mat: Material,
+	jade_mat: Material
+) -> void:
+	var sp: Dictionary = sample_spine(squeeze_z)
+	var cx: float = float(sp["x"])
+	var hw: float = float(sp["half_width"])
+	var slope_deg: float = rad_to_deg(float(sp["slope_rad"]))
+	var fwd: Vector3 = sp["forward"] as Vector3
+	var yaw_deg: float = rad_to_deg(atan2(-fwd.x, -fwd.z))
+
+	# Narrow fortress rampart cheek walls leaving a tight 3.15m central gap (half_gap = 1.575m)
+	var half_gap: float = 1.575
+	var cheek_w: float = maxf(2.1, hw - half_gap + 0.70)
+	var cheek_h: float = 3.25
+	var cheek_len: float = 5.80
+	var rot_v := Vector3(slope_deg, yaw_deg, 0.0)
+
+	for side_i in [-1, 1]:
+		var s_f: float = float(side_i)
+		var bx: float = cx + s_f * (half_gap + cheek_w * 0.5)
+		var by: float = sample_surface_y(bx, squeeze_z)
+		# Solid stone bastion cheek collider
+		add_box(_course_root, Vector3(bx, by + cheek_h * 0.5 - 0.15, squeeze_z), Vector3(cheek_w, cheek_h, cheek_len), stone_mat, rot_v, true)
+		# Crimson cornice cap & gold trim (visual polish)
+		add_box(_course_root, Vector3(bx, by + cheek_h + 0.05, squeeze_z), Vector3(cheek_w + 0.24, 0.28, cheek_len + 0.24), crimson_mat, rot_v, false)
+		add_box(_course_root, Vector3(bx, by + cheek_h - 0.35, squeeze_z), Vector3(cheek_w + 0.14, 0.16, cheek_len + 0.14), gold_mat, rot_v, false)
+		# Stone merlons along the top of each bastion cheek
+		for mz_off: float in [-1.8, 0.0, 1.8]:
+			var mz: float = squeeze_z + mz_off
+			var my: float = sample_surface_y(bx, mz) + cheek_h + 0.55
+			add_box(_course_root, Vector3(bx, my, mz), Vector3(cheek_w * 0.72, 0.78, 1.05), stone_mat, rot_v, false)
+		# Glowing jade clearance orb on the downhill entry face
+		var orb_x: float = cx + s_f * (half_gap + 0.28)
+		var orb_z: float = squeeze_z + cheek_len * 0.5 + 0.10
+		var orb_y: float = sample_surface_y(orb_x, orb_z) + 1.65
+		add_sphere(_course_root, Vector3(orb_x, orb_y, orb_z), 0.24, jade_mat)
