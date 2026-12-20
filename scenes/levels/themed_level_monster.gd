@@ -45,6 +45,10 @@ var _anim_time: float = 0.0
 var _latch_timer: float = 0.0
 var _cooldown_timer: float = 0.0
 var _bleed_timer: float = 0.0
+var _punted_timer: float = 0.0
+var _punt_vel: Vector3 = Vector3.ZERO
+var _respawn_timer: float = 0.0
+var _is_dead: bool = false
 var _latched_body: RigidBody3D = null
 var _latch_local_offset: Vector3 = Vector3.ZERO
 var _visual_root: Node3D = null
@@ -77,6 +81,8 @@ func setup(level_node: Node3D, visual: Node3D, home_pos: Vector3, cfg: Dictionar
 		add_child(_visual_root)
 		_upgrade_monster_visual(_visual_root)
 	_build_collision_body()
+	if not is_in_group("themed_monsters"):
+		add_to_group("themed_monsters")
 	# Ensure biters can reach the player's limbs cleanly right at the outer surface of their tight collider.
 	if behavior == MonsterBehavior.BITER:
 		hit_radius = maxf(hit_radius, _solid_radius + 0.55)
@@ -155,8 +161,35 @@ func reset_monster() -> void:
 	_latch_timer = 0.0
 	_cooldown_timer = 0.0
 	_bleed_timer = 0.0
+	_punted_timer = 0.0
+	_respawn_timer = 0.0
+	_is_dead = false
+	_punt_vel = Vector3.ZERO
+	visible = true
+	rotation = Vector3.ZERO
 	global_position = _home_pos
 	_set_body_solid(true)
+
+
+func receive_cast_punt(impulse: Vector3) -> bool:
+	## Smacking a BITER with the 3rd leg KILLS it permanently for this run (with red splatter + launch)!
+	## Smacking a PATROL monster punts it flying and temporarily knocks it out of the way.
+	if _is_dead or _punted_timer > 0.0 or _respawn_timer > 0.0:
+		return false
+	_state = State.PATROL
+	_latched_body = null
+	_latch_timer = 0.0
+	_set_body_solid(false)
+	_punt_vel = impulse.limit_length(58.0)
+	_punted_timer = 1.65
+	if is_instance_valid(_player) and _player.has_method("spawn_red_burst"):
+		_player.spawn_red_burst(global_position + Vector3(0.0, 0.3, 0.0), 10, false)
+	if behavior == MonsterBehavior.BITER:
+		_is_dead = true
+		_respawn_timer = 0.0
+		return true
+	_respawn_timer = 6.0
+	return false
 
 
 func _physics_process(delta: float) -> void:
@@ -165,6 +198,24 @@ func _physics_process(delta: float) -> void:
 	_anim_time += delta
 	if _cooldown_timer > 0.0:
 		_cooldown_timer = maxf(0.0, _cooldown_timer - delta)
+
+	if _punted_timer > 0.0:
+		_punted_timer = maxf(0.0, _punted_timer - delta)
+		_punt_vel.y -= 24.0 * delta
+		global_position += _punt_vel * delta
+		rotation += Vector3(12.0, 15.0, 10.0) * delta
+		if _punted_timer <= 0.0:
+			visible = false
+		return
+
+	if _is_dead:
+		return
+
+	if _respawn_timer > 0.0:
+		_respawn_timer = maxf(0.0, _respawn_timer - delta)
+		if _respawn_timer <= 0.0:
+			reset_monster()
+		return
 
 	if not _is_player_climbing():
 		if _state == State.LATCHED:

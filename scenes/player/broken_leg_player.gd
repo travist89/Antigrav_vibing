@@ -11,12 +11,13 @@ const SCHEME_07 = preload("res://scenes/player/controls/simple_07_angry_birds.gd
 const SCHEME_08 = preload("res://scenes/player/controls/simple_08_spiderman_swing.gd")
 const SCHEME_09 = preload("res://scenes/player/controls/simple_09_fall_guys_dive.gd")
 const SCHEME_10 = preload("res://scenes/player/controls/simple_10_diablo_click.gd")
+const SCHEME_LIFECYCLE = preload("res://scenes/player/controls/lifecycle_cast_vault.gd")
 
 const SCHEME_CLASSES := [
 	SCHEME_01,
 	SCHEME_02,
 	SCHEME_03,
-	SCHEME_04,
+	SCHEME_LIFECYCLE,
 	SCHEME_05,
 	SCHEME_06,
 	SCHEME_07,
@@ -112,10 +113,18 @@ var _red_drip_timer: float = 0.0
 var _scheme_index: int = -1
 var _active_scheme: Variant = null
 
-# Active Wheelbarrow Power-Up state
+# Active Chariot Power-Up state
 var _active_wheelbarrow: Node3D = null
 var _alert_text: String = ""
 var _alert_timer: float = 0.0
+
+# Dynamic 3rd-leg scaling (Adult defaults BIG, Old defaults SMALL + timed Size-Up Elixirs)
+var _base_third_leg_scale: float = 1.35
+var _elixir_scale: float = 1.0
+var _elixir_timer: float = 0.0
+var _hitstop_timer: float = 0.0
+var _dust_puffs: Array[Dictionary] = []
+var _dust_mat: StandardMaterial3D = null
 
 
 func _ready() -> void:
@@ -148,6 +157,7 @@ func _ready() -> void:
 
 	if _active_scheme == null:
 		set_control_scheme(DEFAULT_SCHEME_INDEX)
+	_apply_third_leg_scale_visuals(get_third_leg_scale())
 
 
 func _apply_masses() -> void:
@@ -194,8 +204,142 @@ func set_age_stage(stage: int) -> Dictionary:
 		}
 	else:
 		_set_third_leg_enabled(true)
+		_elixir_timer = 0.0
+		_base_third_leg_scale = 0.48 if _age_stage == AgeStage.OLD else 1.35
+		_apply_third_leg_scale_visuals(get_third_leg_scale())
 		var restore_idx: int = _saved_adult_scheme_index if _saved_adult_scheme_index >= 0 else DEFAULT_SCHEME_INDEX
 		return set_control_scheme(restore_idx)
+
+
+func get_third_leg_scale() -> float:
+	if _age_stage == AgeStage.YOUNG:
+		return 0.0
+	if _elixir_timer > 0.0:
+		return _elixir_scale
+	return _base_third_leg_scale
+
+
+func set_third_leg_scale(scale_mult: float) -> void:
+	_base_third_leg_scale = clampf(scale_mult, 0.35, 2.2)
+	if _elixir_timer <= 0.0 and _age_stage != AgeStage.YOUNG:
+		_apply_third_leg_scale_visuals(_base_third_leg_scale)
+
+
+func apply_size_elixir(target_scale: float = 1.6, duration: float = 15.0) -> void:
+	if _age_stage == AgeStage.YOUNG:
+		return
+	_elixir_scale = clampf(target_scale, 0.4, 2.2)
+	_elixir_timer = maxf(1.0, duration)
+	_apply_third_leg_scale_visuals(_elixir_scale)
+	trigger_trick_callout("VITALITY ELIXIR! 3RD LEG ENLARGED (%.0fs)!" % duration, 2.2)
+
+
+func _apply_third_leg_scale_visuals(s: float) -> void:
+	var clamped := clampf(s, 0.35, 2.2)
+	var mass_mult := lerpf(0.38, 1.55, clampf((clamped - 0.35) / 1.65, 0.0, 1.0))
+	if is_instance_valid(giant_thigh):
+		giant_thigh.mass = thigh_mass * mass_mult
+	if is_instance_valid(broken_shin):
+		broken_shin.mass = shin_mass * mass_mult
+	if is_instance_valid(giant_foot):
+		giant_foot.mass = foot_mass * mass_mult
+	# Scale visual children of the 3rd-leg rigid bodies without disturbing Jolt joint anchors.
+	var vis_s := Vector3(clamped, clampf(lerpf(0.75, clamped, 0.72), 0.45, 1.85), clamped)
+	for lb in [giant_thigh, broken_shin, giant_foot]:
+		if not is_instance_valid(lb):
+			continue
+		for child in lb.get_children():
+			if child is MeshInstance3D or (child is Node3D and not (child is CollisionShape3D)):
+				(child as Node3D).scale = vis_s
+
+
+func trigger_trick_callout(label: String, duration: float = 1.6) -> void:
+	if label.strip_edges().is_empty():
+		return
+	_alert_text = label
+	_alert_timer = maxf(0.6, duration)
+
+
+func trigger_impact_crunch(world_pos: Vector3, intensity: float = 0.7) -> void:
+	var clamped := clampf(intensity, 0.2, 1.0)
+	if clamped >= 0.75 and _hitstop_timer <= 0.0:
+		_hitstop_timer = 0.032
+		Engine.time_scale = 0.28
+	_spawn_dust_puff(world_pos, clamped)
+
+
+func _spawn_dust_puff(world_pos: Vector3, intensity: float) -> void:
+	if _dust_mat == null:
+		_dust_mat = StandardMaterial3D.new()
+		_dust_mat.albedo_color = Color(0.92, 0.88, 0.80, 0.75)
+		_dust_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_dust_mat.roughness = 0.95
+	var count := clampi(int(round(5.0 + intensity * 6.0)), 4, 10)
+	for i in range(count):
+		var sm := SphereMesh.new()
+		var r := randf_range(0.14, 0.30) * (0.7 + intensity * 0.5)
+		sm.radius = r
+		sm.height = r * 2.0
+		sm.radial_segments = 8
+		sm.rings = 4
+		var mi := MeshInstance3D.new()
+		mi.mesh = sm
+		mi.material_override = _dust_mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+		mi.global_position = world_pos + Vector3(randf_range(-0.3, 0.3), randf_range(0.05, 0.35), randf_range(-0.3, 0.3))
+		var ang := randf_range(0.0, TAU)
+		var spd := randf_range(1.6, 4.2) * (0.6 + intensity * 0.6)
+		_dust_puffs.append({
+			"node": mi,
+			"vel": Vector3(cos(ang) * spd, randf_range(1.2, 3.2), sin(ang) * spd),
+			"life": 0.45,
+			"max_life": 0.45,
+		})
+
+
+func _update_juice_fx(delta: float) -> void:
+	if _hitstop_timer > 0.0:
+		_hitstop_timer -= delta / maxf(0.1, Engine.time_scale)
+		if _hitstop_timer <= 0.0:
+			_hitstop_timer = 0.0
+			Engine.time_scale = 1.0
+
+	if _elixir_timer > 0.0:
+		_elixir_timer = maxf(0.0, _elixir_timer - delta)
+		if _elixir_timer <= 0.0 and _age_stage != AgeStage.YOUNG:
+			_apply_third_leg_scale_visuals(_base_third_leg_scale)
+			trigger_trick_callout("ELIXIR WORE OFF! BACK TO SMALL!", 2.0)
+
+	var idx := _dust_puffs.size() - 1
+	while idx >= 0:
+		var p: Dictionary = _dust_puffs[idx]
+		var n: MeshInstance3D = p["node"] as MeshInstance3D
+		var life: float = float(p["life"]) - delta
+		p["life"] = life
+		if life <= 0.0 or not is_instance_valid(n):
+			if is_instance_valid(n):
+				n.queue_free()
+			_dust_puffs.remove_at(idx)
+		else:
+			var vel: Vector3 = p["vel"]
+			n.global_position += vel * delta
+			p["vel"] = vel * maxf(0.0, 1.0 - delta * 4.5)
+			var ratio := clampf(life / float(p["max_life"]), 0.0, 1.0)
+			n.scale = Vector3.ONE * lerpf(1.8, 0.7, ratio)
+		idx -= 1
+
+
+func launch_chariot_ram() -> void:
+	if _active_wheelbarrow != null and is_instance_valid(_active_wheelbarrow):
+		if _active_wheelbarrow.has_method("launch_as_battering_ram"):
+			var cam_basis: Basis = camera_rig.get_flat_basis() if (camera_rig != null and camera_rig.has_method("get_flat_basis")) else Basis.IDENTITY
+			var fwd := -cam_basis.z
+			fwd.y = 0.0
+			fwd = fwd.normalized() if fwd.length_squared() > 0.01 else Vector3.FORWARD
+			_active_wheelbarrow.launch_as_battering_ram(fwd)
+			trigger_trick_callout("CHARIOT BATTERING RAM!", 1.8)
+			trigger_impact_crunch(torso.global_position, 0.85)
 
 
 func _set_third_leg_enabled(enabled: bool) -> void:
@@ -272,6 +416,7 @@ func _physics_process(delta: float) -> void:
 		_finish_joint_reattach()
 
 	_update_red_fx(delta)
+	_update_juice_fx(delta)
 
 	match _player_state:
 		PlayerState.SKY_LAUNCH_DEATH:
@@ -419,6 +564,12 @@ func is_wheelbarrow_active() -> bool:
 	return _active_wheelbarrow != null and is_instance_valid(_active_wheelbarrow) and bool(_active_wheelbarrow.get("is_docked"))
 
 
+func get_active_wheelbarrow() -> Node3D:
+	if is_wheelbarrow_active():
+		return _active_wheelbarrow
+	return null
+
+
 func drive_wheelbarrow(move_dir: Vector3, is_bracing: bool) -> void:
 	if is_wheelbarrow_active():
 		_active_wheelbarrow.drive_with_player(move_dir, torso.global_position, is_bracing)
@@ -445,8 +596,8 @@ func dock_into_wheelbarrow(wb: Node3D) -> void:
 	if wb.dock_player(self):
 		hide_tether()
 		_active_wheelbarrow = wb
-		_alert_text = "WHEELBARROW LOADED! +95% SPEED & [SPACE] TURBO SURGE!"
-		_alert_timer = 2.6
+		_alert_text = "RUNAWAY CHARIOT! A/D TO BALANCE  |  HOLD SPACE: SURGE  |  [E] RAM!"
+		_alert_timer = 2.8
 
 
 func on_wheelbarrow_undocked(wb: Node3D, reason: String) -> void:
@@ -464,8 +615,11 @@ func _track_progress_and_tumbles(hud_state: Dictionary, wb_active: bool, near_wb
 	if altitude > _peak_since_tumble:
 		_peak_since_tumble = altitude
 
-	if _peak_since_tumble - altitude >= fall_drop_for_tumble:
+	var drop_now := _peak_since_tumble - altitude
+	if drop_now >= fall_drop_for_tumble:
 		_tumbles += 1
+		if drop_now >= 5.5:
+			trigger_trick_callout("PAINFUL TUMBLE: -%.1fm!" % drop_now, 1.8)
 		_peak_since_tumble = altitude
 
 	if torso.global_position.y < respawn_y_threshold:
@@ -477,14 +631,16 @@ func _track_progress_and_tumbles(hud_state: Dictionary, wb_active: bool, near_wb
 	var bar_ratio: float = clampf(float(hud_state.get("bar_ratio", 1.0)), 0.0, 1.0)
 	var is_bracing: bool = bool(hud_state.get("is_bracing", false))
 	var status_text: String = str(hud_state.get("status_text", ""))
+	if _elixir_timer > 0.0:
+		status_text = "ELIXIR BIG LEG: %.1fs" % _elixir_timer
 
 	stats_updated.emit(altitude, _best_altitude, _tumbles, bar_title, bar_ratio, is_bracing, status_text)
 
 	var prompt := ""
 	if wb_active:
-		prompt = "WHEELBARROW POWER-UP!  +95% SPEED  |  -78% LEG WEIGHT  |  [SPACE] TURBO  |  [F] EXIT"
+		prompt = "RUNAWAY CHARIOT!  A/D: BALANCE  |  HOLD SPACE: SURGE  |  [E] BATTERING RAM  |  [F] EXIT"
 	elif near_wb:
-		prompt = "PRESS [F] TO LOAD THIRD LEG INTO WHEELBARROW! (+95% SPEED + TURBO)"
+		prompt = "PRESS [F] TO BOARD THE RUNAWAY CHARIOT!"
 	tool_hud_updated.emit(prompt, wb_active, _alert_text)
 
 
