@@ -44,6 +44,9 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# Never hijack F-keys (F7/F8/F9 cutscenes/title) while the legacy floating switcher is hidden!
+	if not visible:
+		return
 	if not (event is InputEventKey):
 		return
 	var key_event: InputEventKey = event as InputEventKey
