@@ -134,6 +134,8 @@ func switch_level(
 				lvl.player_left_main_path.connect(on_off_path)
 			if lvl.has_signal("milestone_reached") and on_milestone.is_valid():
 				lvl.milestone_reached.connect(on_milestone)
+			if lvl.has_signal("persona_checkpoint_triggered") and main_scene.has_method("_on_persona_checkpoint_triggered"):
+				lvl.persona_checkpoint_triggered.connect(Callable(main_scene, "_on_persona_checkpoint_triggered"))
 			if lvl.has_method("apply_level_environment"):
 				lvl.apply_level_environment(world_env, sun)
 

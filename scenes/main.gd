@@ -4,6 +4,7 @@ const PrototypeManager = preload("res://scenes/player/prototypes/prototype_manag
 const ArtManagerScript = preload("res://scenes/art/art_manager.gd")
 const LevelManagerScript = preload("res://scenes/levels/level_manager.gd")
 const SkyboxLoader = preload("res://scenes/scenery/skybox_loader.gd")
+const PersonaCardPopupScript = preload("res://scenes/ui/persona_card_popup.gd")
 const DEFAULT_CONTROL_SCHEME_INDEX: int = 3
 
 @onready var player: Node3D = $BrokenLegPlayer
@@ -30,9 +31,14 @@ var _art_defaults_captured: bool = false
 var _in_respawn: bool = false
 var _duat_env: Environment = null
 var _duat_saved_dir_light: Dictionary = {}
+var _persona_card: CanvasLayer = null
 
 
 func _ready() -> void:
+	_persona_card = PersonaCardPopupScript.new()
+	_persona_card.name = "PersonaCardPopup"
+	add_child(_persona_card)
+
 	if player != null and hud != null:
 		player.stats_updated.connect(hud.on_player_stats_updated)
 		player.tool_hud_updated.connect(hud.on_tool_hud_updated)
@@ -485,6 +491,8 @@ func _on_level_selected(index: int) -> void:
 			var m_name := str(info.get("mascot_name", ""))
 			var len_m := int(info.get("length_m", 0))
 			hud.show_transient_alert("%s  (%dm | Mascot: %s)" % [title, len_m, m_name], 5.5)
+	if _persona_card != null and _persona_card.has_method("hide_card"):
+		_persona_card.hide_card()
 
 	if debug_menu != null:
 		if debug_menu.has_method("sync_level_selection"):
@@ -518,3 +526,8 @@ func _on_milestone_warp_requested(pos: Vector3, title: String) -> void:
 			body.global_position += delta_shift
 	if hud != null and hud.has_method("show_transient_alert"):
 		hud.show_transient_alert("WARPED TO %s!" % title, 3.0)
+
+
+func _on_persona_checkpoint_triggered(persona: Dictionary) -> void:
+	if _persona_card != null and _persona_card.has_method("show_persona"):
+		_persona_card.show_persona(persona, 4.4)

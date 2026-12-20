@@ -7,6 +7,7 @@ const ExactColliderBuilder := preload("res://scenes/levels/exact_collider_builde
 const HighPolyMeshKit := preload("res://scenes/levels/high_poly_mesh_kit.gd")
 
 signal mascot_greeted(milestone_index: int, milestone_title: String, mascot_name: String, message: String)
+signal persona_activated(persona: Dictionary)
 
 @export var mascot_name: String = "Hill Mascot"
 @export var milestone_index: int = 1
@@ -28,6 +29,7 @@ var _cheer_timer: float = 0.0
 var _retrigger_cooldown: float = 0.0
 var _quote_cursor: int = 0
 var _base_visual_y: float = 0.0
+var _persona_data: Dictionary = {}
 
 
 func setup(
@@ -58,6 +60,10 @@ func setup(
 	_base_visual_y = _visual_root.position.y
 
 	_build_pedestal_and_bubble()
+
+
+func set_persona_data(persona: Dictionary) -> void:
+	_persona_data = persona.duplicate(true)
 
 
 func configure_player(player_node: Node3D) -> void:
@@ -187,12 +193,13 @@ func _build_pedestal_and_bubble() -> void:
 	# Crisp floating billboard speech bubble above the mascot.
 	_speech_label = Label3D.new()
 	_speech_label.name = "MascotSpeechBubble"
-	_speech_label.position = Vector3(0.0, bubble_height + 0.30, 0.0)
+	_speech_label.position = Vector3(0.0, bubble_height + 0.45, 0.0)
 	_speech_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_speech_label.no_depth_test = false
 	_speech_label.pixel_size = 0.0085
-	_speech_label.font_size = 34
-	_speech_label.outline_size = 10
+	_speech_label.font_size = 36
+	_speech_label.outline_size = 12
+	_speech_label.line_spacing = 4.0
 	_speech_label.modulate = Color(1.0, 0.98, 0.90, 1.0)
 	_speech_label.outline_modulate = Color(0.08, 0.08, 0.12, 0.95)
 	_speech_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -247,7 +254,7 @@ func _upgrade_mascot_visual(root: Node3D) -> void:
 
 
 func _format_bubble_text(quote: String) -> String:
-	return "[%s]\n\"%s\"" % [mascot_name.to_upper(), quote]
+	return "%s\n\"%s\"" % [mascot_name.to_upper(), quote]
 
 
 func _process(delta: float) -> void:
@@ -283,6 +290,12 @@ func _process(delta: float) -> void:
 		_visual_root.position.y = _base_visual_y + bob + cheer_hop
 		_visual_root.rotation.z = sway_z
 
+		var wave_arm := _visual_root.get_node_or_null("WaveArmPivot") as Node3D
+		if wave_arm != null:
+			var wave_spd := 10.5 if _cheer_timer > 0.0 else 4.2
+			var wave_amp := 24.0 if _cheer_timer > 0.0 else 12.0
+			wave_arm.rotation_degrees.z = -135.0 + sin(_time * wave_spd + _phase) * wave_amp
+
 		# Gently turn toward the player when within 28m so the mascot looks at you!
 		if has_player and global_position.distance_squared_to(player_pos) < 784.0:
 			var to_player := player_pos - global_position
@@ -292,7 +305,7 @@ func _process(delta: float) -> void:
 				_visual_root.rotation.y = lerp_angle(_visual_root.rotation.y, desired_yaw, clampf(delta * 4.5, 0.0, 1.0))
 
 	if is_instance_valid(_speech_label):
-		_speech_label.position.y = bubble_height + 0.30 + sin(_time * 2.4 + _phase) * 0.09
+		_speech_label.position.y = bubble_height + 0.45 + sin(_time * 2.4 + _phase) * 0.09
 		if _cheer_timer > 0.0:
 			_speech_label.modulate = Color(1.0, 0.98, 0.90, 1.0).lerp(accent_color.lightened(0.35), 0.55)
 		else:
@@ -315,12 +328,32 @@ func _trigger_greeting() -> void:
 
 	if first_visit:
 		mascot_greeted.emit(milestone_index, milestone_title, mascot_name, quote)
+		_apply_persona_effect()
 		var sfx := get_node_or_null("/root/SfxManager")
 		if sfx != null:
 			if sfx.has_method("play_sfx"):
 				sfx.play_sfx("summit_fanfare" if milestone_index >= 6 else "wheelbarrow_dock")
 			elif sfx.has_method("play_voice"):
 				sfx.play_voice("grunts", 0.75)
+
+
+func _apply_persona_effect() -> void:
+	if _persona_data.is_empty() or _player == null or not is_instance_valid(_player):
+		return
+	var effect := str(_persona_data.get("effect", ""))
+	if effect == "young_mechanic":
+		var mech := str(_persona_data.get("mechanic", ""))
+		_player.set_meta("young_mechanic", mech)
+		if _player.has_method("trigger_trick_callout"):
+			_player.trigger_trick_callout("%s: %s" % [str(_persona_data.get("name", "Persona")), str(_persona_data.get("ability", ""))], 2.2)
+	elif effect == "increase" or effect == "decrease":
+		var target_scale := float(_persona_data.get("target_scale", 1.0))
+		if _player.has_method("set_third_leg_scale"):
+			_player.set_third_leg_scale(target_scale)
+		if _player.has_method("trigger_trick_callout"):
+			var arrow := "▲ BIGGER" if effect == "increase" else "▼ SMALLER"
+			_player.trigger_trick_callout("%s — 3RD LEG %s (%.2fx)!" % [str(_persona_data.get("name", "Persona")), arrow, target_scale], 2.2)
+	persona_activated.emit(_persona_data)
 
 
 func _get_player_pos() -> Vector3:
