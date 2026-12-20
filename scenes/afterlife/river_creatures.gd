@@ -143,14 +143,6 @@ func _execute_rip_apart() -> void:
 			if i % 3 == 0:
 				_creatures[i]["gib_idx"] = (i / 3) % _gibs.size()
 
-	# Optional audio cue via SfxManager autoload if present.
-	var sfx := get_node_or_null("/root/SfxManager")
-	if sfx != null:
-		if sfx.has_method("play_tumble"):
-			sfx.play_tumble(1.0)
-		elif sfx.has_method("play_sfx"):
-			sfx.play_sfx("tumble_splat")
-
 
 func _apply_frenzy_forces() -> void:
 	if _target_bodies.is_empty():

@@ -855,10 +855,6 @@ func trigger_sky_launch_death(reason: String) -> void:
 	spawn_red_burst(explode_origin, 26, 4.2)
 	_spawn_physics_explosion_pieces(explode_origin)
 
-	var sfx := get_node_or_null("/root/SfxManager")
-	if sfx != null and sfx.has_method("play_tumble"):
-		sfx.play_tumble(1.0)
-
 	# Very light pop on Torso, GiantThigh, BrokenShin, and GiantFoot so pieces scatter nearby & bounce.
 	var pop_out: float = clampf(death_explosion_speed, 1.0, 12.0)
 	var pop_up: float = clampf(death_explosion_up_pop, 0.5, 10.0)
