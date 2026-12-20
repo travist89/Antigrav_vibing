@@ -135,6 +135,7 @@ func start_crossing(player: Node3D) -> void:
 	_sync_osiris_to_boat()
 
 	if is_instance_valid(player) and player.has_method("enter_afterlife_ferry") and is_instance_valid(boat) and boat.has_method("get_player_spawn_transform"):
+		boat.force_update_transform()
 		player.enter_afterlife_ferry(boat.get_player_spawn_transform())
 
 	if is_instance_valid(osiris):

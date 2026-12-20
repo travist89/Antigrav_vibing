@@ -37,6 +37,8 @@ const LevelAmbianceFxScript := preload("res://scenes/levels/level_ambiance_fx.gd
 const HighPolyMeshKit := preload("res://scenes/levels/high_poly_mesh_kit.gd")
 const PersonaCatalog := preload("res://scenes/personas/persona_catalog.gd")
 const PersonaModelBuilder := preload("res://scenes/personas/persona_model_builder.gd")
+const LevelGenerationRules := preload("res://scenes/levels/level_generation_rules.gd")
+const LevelTerrainToys := preload("res://scenes/levels/level_terrain_toys.gd")
 
 var _player_node: Node3D = null
 var _course_root: Node3D = null
@@ -46,6 +48,12 @@ var _ambiance_root: Node3D = null
 var _mascots: Array[Node3D] = []
 var _themed_monsters: Array[Node3D] = []
 var _themed_obstacles: Array[Node3D] = []
+var _terrain_toys: Array[Node3D] = []
+var _shortcut_safe_boxes: Array[AABB] = []
+var _blueprint: Variant = null
+var _planned_chasms: Array[Dictionary] = []
+var _level_tier: int = 2
+var _level_age_stage: int = 1
 var _curb_h: float = 0.34
 var _milestone_records: Array[Dictionary] = []
 var _wheelbarrows: Array[Node3D] = []
@@ -61,6 +69,7 @@ var _spine_z: PackedFloat32Array = PackedFloat32Array()
 var _spine_x: PackedFloat32Array = PackedFloat32Array()
 var _spine_y: PackedFloat32Array = PackedFloat32Array()
 var _spine_slope: PackedFloat32Array = PackedFloat32Array()
+var _spine_hw: PackedFloat32Array = PackedFloat32Array()
 var _milestone_ts: PackedFloat32Array = PackedFloat32Array([0.14, 0.30, 0.48, 0.66, 0.83, 1.0])
 
 var _phys_ground: PhysicsMaterial = null
@@ -161,7 +170,10 @@ func _populate_level_ambiance(_ambiance: Node3D) -> void:
 
 
 ## Override in subclasses if a level has any extra walkable bridge/platform outside the main ribbon.
-func _is_point_on_custom_safe_zone(_p: Vector3) -> bool:
+func _is_point_on_custom_safe_zone(p: Vector3) -> bool:
+	for box in _shortcut_safe_boxes:
+		if box.has_point(p):
+			return true
 	return false
 
 
@@ -176,6 +188,9 @@ func configure_player(player_node: Node3D) -> void:
 	for ob in _themed_obstacles:
 		if is_instance_valid(ob) and ob.has_method("set_player"):
 			ob.set_player(player_node)
+	for toy in _terrain_toys:
+		if is_instance_valid(toy) and toy.has_method("set_player"):
+			toy.set_player(player_node)
 	if is_instance_valid(_ambiance_root) and _ambiance_root.has_method("set_player"):
 		_ambiance_root.set_player(player_node)
 
@@ -224,6 +239,9 @@ func reset_course_state() -> void:
 	for ob in _themed_obstacles:
 		if is_instance_valid(ob) and ob.has_method("reset_obstacle"):
 			ob.reset_obstacle()
+	for toy in _terrain_toys:
+		if is_instance_valid(toy) and toy.has_method("reset_toy"):
+			toy.reset_toy()
 
 
 func _physics_process(delta: float) -> void:
@@ -272,7 +290,14 @@ func _physics_process(delta: float) -> void:
 	var sy := float(spine["y"])
 	var hw := float(spine["half_width"])
 
-	if p.y < sy - fall_depth_margin or absf(p.x - cx) > hw + off_path_margin:
+	# Lower death floor inside planned chasms so you can hang down & haul yourself back up!
+	var effective_fall_margin := fall_depth_margin
+	for ch in _planned_chasms:
+		if p.z <= float(ch["z_start"]) + 2.5 and p.z >= float(ch["z_end"]) - 2.5:
+			effective_fall_margin = maxf(fall_depth_margin, 13.5)
+			break
+
+	if p.y < sy - effective_fall_margin or absf(p.x - cx) > hw + off_path_margin:
 		_trigger_off_path_death()
 
 
@@ -313,7 +338,11 @@ func build_long_hill(cfg: Dictionary) -> void:
 			_milestone_ts.append(float(milestones_cfg[idx].get("t", default_t)))
 		_milestone_ts.append(1.0)
 
-	# 1. Precompute smooth hill spine with flattened rest terraces at each milestone!
+	# 1. Configure Strategic Level Generation Blueprint (guarantees solvability, variable width, chasms & scaling!)
+	_configure_strategic_blueprint()
+	_planned_chasms = _blueprint.plan_strategic_chasms(2 if _level_age_stage == 0 else 3)
+
+	# 1b. Precompute smooth hill spine with flattened rest terraces at each milestone!
 	_compute_spine()
 
 	# 2. Build StartPad (identical coordinates to Egypt StartPad) + StartWheelbarrow + opening sign.
@@ -402,9 +431,10 @@ func build_long_hill(cfg: Dictionary) -> void:
 			var sz := Z_START - st * total_length
 			spawn_slip_zone(sz, lerpf(22.0, 32.0, st))
 
-	# 7. Populate subclass scenic world, bespoke obstacles & atmospheric lighting/particles!
+	# 7. Populate subclass scenic world, strategic terrain toys, bespoke obstacles & ambiance!
 	_populate_level_scenery(_props_root)
 	_attach_solid_prop_colliders(_props_root)
+	_build_strategic_set_pieces(cfg)
 	_populate_level_hazards(_hazards_root)
 	if is_instance_valid(_ambiance_root):
 		if _player_node != null and _ambiance_root.has_method("set_player"):
@@ -542,6 +572,7 @@ func _compute_spine() -> void:
 	_spine_x.resize(SPINE_SAMPLES + 1)
 	_spine_y.resize(SPINE_SAMPLES + 1)
 	_spine_slope.resize(SPINE_SAMPLES + 1)
+	_spine_hw.resize(SPINE_SAMPLES + 1)
 
 	# Build warped progress curve so every milestone has a gentle flat rest terrace (~14m long).
 	var raw_y: PackedFloat32Array = PackedFloat32Array()
@@ -578,6 +609,7 @@ func _compute_spine() -> void:
 		var x_blend := smoothstep(0.0, 0.04, t)
 		_spine_x[i] = _eval_center_x(t) * x_blend
 		_spine_y[i] = raw_y[i] * norm_scale
+		_spine_hw[i] = float(_blueprint.eval_half_width(t)) if _blueprint != null else path_half_width
 
 	var step_dz := total_length / float(SPINE_SAMPLES)
 	for i in range(SPINE_SAMPLES + 1):
@@ -604,6 +636,7 @@ func sample_spine(z: float) -> Dictionary:
 	var x := lerpf(_spine_x[i0], _spine_x[i1], frac)
 	var y := lerpf(_spine_y[i0], _spine_y[i1], frac)
 	var slope := lerpf(_spine_slope[i0], _spine_slope[i1], frac)
+	var hw := lerpf(_spine_hw[i0], _spine_hw[i1], frac) if _spine_hw.size() == SPINE_SAMPLES + 1 else path_half_width
 
 	var dx := _spine_x[i1] - _spine_x[i0]
 	var dy := _spine_y[i1] - _spine_y[i0]
@@ -623,7 +656,7 @@ func sample_spine(z: float) -> Dictionary:
 		"y": y,
 		"z": z,
 		"slope_rad": slope,
-		"half_width": path_half_width,
+		"half_width": hw,
 		"progress": t,
 		"normal": normal,
 		"forward": fwd,
@@ -639,21 +672,15 @@ func _build_ribbon_terrain(cfg: Dictionary) -> void:
 	var cliff_col: Color = cfg.get("cliff_color", slope_col.darkened(0.32))
 	var curb_h := float(cfg.get("guard_curb_height", 0.34))
 	_curb_h = curb_h
-	var hw := path_half_width
 
 	# 13 cross-section profile points (left cliff -> left slope -> curb -> road -> center -> road -> curb -> right slope -> right cliff)
-	var x_offsets: Array[float] = [
-		-hw - 42.0, -hw - 20.0, -hw - 7.5, -hw - 1.4, -hw - 0.55,
-		-hw + 0.1, 0.0, hw - 0.1,
-		hw + 0.55, hw + 1.4, hw + 7.5, hw + 20.0, hw + 42.0
-	]
 	var y_offsets: Array[float] = [
 		-26.0, -9.5, -2.6, 0.15, curb_h,
 		0.0, 0.0, 0.0,
 		curb_h, 0.15, -2.6, -9.5, -26.0
 	]
 
-	var cols := x_offsets.size()
+	var cols := 13
 	var rows := SPINE_SAMPLES + 1
 
 	var st := SurfaceTool.new()
@@ -671,12 +698,28 @@ func _build_ribbon_terrain(cfg: Dictionary) -> void:
 		var cy := _spine_y[r]
 		var cz := _spine_z[r]
 		var t := float(r) / float(SPINE_SAMPLES)
+		var hw := _spine_hw[r] if _spine_hw.size() == rows else path_half_width
 		var stripe_band := (r % 6 == 0 or r % 6 == 1)
+
+		var row_x_offsets: Array[float] = [
+			-hw - 42.0, -hw - 20.0, -hw - 7.5, -hw - 1.4, -hw - 0.55,
+			-hw + 0.1, 0.0, hw - 0.1,
+			hw + 0.55, hw + 1.4, hw + 7.5, hw + 20.0, hw + 42.0
+		]
+
+		# Check if this row sits inside a planned strategic chasm gap!
+		var chasm_drop := 0.0
+		for ch in _planned_chasms:
+			var t0: float = float(ch["t_start"])
+			var t1: float = float(ch["t_end"])
+			if t > t0 and t < t1:
+				var edge_fade := minf(smoothstep(t0, t0 + 0.0028, t), smoothstep(t1, t1 - 0.0028, t))
+				chasm_drop = maxf(chasm_drop, 16.0 * edge_fade)
 
 		# Subtle organic mountain noise ONLY on outer flanking terrain (never on playable road!)
 		for c in range(cols):
-			var ox := x_offsets[c]
-			var oy := y_offsets[c]
+			var ox := row_x_offsets[c]
+			var oy := y_offsets[c] - chasm_drop
 			if c <= 2 or c >= cols - 3:
 				var ridge := sin(cz * 0.075 + ox * 0.11) * 1.9 + cos(cz * 0.17 - ox * 0.06) * 0.95
 				oy += ridge
@@ -906,7 +949,7 @@ func sample_surface_y(x: float, z: float) -> float:
 	var cx := float(sp["x"])
 	var cy := float(sp["y"])
 	var ox := x - cx
-	var hw := path_half_width
+	var hw := float(sp.get("half_width", path_half_width))
 
 	var x_offsets: Array[float] = [
 		-hw - 42.0, -hw - 20.0, -hw - 7.5, -hw - 1.4, -hw - 0.55,
@@ -954,8 +997,9 @@ func progressive_ts(count: int, t_start: float = 0.06, t_end: float = 0.95, dens
 
 
 func difficulty_at_z(z: float) -> float:
-	## 0.0 at the bottom of the climb -> 1.0 at the summit.
-	return clampf((Z_START - z) / maxf(1.0, total_length), 0.0, 1.0)
+	## Combines campaign level progression (0..10) and climb altitude (0..1) via LevelGenerationRules.
+	var t := clampf((Z_START - z) / maxf(1.0, total_length), 0.0, 1.0)
+	return LevelGenerationRules.compute_difficulty(_level_tier, t)
 
 
 func _scale_monster_cfg(cfg: Dictionary, z: float, is_patrol: bool) -> Dictionary:
@@ -988,13 +1032,25 @@ func _scale_obstacle_cfg(cfg: Dictionary, z: float) -> Dictionary:
 
 func spawn_themed_biter(z: float, x_offset: float, visual: Node3D, cfg: Dictionary = {}) -> Node3D:
 	var sp := sample_spine(z)
-	var wx := float(sp["x"]) + x_offset
-	var wy := sample_surface_y(wx, z)
+	var hw := float(sp["half_width"])
+	var final_z := z
+	var final_ox := clampf(x_offset, -hw + 1.1, hw - 1.1)
+	if _blueprint != null and not bool(cfg.get("bypass_rules", false)):
+		var res: Dictionary = _blueprint.try_reserve_placement(final_z, final_ox, 1.1, "biter", hw)
+		if not bool(res.get("allowed", true)):
+			if is_instance_valid(visual):
+				visual.queue_free()
+			return null
+		final_z = float(res["z"])
+		final_ox = float(res["x_offset"])
+		sp = sample_spine(final_z)
+	var wx := float(sp["x"]) + final_ox
+	var wy := sample_surface_y(wx, final_z)
 	var m := ThemedMonsterScript.new() as Node3D
-	var m_cfg := _scale_monster_cfg(cfg, z, false)
+	var m_cfg := _scale_monster_cfg(cfg, final_z, false)
 	m_cfg["behavior"] = ThemedMonsterScript.MonsterBehavior.BITER
 	_hazards_root.add_child(m)
-	m.setup(self, visual, Vector3(wx, wy, z), m_cfg)
+	m.setup(self, visual, Vector3(wx, wy, final_z), m_cfg)
 	if is_instance_valid(_player_node):
 		m.set_player(_player_node)
 	_themed_monsters.append(m)
@@ -1003,13 +1059,25 @@ func spawn_themed_biter(z: float, x_offset: float, visual: Node3D, cfg: Dictiona
 
 func spawn_themed_patrol(z: float, x_offset: float, visual: Node3D, cfg: Dictionary = {}) -> Node3D:
 	var sp := sample_spine(z)
-	var wx := float(sp["x"]) + x_offset
-	var wy := sample_surface_y(wx, z)
+	var hw := float(sp["half_width"])
+	var final_z := z
+	var final_ox := clampf(x_offset, -hw + 1.3, hw - 1.3)
+	if _blueprint != null and not bool(cfg.get("bypass_rules", false)):
+		var res: Dictionary = _blueprint.try_reserve_placement(final_z, final_ox, 1.5, "patrol", hw)
+		if not bool(res.get("allowed", true)):
+			if is_instance_valid(visual):
+				visual.queue_free()
+			return null
+		final_z = float(res["z"])
+		final_ox = float(res["x_offset"])
+		sp = sample_spine(final_z)
+	var wx := float(sp["x"]) + final_ox
+	var wy := sample_surface_y(wx, final_z)
 	var m := ThemedMonsterScript.new() as Node3D
-	var m_cfg := _scale_monster_cfg(cfg, z, true)
+	var m_cfg := _scale_monster_cfg(cfg, final_z, true)
 	m_cfg["behavior"] = ThemedMonsterScript.MonsterBehavior.PATROL_KNOCKBACK
 	_hazards_root.add_child(m)
-	m.setup(self, visual, Vector3(wx, wy, z), m_cfg)
+	m.setup(self, visual, Vector3(wx, wy, final_z), m_cfg)
 	if is_instance_valid(_player_node):
 		m.set_player(_player_node)
 	_themed_monsters.append(m)
@@ -1018,15 +1086,125 @@ func spawn_themed_patrol(z: float, x_offset: float, visual: Node3D, cfg: Diction
 
 func spawn_themed_obstacle(z: float, x_offset: float, visual: Node3D, cfg: Dictionary = {}) -> Node3D:
 	var sp := sample_spine(z)
-	var wx := float(sp["x"]) + x_offset
-	var wy := sample_surface_y(wx, z)
+	var hw := float(sp["half_width"])
+	var final_z := z
+	var final_ox := clampf(x_offset, -hw + 1.1, hw - 1.1)
+	if _blueprint != null and not bool(cfg.get("bypass_rules", false)):
+		var ob_r := clampf(float(cfg.get("zone_radius", 2.4)) * 0.65, 1.1, 2.5)
+		var res: Dictionary = _blueprint.try_reserve_placement(final_z, final_ox, ob_r, "obstacle", hw)
+		if not bool(res.get("allowed", true)):
+			if is_instance_valid(visual):
+				visual.queue_free()
+			return null
+		final_z = float(res["z"])
+		final_ox = float(res["x_offset"])
+		sp = sample_spine(final_z)
+	var wx := float(sp["x"]) + final_ox
+	var wy := sample_surface_y(wx, final_z)
 	var ob := ThemedObstacleScript.new() as Node3D
 	_hazards_root.add_child(ob)
-	ob.setup(visual, Vector3(wx, wy, z), _scale_obstacle_cfg(cfg, z))
+	ob.setup(visual, Vector3(wx, wy, final_z), _scale_obstacle_cfg(cfg, final_z))
 	if is_instance_valid(_player_node):
 		ob.set_player(_player_node)
 	_themed_obstacles.append(ob)
 	return ob
+
+
+func _configure_strategic_blueprint() -> void:
+	var lvl_id := str(get_level_info().get("id", name)).to_lower()
+	_level_tier = _infer_lifecycle_tier(lvl_id)
+	_level_age_stage = 0 if _level_tier <= 1 else (1 if _level_tier <= 6 else 2)
+	_blueprint = LevelGenerationRules.new()
+	_blueprint.configure(lvl_id, _level_age_stage, _level_tier, total_length, path_half_width, _milestone_ts)
+
+
+func _infer_lifecycle_tier(lvl_id: String) -> int:
+	if lvl_id.contains("beanstalk"): return 0
+	if lvl_id.contains("grassy") or lvl_id.contains("knoll"): return 1
+	if lvl_id.contains("san_francisco") or lvl_id.contains("francisco"): return 2
+	if lvl_id.contains("great_wall") or lvl_id.contains("wall"): return 3
+	if lvl_id.contains("snowy"): return 4
+	if lvl_id.contains("tokyo") or lvl_id.contains("escalator"): return 5
+	if lvl_id.contains("olympus") and not lvl_id.contains("mars"): return 7
+	if lvl_id.contains("mars"): return 8
+	if lvl_id.contains("volcano") or lvl_id.contains("caldera"): return 9
+	if lvl_id.contains("valhalla") or lvl_id.contains("cosmic"): return 10
+	return 4
+
+
+func _build_strategic_set_pieces(cfg: Dictionary) -> void:
+	if _blueprint == null:
+		return
+	var accent: Color = cfg.get("mascot_accent", Color(1.0, 0.82, 0.24))
+	var stone_col: Color = cfg.get("shoulder_color", Color(0.45, 0.44, 0.42))
+	var path_col: Color = cfg.get("path_color", Color(0.54, 0.52, 0.49))
+
+	# 1. Chasm takeoff warning rims + Vitality Size-Up Elixirs (no auto-launch pads — pure skill vaulting & ledge-hooking!)
+	var rim_mat := make_mat(accent, 0.25, 0.4, accent, 1.4)
+	for ch in _planned_chasms:
+		var z_takeoff: float = float(ch["z_start"]) + 1.2
+		var z_land: float = float(ch["z_end"]) - 1.2
+		for z_lip in [z_takeoff, z_land]:
+			var sp := sample_spine(z_lip)
+			var hw := float(sp["half_width"])
+			add_beveled_box(_course_root, Vector3(float(sp["x"]), float(sp["y"]) + 0.12, z_lip), Vector3(hw * 1.85, 0.22, 0.55), rim_mat, Vector3.ZERO, 0.05, "metal")
+		if bool(ch.get("needs_elixir", false)) or _level_age_stage == 2:
+			var ez := z_takeoff + 6.8
+			var esp := sample_spine(ez)
+			var elixir := LevelTerrainToys.spawn_size_elixir(_hazards_root, Vector3(float(esp["x"]), float(esp["y"]), ez), 1.72, 16.0, _player_node)
+			if is_instance_valid(elixir):
+				_terrain_toys.append(elixir)
+
+	# 2. Breakable Cracked Shortcut Walls (with guaranteed Size-Up Elixir before them whenever needed!)
+	var walls: Array[Dictionary] = _blueprint.plan_breakable_walls(1 if _level_age_stage == 0 else 2)
+	for w in walls:
+		var wz: float = float(w["z"])
+		var wsp := sample_spine(wz)
+		var whw := float(wsp["half_width"])
+		var w_width := (whw * 1.85) if bool(w.get("blocks_full_width", true)) else (whw * 1.05)
+		var wx_off := 0.0 if bool(w.get("blocks_full_width", true)) else (-whw * 0.35)
+		var wall := LevelTerrainToys.spawn_breakable_wall(
+			_hazards_root,
+			Vector3(float(wsp["x"]) + wx_off, float(wsp["y"]), wz),
+			w_width,
+			3.8,
+			stone_col,
+			accent,
+			_player_node
+		)
+		if is_instance_valid(wall):
+			_terrain_toys.append(wall)
+		if bool(w.get("needs_elixir", false)):
+			var ez: float = float(w.get("elixir_z", wz + 8.5))
+			var esp := sample_spine(ez)
+			var elixir := LevelTerrainToys.spawn_size_elixir(_hazards_root, Vector3(float(esp["x"]), float(esp["y"]), ez), 1.72, 16.0, _player_node)
+			if is_instance_valid(elixir):
+				_terrain_toys.append(elixir)
+
+	# 3. Elevated Parallel Shortcut Catwalks (registered as safe zones so taking shortcuts never kills you!)
+	var catwalks: Array[Dictionary] = _blueprint.plan_shortcut_catwalks(2)
+	for cw in catwalks:
+		var side: float = float(cw["side"])
+		var z0: float = float(cw["z_start"])
+		var z1: float = float(cw["z_end"])
+		var width: float = float(cw["width"])
+		var elev: float = float(cw.get("elevation_m", 0.55))
+		var pts: Array[Vector3] = []
+		var steps := 7
+		for s in range(steps + 1):
+			var u := float(s) / float(steps)
+			var zz := lerpf(z0, z1, u)
+			var sp := sample_spine(zz)
+			var hw := float(sp["half_width"])
+			# Blend smoothly out onto the side shortcut and back onto the main path!
+			var arch_out := sin(u * PI)
+			var lat := side * (hw + 1.8 * arch_out)
+			pts.append(Vector3(float(sp["x"]) + lat, float(sp["y"]) + elev * arch_out, zz))
+		var cw_res: Dictionary = LevelTerrainToys.spawn_shortcut_catwalk(_course_root, pts, width, path_col.lightened(0.10), accent)
+		var boxes: Array = cw_res.get("safe_boxes", [])
+		for b in boxes:
+			if b is AABB:
+				_shortcut_safe_boxes.append(b as AABB)
 
 
 func scatter_grounded_details(parent: Node3D, cfg: Dictionary = {}) -> void:
