@@ -5,6 +5,8 @@ const ArtManagerScript = preload("res://scenes/art/art_manager.gd")
 const LevelManagerScript = preload("res://scenes/levels/level_manager.gd")
 const SkyboxLoader = preload("res://scenes/scenery/skybox_loader.gd")
 const PersonaCardPopupScript = preload("res://scenes/ui/persona_card_popup.gd")
+const TitleScreenScript = preload("res://scenes/ui/title_screen.gd")
+const MustardCutsceneScript = preload("res://scenes/finale/mustard_heaven_cutscene.gd")
 const DEFAULT_CONTROL_SCHEME_INDEX: int = 3
 
 @onready var player: Node3D = $BrokenLegPlayer
@@ -33,12 +35,33 @@ var _advancing_level: bool = false
 var _duat_env: Environment = null
 var _duat_saved_dir_light: Dictionary = {}
 var _persona_card: CanvasLayer = null
+var _title_screen: CanvasLayer = null
+var _mustard_cutscene: Node3D = null
+var _in_title_screen: bool = false
+var _in_cutscene: bool = false
+var _last_title_preview_map: int = -1
 
 
 func _ready() -> void:
 	_persona_card = PersonaCardPopupScript.new()
 	_persona_card.name = "PersonaCardPopup"
 	add_child(_persona_card)
+
+	_mustard_cutscene = MustardCutsceneScript.new()
+	_mustard_cutscene.name = "MustardHeavenCutscene"
+	add_child(_mustard_cutscene)
+	if _mustard_cutscene.has_signal("cutscene_finished"):
+		_mustard_cutscene.cutscene_finished.connect(_on_mustard_cutscene_finished)
+
+	_title_screen = TitleScreenScript.new()
+	_title_screen.name = "TitleScreen"
+	add_child(_title_screen)
+	if _title_screen.has_signal("start_game_requested"):
+		_title_screen.start_game_requested.connect(_on_title_start_game)
+	if _title_screen.has_signal("mouse_sensitivity_changed"):
+		_title_screen.mouse_sensitivity_changed.connect(_on_mouse_sensitivity_changed)
+	if _title_screen.has_signal("preview_map_switch_requested"):
+		_title_screen.preview_map_switch_requested.connect(_on_title_preview_map_switch)
 
 	if player != null and hud != null:
 		player.stats_updated.connect(hud.on_player_stats_updated)
@@ -122,14 +145,26 @@ func _ready() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey:
 		var ke := event as InputEventKey
-		if ke.pressed and not ke.echo and _level_manager != null:
-			var count: int = int(_level_manager.get_level_count())
-			if ke.keycode == KEY_PAGEDOWN:
-				_on_level_selected((_active_level_index + 1) % count)
+		if ke.pressed and not ke.echo:
+			if ke.keycode == KEY_F8 and not _in_cutscene:
+				if _in_title_screen and is_instance_valid(_title_screen) and _title_screen.has_method("close_title_screen"):
+					_in_title_screen = false
+					_title_screen.close_title_screen()
+				_on_mustard_mary_ascent_completed()
 				get_viewport().set_input_as_handled()
-			elif ke.keycode == KEY_PAGEUP:
-				_on_level_selected((_active_level_index - 1 + count) % count)
+				return
+			elif ke.keycode == KEY_F9 and not _in_title_screen:
+				_open_title_screen()
 				get_viewport().set_input_as_handled()
+				return
+			if not _in_title_screen and not _in_cutscene and _level_manager != null:
+				var count: int = int(_level_manager.get_level_count())
+				if ke.keycode == KEY_PAGEDOWN:
+					_on_level_selected((_active_level_index + 1) % count)
+					get_viewport().set_input_as_handled()
+				elif ke.keycode == KEY_PAGEUP:
+					_on_level_selected((_active_level_index - 1 + count) % count)
+					get_viewport().set_input_as_handled()
 
 
 func _init_default_art_style() -> void:
@@ -139,8 +174,8 @@ func _init_default_art_style() -> void:
 		_art_manager.capture_defaults(self)
 		_art_defaults_captured = true
 	_update_art_switcher_ui(_active_art_index)
-	# Always start the Lifecycle Campaign on Level 1 ([YOUNG] Giant Beanstalk)!
-	_on_level_selected(0)
+	# Launch directly into the In-Engine 3D Title Screen!
+	_open_title_screen()
 
 
 func _set_floating_switchers_visible(show_panels: bool) -> void:
@@ -378,33 +413,33 @@ func _respawn_from_afterlife(fade_from_whiteout: bool = false) -> void:
 func _apply_duat_environment() -> void:
 	if _duat_env == null:
 		var sky := SkyboxLoader.build_layered_sky("res://assets/textures/skyboxes/duat_underworld", {
-			"sky_energy": 0.78,
+			"sky_energy": 0.42,
 			"enable_cloud_layer": true,
-			"cloud_opacity": 0.34,
+			"cloud_opacity": 0.32,
 			"cloud_uv_scale": 0.38,
 			"cloud_dome_curvature": 0.30,
 			"cloud_drift_speed": 0.0045,
-			"cloud_lit_color": Color(0.14, 0.30, 0.32),
-			"cloud_shadow_color": Color(0.015, 0.035, 0.06),
-			"cloud_silver_lining": 0.40,
+			"cloud_lit_color": Color(0.08, 0.18, 0.20),
+			"cloud_shadow_color": Color(0.008, 0.018, 0.03),
+			"cloud_silver_lining": 0.24,
 			"cloud_horizon_fade_min": 0.06,
 			"cloud_horizon_fade_max": 0.28,
-			"sun_disc_color": Color(0.62, 0.85, 0.82),
-			"sun_disc_size": 0.65,
-			"sun_disc_intensity": 0.45,
+			"sun_disc_color": Color(0.42, 0.65, 0.62),
+			"sun_disc_size": 0.55,
+			"sun_disc_intensity": 0.28,
 			"mie_g": 0.78,
-			"mie_intensity": 0.08,
-			"horizon_haze_color": Color(0.03, 0.11, 0.13),
-			"horizon_haze_strength": 0.16,
+			"mie_intensity": 0.05,
+			"horizon_haze_color": Color(0.015, 0.06, 0.08),
+			"horizon_haze_strength": 0.14,
 			"horizon_haze_falloff": 10.0,
-			"ground_mist_color": Color(0.03, 0.14, 0.15),
+			"ground_mist_color": Color(0.02, 0.08, 0.09),
 		})
 		if sky == null:
 			var sky_mat := ProceduralSkyMaterial.new()
-			sky_mat.sky_top_color = Color(0.01, 0.015, 0.04, 1.0)
-			sky_mat.sky_horizon_color = Color(0.03, 0.10, 0.12, 1.0)
-			sky_mat.ground_bottom_color = Color(0.005, 0.015, 0.02, 1.0)
-			sky_mat.ground_horizon_color = Color(0.02, 0.08, 0.10, 1.0)
+			sky_mat.sky_top_color = Color(0.006, 0.010, 0.024, 1.0)
+			sky_mat.sky_horizon_color = Color(0.018, 0.06, 0.075, 1.0)
+			sky_mat.ground_bottom_color = Color(0.004, 0.010, 0.014, 1.0)
+			sky_mat.ground_horizon_color = Color(0.014, 0.05, 0.065, 1.0)
 			sky_mat.sun_angle_max = 10.0
 			sky = Sky.new()
 			sky.sky_material = sky_mat
@@ -413,29 +448,29 @@ func _apply_duat_environment() -> void:
 		env.background_mode = Environment.BG_SKY
 		env.sky = sky
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-		env.ambient_light_color = Color(0.05, 0.14, 0.17, 1.0)
-		env.ambient_light_energy = 0.32
+		env.ambient_light_color = Color(0.04, 0.10, 0.12, 1.0)
+		env.ambient_light_energy = 0.14
 		env.tonemap_mode = Environment.TONE_MAPPER_ACES
-		env.tonemap_exposure = 1.08
-		env.tonemap_white = 6.0
+		env.tonemap_exposure = 0.78
+		env.tonemap_white = 6.2
 		env.ssao_enabled = true
-		env.ssao_intensity = 2.2
+		env.ssao_intensity = 2.4
 		env.ssao_radius = 1.4
 		env.fog_enabled = true
-		env.fog_light_color = Color(0.025, 0.085, 0.11, 1.0)
-		env.fog_light_energy = 1.15
-		env.fog_density = 0.011
+		env.fog_light_color = Color(0.015, 0.055, 0.07, 1.0)
+		env.fog_light_energy = 0.55
+		env.fog_density = 0.012
 		env.fog_sky_affect = 0.0
-		env.fog_aerial_perspective = 0.28
+		env.fog_aerial_perspective = 0.18
 		env.glow_enabled = true
-		env.glow_intensity = 1.0
-		env.glow_strength = 1.05
-		env.glow_bloom = 0.44
-		env.glow_hdr_threshold = 0.82
+		env.glow_intensity = 0.42
+		env.glow_strength = 0.78
+		env.glow_bloom = 0.12
+		env.glow_hdr_threshold = 1.08
 		env.adjustment_enabled = true
-		env.adjustment_brightness = 1.02
-		env.adjustment_contrast = 1.26
-		env.adjustment_saturation = 1.24
+		env.adjustment_brightness = 0.92
+		env.adjustment_contrast = 1.24
+		env.adjustment_saturation = 1.18
 		_duat_env = env
 
 	if world_environment != null:
@@ -449,8 +484,8 @@ func _apply_duat_environment() -> void:
 				"shadow_enabled": directional_light.shadow_enabled,
 				"rotation_degrees": directional_light.rotation_degrees,
 			}
-		directional_light.light_color = Color(0.56, 0.82, 0.88, 1.0)
-		directional_light.light_energy = 0.68
+		directional_light.light_color = Color(0.45, 0.72, 0.78, 1.0)
+		directional_light.light_energy = 0.34
 		directional_light.shadow_enabled = true
 		directional_light.shadow_blur = 1.4
 		directional_light.rotation_degrees = Vector3(-34.0, 148.0, 0.0)
@@ -459,6 +494,29 @@ func _apply_duat_environment() -> void:
 func _on_level_selected(index: int) -> void:
 	if _level_manager == null:
 		return
+	if _in_title_screen:
+		_in_title_screen = false
+		if is_instance_valid(_title_screen) and _title_screen.has_method("close_title_screen"):
+			_title_screen.close_title_screen()
+		if hud != null:
+			hud.visible = true
+		if player != null:
+			player.visible = true
+			player.process_mode = Node.PROCESS_MODE_INHERIT
+			var cam_rig := player.get_node_or_null("CameraRig")
+			if is_instance_valid(cam_rig):
+				var cam := cam_rig.find_child("Camera3D", true, false) as Camera3D
+				if is_instance_valid(cam):
+					cam.current = true
+	if _in_cutscene:
+		_in_cutscene = false
+		if is_instance_valid(_mustard_cutscene) and _mustard_cutscene.has_method("stop_cutscene"):
+			_mustard_cutscene.stop_cutscene()
+		if hud != null:
+			hud.visible = true
+		if player != null:
+			player.visible = true
+			player.process_mode = Node.PROCESS_MODE_INHERIT
 	if not _art_defaults_captured and _art_manager != null:
 		_art_manager.capture_defaults(self)
 		_art_defaults_captured = true
@@ -571,3 +629,103 @@ func _on_persona_checkpoint_triggered(persona: Dictionary) -> void:
 func _on_age_powerup_selected(powerup: Dictionary) -> void:
 	if player != null and player.has_method("set_active_age_powerup"):
 		player.set_active_age_powerup(powerup)
+
+
+func _open_title_screen() -> void:
+	_in_title_screen = true
+	_in_cutscene = false
+	if is_instance_valid(_mustard_cutscene) and _mustard_cutscene.has_method("stop_cutscene"):
+		_mustard_cutscene.stop_cutscene()
+	if _level_manager != null and _level_manager.has_method("hide_active_level_for_afterlife"):
+		_level_manager.hide_active_level_for_afterlife(self)
+	if hud != null:
+		hud.visible = false
+	if _persona_card != null and _persona_card.has_method("hide_card"):
+		_persona_card.hide_card()
+	if player != null:
+		player.visible = false
+		player.process_mode = Node.PROCESS_MODE_DISABLED
+	if is_instance_valid(_title_screen) and _title_screen.has_method("open_title_screen"):
+		_title_screen.open_title_screen(self, _active_prototype_index)
+
+
+func _on_title_preview_map_switch() -> void:
+	if not _in_title_screen or _level_manager == null:
+		return
+	var count: int = int(_level_manager.get_level_count())
+	if count <= 0:
+		return
+	var pick := randi() % count
+	if count > 1 and pick == _last_title_preview_map:
+		pick = (pick + 1 + (randi() % (count - 1))) % count
+	_last_title_preview_map = pick
+
+	_level_manager.switch_level(
+		self,
+		pick,
+		_on_custom_level_summit,
+		_on_player_left_main_path,
+		_on_milestone_reached
+	)
+	if pick == LevelManagerScript.EGYPT_LEVEL_INDEX and _art_manager != null and art_fx_root != null:
+		_art_manager.apply_style(self, art_fx_root, _active_art_index)
+
+	# Position the live Title Screen character right on the loaded map overlooking moving NPCs & obstacles!
+	var vantage := Vector3(0.0, 0.02, 1.5)
+	var custom_lvl: Node3D = _level_manager.get_active_custom_level()
+	if is_instance_valid(custom_lvl) and custom_lvl.has_method("sample_spine"):
+		var z_spot := -38.0
+		var sp: Dictionary = custom_lvl.sample_spine(z_spot)
+		var cx := float(sp.get("x", 0.0))
+		var cy := float(custom_lvl.sample_surface_y(cx, z_spot)) if custom_lvl.has_method("sample_surface_y") else float(sp.get("y", 0.0))
+		vantage = Vector3(cx, cy + 0.02, z_spot)
+	if is_instance_valid(_title_screen) and _title_screen.has_method("set_stage_world_vantage"):
+		_title_screen.set_stage_world_vantage(vantage)
+
+
+func _on_title_start_game(model_index: int) -> void:
+	_in_title_screen = false
+	_active_prototype_index = model_index
+	if is_instance_valid(_title_screen) and _title_screen.has_method("close_title_screen"):
+		_title_screen.close_title_screen()
+	if hud != null:
+		hud.visible = true
+	if player != null:
+		player.visible = true
+		player.process_mode = Node.PROCESS_MODE_INHERIT
+		var cam_rig := player.get_node_or_null("CameraRig")
+		if is_instance_valid(cam_rig):
+			var cam := cam_rig.find_child("Camera3D", true, false) as Camera3D
+			if is_instance_valid(cam):
+				cam.current = true
+	# Always start campaign on Level 1 ([YOUNG] Giant Beanstalk)!
+	_on_level_selected(0)
+
+
+func _on_mustard_mary_ascent_completed() -> void:
+	if _in_cutscene:
+		return
+	_in_cutscene = true
+	if _level_manager != null and _level_manager.has_method("hide_active_level_for_afterlife"):
+		_level_manager.hide_active_level_for_afterlife(self)
+	if hud != null:
+		hud.visible = false
+	if _persona_card != null and _persona_card.has_method("hide_card"):
+		_persona_card.hide_card()
+	if player != null:
+		player.visible = false
+		player.process_mode = Node.PROCESS_MODE_DISABLED
+	if is_instance_valid(_mustard_cutscene) and _mustard_cutscene.has_method("start_cutscene"):
+		_mustard_cutscene.start_cutscene(_active_prototype_index)
+
+
+func _on_mustard_cutscene_finished() -> void:
+	_in_cutscene = false
+	_open_title_screen()
+
+
+func _on_mouse_sensitivity_changed(value: float) -> void:
+	if player != null:
+		var cam_rig := player.get_node_or_null("CameraRig")
+		if is_instance_valid(cam_rig) and "mouse_sensitivity" in cam_rig:
+			cam_rig.set("mouse_sensitivity", value * 0.004)
