@@ -336,11 +336,12 @@ class BreakableWallNode extends Node3D:
 class SizeElixirNode extends Node3D:
 	const PICKUP_RANGE := 2.2
 	const RESPAWN_SECONDS := 9.0
-	const CRYSTAL_BASE_Y := 2.05
+	const CRYSTAL_BASE_Y := 2.08
 
 	var _player: Node3D = null
 	var _target_scale: float = 1.65
 	var _duration: float = 16.0
+	var _is_size_down: bool = false
 	var _active: bool = true
 	var _respawn_timer: float = 0.0
 	var _anim_time: float = 0.0
@@ -350,10 +351,11 @@ class SizeElixirNode extends Node3D:
 	var _glow_light: OmniLight3D = null
 	var _label: Label3D = null
 
-	func setup(target_scale: float, duration: float, player: Node3D) -> void:
+	func setup(target_scale: float, duration: float, player: Node3D, is_size_down: bool = false) -> void:
 		_target_scale = target_scale
 		_duration = duration
 		_player = player
+		_is_size_down = is_size_down or (target_scale < 1.0)
 		_build_geometry()
 
 	func set_player(p: Node3D) -> void:
@@ -371,7 +373,7 @@ class SizeElixirNode extends Node3D:
 			_glow_light.visible = is_on
 		if is_instance_valid(_label):
 			_label.visible = is_on
-			_label.text = "VITALITY ELIXIR\nBIG 3RD LEG!"
+			_label.text = "WANK IT\nSIZE DOWN!" if _is_size_down else "ED PILL\nSIZE UP!"
 
 	func _build_geometry() -> void:
 		var stone_mat := StandardMaterial3D.new()
@@ -379,31 +381,16 @@ class SizeElixirNode extends Node3D:
 		stone_mat.roughness = 0.72
 		stone_mat.metallic = 0.08
 
-		var gold_mat := StandardMaterial3D.new()
-		gold_mat.albedo_color = Color(0.96, 0.78, 0.28, 1.0)
-		gold_mat.roughness = 0.26
-		gold_mat.metallic = 0.78
-		gold_mat.emission_enabled = true
-		gold_mat.emission = Color(0.95, 0.70, 0.20, 1.0)
-		gold_mat.emission_energy_multiplier = 0.55
+		var accent_col := Color(1.0, 0.56, 0.44, 1.0) if _is_size_down else Color(0.24, 0.62, 1.0, 1.0)
+		var ring_mat := StandardMaterial3D.new()
+		ring_mat.albedo_color = accent_col
+		ring_mat.roughness = 0.22
+		ring_mat.metallic = 0.68
+		ring_mat.emission_enabled = true
+		ring_mat.emission = accent_col
+		ring_mat.emission_energy_multiplier = 1.65
 
-		var elixir_mat := StandardMaterial3D.new()
-		elixir_mat.albedo_color = Color(0.76, 0.34, 0.98, 1.0)
-		elixir_mat.roughness = 0.16
-		elixir_mat.metallic = 0.22
-		elixir_mat.emission_enabled = true
-		elixir_mat.emission = Color(0.84, 0.42, 1.0, 1.0)
-		elixir_mat.emission_energy_multiplier = 2.1
-
-		var halo_mat := StandardMaterial3D.new()
-		halo_mat.albedo_color = Color(1.0, 0.84, 0.34, 1.0)
-		halo_mat.roughness = 0.20
-		halo_mat.metallic = 0.65
-		halo_mat.emission_enabled = true
-		halo_mat.emission = Color(1.0, 0.76, 0.24, 1.0)
-		halo_mat.emission_energy_multiplier = 2.4
-
-		# Fluted stone plinth with beveled base and golden collar ring.
+		# Fluted stone plinth with beveled base and glowing collar ring.
 		var base_slab := MeshInstance3D.new()
 		base_slab.mesh = HighPolyMeshKit.make_beveled_box(Vector3(1.56, 0.24, 1.56), 0.06)
 		base_slab.material_override = stone_mat
@@ -418,63 +405,204 @@ class SizeElixirNode extends Node3D:
 
 		var collar := MeshInstance3D.new()
 		collar.mesh = HighPolyMeshKit.make_torus(0.58, 0.075, 24, 12)
-		collar.material_override = gold_mat
+		collar.material_override = ring_mat
 		collar.position = Vector3(0.0, 1.12, 0.0)
 		add_child(collar)
 
-		# Floating golden-violet crystal potion vial + orbiting halo ring.
+		# Floating spinning icon pivot (3D Pill Capsule for ED Pill, 3D Open Human Hand for Wank It!)
 		_crystal_pivot = Node3D.new()
-		_crystal_pivot.name = "ElixirCrystalPivot"
+		_crystal_pivot.name = "PickupIconPivot"
 		_crystal_pivot.position = Vector3(0.0, CRYSTAL_BASE_Y, 0.0)
 		add_child(_crystal_pivot)
 
-		var upper_dome := MeshInstance3D.new()
-		upper_dome.mesh = HighPolyMeshKit.make_ornate_dome(0.42, 0.64, 10, 24)
-		upper_dome.material_override = elixir_mat
-		_crystal_pivot.add_child(upper_dome)
-
-		var lower_dome := MeshInstance3D.new()
-		lower_dome.mesh = HighPolyMeshKit.make_ornate_dome(0.42, 0.64, 10, 24)
-		lower_dome.material_override = elixir_mat
-		lower_dome.rotation_degrees = Vector3(180.0, 0.0, 0.0)
-		_crystal_pivot.add_child(lower_dome)
-
-		var vial_band := MeshInstance3D.new()
-		vial_band.mesh = HighPolyMeshKit.make_torus(0.43, 0.055, 24, 10)
-		vial_band.material_override = gold_mat
-		_crystal_pivot.add_child(vial_band)
-
-		var stopper := MeshInstance3D.new()
-		stopper.mesh = HighPolyMeshKit.make_ornate_dome(0.16, 0.22, 8, 16)
-		stopper.material_override = gold_mat
-		stopper.position = Vector3(0.0, 0.60, 0.0)
-		_crystal_pivot.add_child(stopper)
+		if _is_size_down:
+			_build_open_hand_icon(_crystal_pivot)
+		else:
+			_build_pill_capsule_icon(_crystal_pivot)
 
 		_halo_ring = MeshInstance3D.new()
 		_halo_ring.name = "OrbitHalo"
-		_halo_ring.mesh = HighPolyMeshKit.make_torus(0.82, 0.055, 28, 12)
-		_halo_ring.material_override = halo_mat
+		_halo_ring.mesh = HighPolyMeshKit.make_torus(0.86, 0.055, 28, 12)
+		_halo_ring.material_override = ring_mat
 		_halo_ring.rotation_degrees = Vector3(62.0, 0.0, 18.0)
 		_crystal_pivot.add_child(_halo_ring)
 
 		_glow_light = OmniLight3D.new()
-		_glow_light.name = "ElixirGlow"
-		_glow_light.light_color = Color(0.95, 0.68, 1.0, 1.0)
+		_glow_light.name = "PickupGlow"
+		_glow_light.light_color = Color(1.0, 0.72, 0.56, 1.0) if _is_size_down else Color(0.32, 0.72, 1.0, 1.0)
 		_glow_light.light_energy = 2.2
 		_glow_light.omni_range = 6.5
 		_glow_light.position = Vector3(0.0, CRYSTAL_BASE_Y, 0.0)
 		add_child(_glow_light)
 
 		_label = Label3D.new()
-		_label.name = "ElixirLabel"
-		_label.text = "VITALITY ELIXIR\nBIG 3RD LEG!"
-		_label.font_size = 44
+		_label.name = "PickupLabel"
+		_label.text = "WANK IT\nSIZE DOWN!" if _is_size_down else "ED PILL\nSIZE UP!"
+		_label.font_size = 46
 		_label.outline_size = 12
-		_label.modulate = Color(1.0, 0.90, 1.0, 1.0)
-		_label.outline_modulate = Color(0.18, 0.04, 0.26, 0.95)
+		_label.modulate = Color(1.0, 0.88, 0.78, 1.0) if _is_size_down else Color(0.82, 0.94, 1.0, 1.0)
+		_label.outline_modulate = Color(0.24, 0.08, 0.06, 0.95) if _is_size_down else Color(0.04, 0.14, 0.34, 0.95)
 		_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		_label.position = Vector3(0.0, 3.35, 0.0)
+		_label.position = Vector3(0.0, 3.38, 0.0)
 		add_child(_label)
+
+	func _build_pill_capsule_icon(pivot: Node3D) -> void:
+		# Iconic two-tone glossy blue & white 3D Pill Capsule tilted at 34 degrees!
+		var pill_root := Node3D.new()
+		pill_root.rotation_degrees = Vector3(0.0, 0.0, -34.0)
+		pivot.add_child(pill_root)
+
+		var blue_mat := StandardMaterial3D.new()
+		blue_mat.albedo_color = Color(0.14, 0.52, 0.98, 1.0)
+		blue_mat.roughness = 0.12
+		blue_mat.metallic = 0.12
+		blue_mat.clearcoat_enabled = true
+		blue_mat.clearcoat = 0.9
+		blue_mat.emission_enabled = true
+		blue_mat.emission = Color(0.16, 0.54, 1.0, 1.0)
+		blue_mat.emission_energy_multiplier = 0.75
+
+		var white_mat := StandardMaterial3D.new()
+		white_mat.albedo_color = Color(0.96, 0.97, 0.99, 1.0)
+		white_mat.roughness = 0.14
+		white_mat.metallic = 0.08
+		white_mat.clearcoat_enabled = true
+		white_mat.clearcoat = 0.85
+		white_mat.emission_enabled = true
+		white_mat.emission = Color(0.85, 0.92, 1.0, 1.0)
+		white_mat.emission_energy_multiplier = 0.35
+
+		var seam_mat := StandardMaterial3D.new()
+		seam_mat.albedo_color = Color(0.85, 0.90, 0.98, 1.0)
+		seam_mat.metallic = 0.65
+		seam_mat.roughness = 0.25
+
+		var r := 0.29
+		var half_cyl := 0.32
+
+		# Top blue half (cylinder + hemisphere cap)
+		var top_cyl_mesh := CylinderMesh.new()
+		top_cyl_mesh.top_radius = r
+		top_cyl_mesh.bottom_radius = r
+		top_cyl_mesh.height = half_cyl
+		top_cyl_mesh.radial_segments = 24
+		var top_cyl := MeshInstance3D.new()
+		top_cyl.mesh = top_cyl_mesh
+		top_cyl.material_override = blue_mat
+		top_cyl.position = Vector3(0.0, half_cyl * 0.5, 0.0)
+		pill_root.add_child(top_cyl)
+
+		var cap_mesh := SphereMesh.new()
+		cap_mesh.radius = r
+		cap_mesh.height = r * 2.0
+		cap_mesh.radial_segments = 24
+		cap_mesh.rings = 14
+		var top_cap := MeshInstance3D.new()
+		top_cap.mesh = cap_mesh
+		top_cap.material_override = blue_mat
+		top_cap.position = Vector3(0.0, half_cyl, 0.0)
+		pill_root.add_child(top_cap)
+
+		# Bottom white half (slightly narrower inner sleeve + hemisphere cap)
+		var bot_cyl_mesh := CylinderMesh.new()
+		bot_cyl_mesh.top_radius = r * 0.95
+		bot_cyl_mesh.bottom_radius = r * 0.95
+		bot_cyl_mesh.height = half_cyl
+		bot_cyl_mesh.radial_segments = 24
+		var bot_cyl := MeshInstance3D.new()
+		bot_cyl.mesh = bot_cyl_mesh
+		bot_cyl.material_override = white_mat
+		bot_cyl.position = Vector3(0.0, -half_cyl * 0.5, 0.0)
+		pill_root.add_child(bot_cyl)
+
+		var bot_cap_mesh := SphereMesh.new()
+		bot_cap_mesh.radius = r * 0.95
+		bot_cap_mesh.height = r * 1.90
+		bot_cap_mesh.radial_segments = 24
+		bot_cap_mesh.rings = 14
+		var bot_cap := MeshInstance3D.new()
+		bot_cap.mesh = bot_cap_mesh
+		bot_cap.material_override = white_mat
+		bot_cap.position = Vector3(0.0, -half_cyl, 0.0)
+		pill_root.add_child(bot_cap)
+
+		# Crisp capsule seam ring
+		var seam := MeshInstance3D.new()
+		seam.mesh = HighPolyMeshKit.make_torus(r * 0.99, 0.022, 24, 10)
+		seam.material_override = seam_mat
+		pill_root.add_child(seam)
+
+	func _build_open_hand_icon(pivot: Node3D) -> void:
+		# Sculpted 3D open human hand (palm + wrist + 4 splayed fingers + thumb)!
+		var hand_root := Node3D.new()
+		hand_root.position = Vector3(0.0, -0.10, 0.0)
+		pivot.add_child(hand_root)
+
+		var skin_mat := StandardMaterial3D.new()
+		skin_mat.albedo_color = Color(0.96, 0.76, 0.62, 1.0)
+		skin_mat.roughness = 0.42
+		skin_mat.metallic = 0.04
+		skin_mat.emission_enabled = true
+		skin_mat.emission = Color(0.98, 0.62, 0.46, 1.0)
+		skin_mat.emission_energy_multiplier = 0.48
+
+		# Rounded palm
+		var palm := MeshInstance3D.new()
+		palm.mesh = HighPolyMeshKit.make_beveled_box(Vector3(0.54, 0.56, 0.16), 0.06)
+		palm.material_override = skin_mat
+		palm.position = Vector3(0.0, 0.0, 0.0)
+		hand_root.add_child(palm)
+
+		# Wrist base
+		var wrist_mesh := CylinderMesh.new()
+		wrist_mesh.top_radius = 0.19
+		wrist_mesh.bottom_radius = 0.17
+		wrist_mesh.height = 0.24
+		wrist_mesh.radial_segments = 18
+		var wrist := MeshInstance3D.new()
+		wrist.mesh = wrist_mesh
+		wrist.material_override = skin_mat
+		wrist.position = Vector3(0.0, -0.34, 0.0)
+		hand_root.add_child(wrist)
+
+		# 4 splayed fingers (Index, Middle, Ring, Pinky)
+		var finger_specs := [
+			{"x": -0.20, "len": 0.46, "r": 0.058, "tilt": 11.0},
+			{"x": -0.065, "len": 0.54, "r": 0.060, "tilt": 3.0},
+			{"x": 0.075, "len": 0.49, "r": 0.058, "tilt": -4.0},
+			{"x": 0.20, "len": 0.38, "r": 0.052, "tilt": -13.0},
+		]
+		for fs in finger_specs:
+			var f_pivot := Node3D.new()
+			f_pivot.position = Vector3(float(fs["x"]), 0.25, 0.0)
+			f_pivot.rotation_degrees = Vector3(0.0, 0.0, float(fs["tilt"]))
+			hand_root.add_child(f_pivot)
+			var cap := CapsuleMesh.new()
+			cap.radius = float(fs["r"])
+			cap.height = float(fs["len"])
+			cap.radial_segments = 14
+			cap.rings = 6
+			var f_mi := MeshInstance3D.new()
+			f_mi.mesh = cap
+			f_mi.material_override = skin_mat
+			f_mi.position = Vector3(0.0, float(fs["len"]) * 0.46, 0.0)
+			f_pivot.add_child(f_mi)
+
+		# Angled thumb on the left side
+		var thumb_pivot := Node3D.new()
+		thumb_pivot.position = Vector3(-0.27, -0.06, 0.02)
+		thumb_pivot.rotation_degrees = Vector3(0.0, 0.0, 48.0)
+		hand_root.add_child(thumb_pivot)
+		var thumb_cap := CapsuleMesh.new()
+		thumb_cap.radius = 0.068
+		thumb_cap.height = 0.38
+		thumb_cap.radial_segments = 14
+		thumb_cap.rings = 6
+		var thumb_mi := MeshInstance3D.new()
+		thumb_mi.mesh = thumb_cap
+		thumb_mi.material_override = skin_mat
+		thumb_mi.position = Vector3(0.0, 0.16, 0.0)
+		thumb_pivot.add_child(thumb_mi)
 
 	func _physics_process(delta: float) -> void:
 		_anim_time += delta
@@ -554,7 +682,7 @@ static func spawn_breakable_wall(
 	return wall
 
 
-## 2. Old-Age Vitality Size-Up Elixir Pickup
+## 2a. ED Pill (Size-Up Pickup — 3D Pill Capsule)
 static func spawn_size_elixir(
 	parent: Node3D,
 	pos: Vector3,
@@ -563,12 +691,29 @@ static func spawn_size_elixir(
 	player: Node3D = null
 ) -> Node3D:
 	var elixir := SizeElixirNode.new()
-	elixir.name = "VitalitySizeElixir"
+	elixir.name = "EDPillPickup"
 	elixir.position = pos
-	elixir.setup(target_scale, duration, player)
+	elixir.setup(target_scale, duration, player, false)
 	if is_instance_valid(parent):
 		parent.add_child(elixir)
 	return elixir
+
+
+## 2b. Wank It (Size-Down Pickup — 3D Open Human Hand)
+static func spawn_size_down_elixir(
+	parent: Node3D,
+	pos: Vector3,
+	target_scale: float = 0.48,
+	duration: float = 14.0,
+	player: Node3D = null
+) -> Node3D:
+	var pickup := SizeElixirNode.new()
+	pickup.name = "WankItPickup"
+	pickup.position = pos
+	pickup.setup(target_scale, duration, player, true)
+	if is_instance_valid(parent):
+		parent.add_child(pickup)
+	return pickup
 
 
 ## 3. Elevated Shortcut Catwalk

@@ -711,6 +711,86 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 		used_obs_zs.append(candidate)
 		return candidate
 
+	# --- Cycle 5 Act III (OLD-AGE) Tactical Set-Pieces ---
+	# A. 3 Golden-Cracked Marble Temple Barricades paired with glowing ED Pill pickups
+	var barricade_specs: Array[Dictionary] = [
+		{"t": 0.09, "pill_ox": 0.0, "h": 3.8, "w_mult": 1.82, "sign": "OLD AGE = SMALL LEG!\nPOP AN ED PILL TO SMASH & VAULT!"},
+		{"t": 0.43, "pill_ox": -1.2, "h": 4.0, "w_mult": 1.85, "sign": "MARBLE TEMPLE BARRICADE!\nDOSE UP & SHATTER ZEUS'S WALL!"},
+		{"t": 0.78, "pill_ox": 1.2, "h": 4.2, "w_mult": 1.88, "sign": "FINAL MARBLE SEAL!\nED PILL POWER THROUGH!"},
+	]
+	var marble_wall_col := Color(0.92, 0.89, 0.82)
+	var gold_crack_col := Color(1.0, 0.82, 0.24)
+	for b_idx in range(barricade_specs.size()):
+		var spec: Dictionary = barricade_specs[b_idx]
+		var wz := Z_START - float(spec["t"]) * total_length
+		var wsp := sample_spine(wz)
+		var whw := float(wsp["half_width"])
+		var wcx := float(wsp["x"])
+		var wcy := sample_surface_y(wcx, wz)
+		var wall := LevelTerrainToys.spawn_breakable_wall(
+			_hazards_root,
+			Vector3(wcx, wcy, wz),
+			whw * float(spec["w_mult"]),
+			float(spec["h"]),
+			marble_wall_col,
+			gold_crack_col,
+			_player_node
+		)
+		if is_instance_valid(wall):
+			_terrain_toys.append(wall)
+		used_obs_zs.append(wz)
+		# Glowing ED Pill right before the barricade so Old-Age players restore massive 3rd leg!
+		var pill_z := wz + 9.5
+		spawn_ed_pill(pill_z, float(spec["pill_ox"]), 1.78, 18.0)
+		used_obs_zs.append(pill_z)
+		# Witty instructional sign just ahead of the ED Pill
+		var sign_z := wz + 14.5
+		var ssp := sample_spine(sign_z)
+		var sign_side := 1.0 if (b_idx % 2 == 0) else -1.0
+		var sign_x := float(ssp["x"]) + sign_side * (float(ssp["half_width"]) - 0.8)
+		spawn_sign(_props_root, Vector3(sign_x, sample_surface_y(sign_x, sign_z), sign_z), str(spec["sign"]), -sign_side * 22.0)
+
+	# B. Oracle Column Squeeze (t = 0.58..0.605) preceded by a Wank It pickup!
+	var squeeze_center_z := Z_START - 0.59 * total_length
+	var wank_z := squeeze_center_z + 13.0
+	spawn_wank_it(wank_z, 0.0, 0.46, 16.0)
+	used_obs_zs.append(wank_z)
+	var sq_sign_z := wank_z + 4.5
+	var sq_ssp := sample_spine(sq_sign_z)
+	var sq_sign_x := float(sq_ssp["x"]) - (float(sq_ssp["half_width"]) - 0.8)
+	spawn_sign(
+		_props_root,
+		Vector3(sq_sign_x, sample_surface_y(sq_sign_x, sq_sign_z), sq_sign_z),
+		"ORACLE COLUMN SQUEEZE!\nWANK IT TO SHRINK & SLIP THROUGH!",
+		22.0
+	)
+	_build_oracle_column_squeeze(_hazards_root, squeeze_center_z, used_obs_zs)
+
+	# C. Zeus Storm-Updraft Geysers for epic high-altitude vaults (t = 0.64, 0.73, 0.89)
+	var updraft_ts: Array[float] = [0.64, 0.73, 0.89]
+	var updraft_sign_z := Z_START - 0.62 * total_length
+	var usp := sample_spine(updraft_sign_z)
+	var ux_sign := float(usp["x"]) + (float(usp["half_width"]) - 0.8)
+	spawn_sign(
+		_props_root,
+		Vector3(ux_sign, sample_surface_y(ux_sign, updraft_sign_z), updraft_sign_z),
+		"ZEUS STORM UPDRAFTS!\nRIDE THE GEYSERS TO THE CLOUDS!",
+		-22.0
+	)
+	# Bonus ED Pill right before the final summit storm-vault push
+	spawn_ed_pill(Z_START - 0.875 * total_length, 0.0, 1.80, 18.0)
+	for u_idx in range(updraft_ts.size()):
+		var uz := Z_START - updraft_ts[u_idx] * total_length
+		used_obs_zs.append(uz)
+		var u_ox := 0.0 if (u_idx == 2) else (1.1 if (u_idx % 2 == 0) else -1.1)
+		spawn_themed_obstacle(uz, u_ox, _create_zeus_updraft_visual(u_idx), {
+			"kind": 2,
+			"burst_interval": 2.35,
+			"knock_impulse": 29.0 + float(u_idx) * 1.5,
+			"zone_radius": 2.9,
+			"no_difficulty_scale": true,
+		})
+
 	# 1. 18 Bronze Harpies (custom winged biters that swoop, latch & spray red liquid)
 	var harpy_ts: Array[float] = progressive_ts(18, 0.05, 0.94, 1.65, 4101)
 	for i in range(harpy_ts.size()):
@@ -788,6 +868,85 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 			"tug_force": 38.0,
 			"cooldown": 2.5,
 		})
+
+
+func _build_oracle_column_squeeze(parent: Node3D, center_z: float, used_obs_zs: Array[float]) -> void:
+	var squeeze_root := Node3D.new()
+	squeeze_root.name = "OracleColumnSqueeze"
+	parent.add_child(squeeze_root)
+
+	var mat_marble := make_mat(Color(0.95, 0.92, 0.86), 0.50, 0.08)
+	var mat_gold := make_mat(Color(0.98, 0.82, 0.26), 0.22, 0.88, Color(0.98, 0.78, 0.20), 0.45)
+	var mat_oracle_glow := make_mat(Color(0.36, 0.92, 1.0), 0.16, 0.15, Color(0.28, 0.88, 1.0), 2.2)
+
+	# 3 staggered pairs of fluted marble Oracle Columns forming a tight slalom corridor
+	var gate_specs: Array[Dictionary] = [
+		{"dz": 5.5, "slot_x": -0.75, "gap_hw": 1.75},
+		{"dz": 0.0, "slot_x": 0.85, "gap_hw": 1.68},
+		{"dz": -5.5, "slot_x": -0.65, "gap_hw": 1.72},
+	]
+	var col_radius := 0.72
+	var col_height := 5.6
+	for g_idx in range(gate_specs.size()):
+		var g: Dictionary = gate_specs[g_idx]
+		var gz := center_z + float(g["dz"])
+		used_obs_zs.append(gz)
+		var gsp := sample_spine(gz)
+		var gcx := float(gsp["x"])
+		var ghw := float(gsp["half_width"])
+		var slot_x := float(g["slot_x"])
+		var gap_hw := float(g["gap_hw"])
+
+		# Left and right flanking marble columns pinching the Sacred Way to a tight oracle slot
+		var col_offsets: Array[float] = [
+			clampf(slot_x - gap_hw - col_radius, -ghw + 0.6, ghw - 0.6),
+			clampf(slot_x + gap_hw + col_radius, -ghw + 0.6, ghw - 0.6),
+		]
+		for c_i in range(col_offsets.size()):
+			var wx := gcx + col_offsets[c_i]
+			var wy := sample_surface_y(wx, gz) - 0.25
+			var col_pos := Vector3(wx, wy, gz)
+			add_beveled_box(squeeze_root, col_pos + Vector3(0.0, 0.35, 0.0), Vector3(1.75, 0.9, 1.75), mat_marble, Vector3.ZERO, 0.10, "marble")
+			add_torus(squeeze_root, col_pos + Vector3(0.0, 0.82, 0.0), col_radius + 0.12, 0.11, mat_gold, Vector3.ZERO, "metal")
+			add_fluted_column(squeeze_root, col_pos + Vector3(0.0, 0.8 + col_height * 0.5, 0.0), col_radius, col_height, mat_marble, 14, Vector3.ZERO, "marble")
+			add_torus(squeeze_root, col_pos + Vector3(0.0, 0.78 + col_height, 0.0), col_radius + 0.10, 0.10, mat_gold, Vector3.ZERO, "metal")
+			add_sphere(squeeze_root, col_pos + Vector3(0.0, 1.25 + col_height, 0.0), 0.36, mat_oracle_glow)
+
+			# Solid Jolt-safe StaticBody3D collider so oversized legs genuinely snag unless shrunk!
+			var body := StaticBody3D.new()
+			body.name = "OracleColCollider_%d_%d" % [g_idx, c_i]
+			body.collision_layer = 1
+			body.collision_mask = 0
+			body.position = col_pos + Vector3(0.0, col_height * 0.5 + 0.4, 0.0)
+			var cs := CollisionShape3D.new()
+			var cyl := CylinderShape3D.new()
+			cyl.radius = col_radius + 0.06
+			cyl.height = col_height + 0.8
+			cs.shape = cyl
+			body.add_child(cs)
+			squeeze_root.add_child(body)
+
+		# Overhead golden lintel arch framing the narrow Oracle Squeeze (clear at y = 6.2m)
+		var arch_y := sample_surface_y(gcx + slot_x, gz) + 6.0
+		add_curved_arch(squeeze_root, Vector3(gcx + slot_x, arch_y, gz), (gap_hw + col_radius) * 2.0, 1.4, 0.42, 0.78, mat_gold, Vector3.ZERO, "metal")
+
+
+func _create_zeus_updraft_visual(idx: int) -> Node3D:
+	var root := Node3D.new()
+	root.name = "ZeusStormUpdraft_%d" % idx
+	var mat_marble := make_mat(Color(0.94, 0.91, 0.85), 0.48, 0.08)
+	var mat_gold := make_mat(Color(0.98, 0.84, 0.28), 0.20, 0.90, Color(1.0, 0.82, 0.22), 0.65)
+	var mat_wind := make_mat(Color(0.45, 0.94, 1.0), 0.14, 0.10, Color(0.32, 0.90, 1.0), 2.6, 0.58)
+	var mat_bolt := make_mat(Color(1.0, 0.96, 0.58), 0.10, 0.20, Color(1.0, 0.90, 0.36), 3.0)
+
+	# Grounded marble storm-vent ring & ascending electric-cyan updraft vortex rings
+	add_fluted_column(root, Vector3(0.0, 0.18, 0.0), 1.35, 0.55, mat_marble, 16, Vector3.ZERO, "marble")
+	add_torus(root, Vector3(0.0, 0.46, 0.0), 1.28, 0.14, mat_gold, Vector3.ZERO, "metal")
+	add_cylinder(root, Vector3(0.0, 1.85, 0.0), 1.15, 0.68, 2.9, mat_wind)
+	add_torus(root, Vector3(0.0, 1.15, 0.0), 1.12, 0.10, mat_wind, Vector3(6.0, 0.0, 0.0), "energy")
+	add_torus(root, Vector3(0.0, 2.10, 0.0), 1.36, 0.11, mat_bolt, Vector3(-6.0, 0.0, 4.0), "energy")
+	add_torus(root, Vector3(0.0, 3.05, 0.0), 1.58, 0.09, mat_wind, Vector3(5.0, 0.0, -5.0), "energy")
+	return root
 
 
 func _create_bronze_harpy_visual(idx: int) -> Node3D:

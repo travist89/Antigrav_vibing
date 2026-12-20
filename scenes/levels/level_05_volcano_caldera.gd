@@ -875,6 +875,135 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 			"hit_radius": 0.95,
 		})
 
+	# 6. Cycle 5 Act III Endgame Mastery Set-Pieces (Magma-Fissure Walls, Basalt Squeezes & Thermal Updrafts!)
+	_build_volcano_endgame_trials(obsidian_mat, basalt_mat, magma_mat, ember_mat, upper_obs_anchors, z_min, z_max)
+
+
+func _nudge_volcano_z_clear_of_chasms(raw_z: float, approach_span: float, z_min: float, z_max: float) -> float:
+	var z := clampf(raw_z, z_min, z_max)
+	for _attempt in range(8):
+		var blocked := false
+		for ch in _planned_chasms:
+			var ch_hi := float(ch.get("z_start", 0.0)) + 4.5
+			var ch_lo := float(ch.get("z_end", 0.0)) - 4.5
+			var z_approach := z + approach_span
+			if (z <= ch_hi and z >= ch_lo) or (z_approach <= ch_hi and z_approach >= ch_lo):
+				blocked = true
+				z = clampf(ch_lo - 10.5, z_min, z_max)
+				break
+		if not blocked:
+			break
+	return z
+
+
+func _build_volcano_endgame_trials(
+	obsidian_mat: Material,
+	basalt_mat: Material,
+	magma_mat: Material,
+	ember_mat: Material,
+	upper_obs_anchors: Array[Vector2],
+	z_min: float,
+	z_max: float
+) -> void:
+	# 6a. 3 Obsidian Magma-Fissure Walls paired with ED Pill pickups on timed sprint chains!
+	var wall_ts: Array[float] = [0.24, 0.58, 0.80]
+	var obsidian_wall_col := Color(0.10, 0.08, 0.12)
+	var lava_crack_col := Color(1.0, 0.36, 0.05)
+	for wi in range(wall_ts.size()):
+		var wz := _nudge_volcano_z_clear_of_chasms(Z_START - wall_ts[wi] * total_length, 11.5, z_min, z_max)
+		var wsp := sample_spine(wz)
+		var wcx := float(wsp["x"])
+		var whw := float(wsp["half_width"])
+		var wy := sample_surface_y(wcx, wz)
+		var wall := LevelTerrainToys.spawn_breakable_wall(
+			_hazards_root,
+			Vector3(wcx, wy, wz),
+			maxf(3.8, whw * 1.92),
+			3.9,
+			obsidian_wall_col,
+			lava_crack_col,
+			_player_node
+		)
+		if is_instance_valid(wall):
+			wall.name = "ObsidianMagmaFissureWall_%d" % (wi + 1)
+			_terrain_toys.append(wall)
+		# Timed sprint-chain ED Pill pickup downhill (+Z) of the fissure wall
+		var pill_z := clampf(wz + 11.5, z_min, z_max)
+		var pill_x := -1.2 if (wi % 2 == 0) else 1.2
+		spawn_ed_pill(pill_z, pill_x, 1.78, 16.0)
+
+	# 6b. 2 Narrow Basalt Ridge Squeezes preceded by Wank It Size-Down pickups!
+	var squeeze_ts: Array[float] = [0.41, 0.74]
+	for si in range(squeeze_ts.size()):
+		var sz := _nudge_volcano_z_clear_of_chasms(Z_START - squeeze_ts[si] * total_length, 10.5, z_min, z_max)
+		var ssp := sample_spine(sz)
+		var scx := float(ssp["x"])
+		var shw := float(ssp["half_width"])
+		var gap_half := 1.55  # 3.1m tight basalt ridge squeeze — ideal after Wank It shrink!
+		var block_w := maxf(1.4, (shw + 1.3) - gap_half)
+		var block_off := gap_half + block_w * 0.5
+		for side: float in [-1.0, 1.0]:
+			var bx := scx + side * block_off
+			var bgy := sample_surface_y(bx, sz)
+			var wall_h := 3.6
+			add_box(
+				_hazards_root,
+				Vector3(bx, bgy + wall_h * 0.5 - 0.5, sz),
+				Vector3(block_w, wall_h, 3.8),
+				basalt_mat,
+				Vector3.ZERO,
+				true
+			)
+			# Sculpted obsidian ridge fangs & glowing magma warning edge facing the corridor
+			var edge_x := scx + side * (gap_half + 0.35)
+			var edge_gy := sample_surface_y(edge_x, sz)
+			add_sculpted_rock(
+				_hazards_root,
+				Vector3(edge_x, edge_gy + 2.4, sz),
+				1.05,
+				obsidian_mat,
+				610 + si * 2 + (1 if side > 0.0 else 0),
+				Vector3(0.75, 1.55, 1.25),
+				Vector3.ZERO,
+				"rock"
+			)
+			add_beveled_box(
+				_hazards_root,
+				Vector3(scx + side * (gap_half + 0.06), edge_gy + 1.55, sz),
+				Vector3(0.18, 2.5, 3.6),
+				magma_mat,
+				Vector3.ZERO,
+				0.04,
+				"emissive"
+			)
+		# Wank It pickup right before the narrow basalt squeeze
+		spawn_wank_it(clampf(sz + 10.5, z_min, z_max), 0.0, 0.48, 15.0)
+
+	# 6c. 4 Dramatic Thermal Vent Updrafts (GEYSER_BOUNCE) to sky-vault over lava-lit hazard clusters!
+	var vent_targets: Array[float] = [0.29, 0.47, 0.65, 0.87]
+	for vi in range(vent_targets.size()):
+		var vz := _nudge_volcano_z_clear_of_chasms(Z_START - vent_targets[vi] * total_length, 4.0, z_min, z_max)
+		if vi < upper_obs_anchors.size() and vi >= 2:
+			vz = clampf(upper_obs_anchors[vi].x + 4.8, z_min, z_max)
+		var v_side := -1.0 if (vi % 2 == 0) else 1.0
+		spawn_themed_obstacle(vz, v_side * 0.9, _create_thermal_updraft_visual(basalt_mat, magma_mat, ember_mat), {
+			"kind": ThemedObstacleScript.ObstacleKind.GEYSER_BOUNCE,
+			"burst_interval": 2.45,
+			"knock_impulse": 24.0,
+			"zone_radius": 2.8,
+		})
+
+
+func _create_thermal_updraft_visual(basalt_mat: Material, magma_mat: Material, ember_mat: Material) -> Node3D:
+	var root := Node3D.new()
+	root.name = "ThermalVentUpdraft"
+	add_torus(root, Vector3(0.0, 0.24, 0.0), 1.35, 0.34, basalt_mat, Vector3.ZERO, "rock")
+	add_torus(root, Vector3(0.0, 0.48, 0.0), 1.02, 0.16, magma_mat, Vector3.ZERO, "emissive")
+	add_torus(root, Vector3(0.0, 1.12, 0.0), 0.84, 0.12, ember_mat, Vector3.ZERO, "emissive")
+	add_fluted_column(root, Vector3(0.0, 1.15, 0.0), 0.56, 2.2, magma_mat, 10, Vector3.ZERO, "emissive")
+	add_horn(root, Vector3(0.0, 2.05, 0.0), 0.42, 1.45, ember_mat, 0.18, Vector3.ZERO, "emissive")
+	return root
+
 
 func _create_magma_imp_visual(obsidian_mat: Material, magma_mat: Material, ember_mat: Material) -> Node3D:
 	var root := Node3D.new()

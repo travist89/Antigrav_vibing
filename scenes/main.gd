@@ -25,10 +25,11 @@ var _art_manager: Variant = null
 var _level_manager: Variant = null
 var _active_art_index: int = 7
 var _active_prototype_index: int = 1
-var _active_age_stage: int = PrototypeManager.AgeStage.MIDDLE_AGE
-var _active_level_index: int = LevelManagerScript.EGYPT_LEVEL_INDEX
+var _active_age_stage: int = PrototypeManager.AgeStage.YOUNG
+var _active_level_index: int = 0
 var _art_defaults_captured: bool = false
 var _in_respawn: bool = false
+var _advancing_level: bool = false
 var _duat_env: Environment = null
 var _duat_saved_dir_light: Dictionary = {}
 var _persona_card: CanvasLayer = null
@@ -46,7 +47,7 @@ func _ready() -> void:
 
 	if hill != null:
 		if hill.has_signal("player_reached_summit") and player != null:
-			hill.player_reached_summit.connect(player.notify_summit_reached)
+			hill.player_reached_summit.connect(_on_custom_level_summit)
 		if hill.has_method("configure_player"):
 			hill.configure_player(player)
 		if hill.has_signal("player_left_main_path"):
@@ -137,10 +138,9 @@ func _init_default_art_style() -> void:
 	if not _art_defaults_captured:
 		_art_manager.capture_defaults(self)
 		_art_defaults_captured = true
-	if _is_player_climbing():
-		_on_art_style_selected(_active_art_index)
-	else:
-		_update_art_switcher_ui(_active_art_index)
+	_update_art_switcher_ui(_active_art_index)
+	# Always start the Lifecycle Campaign on Level 1 ([YOUNG] Giant Beanstalk)!
+	_on_level_selected(0)
 
 
 func _set_floating_switchers_visible(show_panels: bool) -> void:
@@ -162,7 +162,11 @@ func _on_age_model_selected(age_stage: int, model_index: int) -> void:
 			hud.set_controls_help(str(ctrl_info.get("name", "")), str(ctrl_info.get("help", "")))
 	_on_prototype_selected(_active_prototype_index)
 	if stage_changed and hud != null and hud.has_method("show_transient_alert"):
-		var label := "YOUNG STAGE (NO 3RD LEG — WALK & CRAWL)" if _active_age_stage == PrototypeManager.AgeStage.YOUNG else "MIDDLE AGE STAGE (GIANT 3RD LEG)"
+		var label := "MIDDLE AGE STAGE (GIANT 3RD LEG)"
+		if _active_age_stage == PrototypeManager.AgeStage.YOUNG:
+			label = "YOUNG STAGE (NO 3RD LEG — LEAP, CRAWL & ROLL)"
+		elif _active_age_stage == PrototypeManager.AgeStage.OLD:
+			label = "OLD AGE STAGE (COMPACT 3RD LEG — POP ED PILLS!)"
 		hud.show_transient_alert(label)
 
 
@@ -476,12 +480,15 @@ func _on_level_selected(index: int) -> void:
 		_on_milestone_reached
 	)
 	_active_level_index = int(_level_manager.get_active_index())
+	_advancing_level = false
 
-	# Auto-sync the player's Lifecycle Age Stage to match the selected level's act!
+	# ALWAYS auto-sync the player's Lifecycle Age Stage & default leg scale to match the selected level!
 	if info.has("age_stage"):
 		var target_age := int(info["age_stage"])
-		if target_age != _active_age_stage:
-			_on_age_model_selected(target_age, _active_prototype_index)
+		_on_age_model_selected(target_age, _active_prototype_index)
+		if player != null and player.has_method("set_third_leg_scale"):
+			var default_scale := 1.0 if target_age == PrototypeManager.AgeStage.MIDDLE_AGE else (0.72 if target_age == PrototypeManager.AgeStage.OLD else 1.0)
+			player.set_third_leg_scale(default_scale)
 
 	if _active_level_index == LevelManagerScript.EGYPT_LEVEL_INDEX and _art_manager != null and art_fx_root != null:
 		var art_info: Dictionary = _art_manager.apply_style(self, art_fx_root, _active_art_index)
@@ -508,8 +515,28 @@ func _on_level_selected(index: int) -> void:
 
 
 func _on_custom_level_summit() -> void:
+	if _advancing_level:
+		return
+	_advancing_level = true
 	if player != null and player.has_method("notify_summit_reached"):
 		player.notify_summit_reached()
+	if _level_manager == null:
+		return
+	var next_idx := _active_level_index + 1
+	var total := int(_level_manager.get_level_count())
+	if next_idx < total:
+		var entries: Array = _level_manager.get_catalog_entries()
+		var next_name := str(entries[next_idx].get("name", "Next Level")) if next_idx < entries.size() else "Next Level"
+		if hud != null and hud.has_method("show_transient_alert"):
+			hud.show_transient_alert("SUMMIT CONQUERED!\nADVANCING TO %s..." % next_name, 3.2)
+		var timer := get_tree().create_timer(3.2)
+		timer.timeout.connect(func() -> void:
+			if _advancing_level and is_inside_tree():
+				_on_level_selected(next_idx)
+		)
+	else:
+		if hud != null and hud.has_method("show_transient_alert"):
+			hud.show_transient_alert("ALL 11 LEVELS CONQUERED!\nYOU HAVE ASCENDED TO MUSTARD HEAVEN!", 7.0)
 
 
 func _on_milestone_reached(milestone_idx: int, title: String, mascot_name: String, message: String) -> void:
