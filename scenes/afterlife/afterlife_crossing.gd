@@ -13,9 +13,12 @@ signal crossing_completed()
 signal water_grab_completed()
 signal player_fell_in_water(player_pos: Vector3)
 signal portal_whiteout_progress(ratio: float)
+signal age_powerup_selected(powerup: Dictionary)
 
-@export var crossing_duration: float = 12.0
-@export var portal_whiteout_duration: float = 2.2
+const AgePowerupCatalog := preload("res://scenes/afterlife/age_powerup_catalog.gd")
+
+@export var crossing_duration: float = 8.0
+@export var portal_whiteout_duration: float = 1.5
 @export var scroll_speed: float = 4.8
 @export var bank_wrap_z_min: float = -56.0
 @export var bank_wrap_z_max: float = 56.0
@@ -53,6 +56,19 @@ var _is_submerged_fog: bool = false
 var _ambiance_built: bool = false
 var _ambiance_root: Node3D = null
 var _duat_accent_lights: Array[Dictionary] = []
+var _boon_gates_root: Node3D = null
+var _boon_gate_nodes: Array[Dictionary] = []
+var _current_age_powerups: Array[Dictionary] = []
+var _selected_gate_idx: int = 1
+var _boon_emitted: bool = false
+var _is_steering_boat: bool = false
+var _boat_pos_xz: Vector2 = Vector2.ZERO
+var _boat_yaw: float = 0.0
+var _boat_speed: float = 0.0
+var _boat_wheel_spin: float = 0.0
+var _entering_portal_idx: int = -1
+var _portal_whiteout_elapsed: float = 0.0
+var _world_mats_cache: Dictionary = {}
 
 
 func _ready() -> void:
@@ -85,6 +101,21 @@ func start_crossing(player: Node3D) -> void:
 	_water_grabbed = false
 	_crossing_completed = false
 	_crossing_elapsed = 0.0
+	_boon_emitted = false
+	_is_steering_boat = false
+	_boat_pos_xz = Vector2.ZERO
+	_boat_yaw = 0.0
+	_boat_speed = 0.0
+	_boat_wheel_spin = 0.0
+	_entering_portal_idx = -1
+	_portal_whiteout_elapsed = 0.0
+	if is_instance_valid(boat) and boat.has_method("reset_sailing_pose"):
+		boat.reset_sailing_pose()
+	if is_instance_valid(player):
+		player.set_meta("steering_duat_boat", false)
+
+	var age_stage := int(player.get_age_stage()) if (is_instance_valid(player) and player.has_method("get_age_stage")) else 1
+	_setup_boon_gates_for_age(age_stage, player)
 
 	if is_instance_valid(water_swarm) and water_swarm.has_method("reset_swarm"):
 		water_swarm.reset_swarm()
@@ -95,13 +126,11 @@ func start_crossing(player: Node3D) -> void:
 	_reset_scrolling_segments()
 
 	if is_instance_valid(_underworld_gate):
-		_underworld_gate.position.z = gate_start_z
-	if _gate_portal_mat != null:
-		_gate_portal_mat.emission_energy_multiplier = 3.5
-	if is_instance_valid(_gate_portal_light):
-		_gate_portal_light.light_energy = 3.2
+		_underworld_gate.visible = false
 	_last_whiteout_ratio = 0.0
 	portal_whiteout_progress.emit(0.0)
+	# Keep the Death River screen clean & simple (no crazy Osiris text spam).
+	osiris_dialogue_changed.emit("")
 
 	_sync_osiris_to_boat()
 
@@ -113,8 +142,6 @@ func start_crossing(player: Node3D) -> void:
 			osiris.reset_dialogue()
 		if osiris.has_method("set_target_player"):
 			osiris.set_target_player(player)
-		if osiris.has_method("step_dialogue"):
-			osiris.step_dialogue(0.0)
 
 
 func reset_crossing() -> void:
@@ -122,8 +149,15 @@ func reset_crossing() -> void:
 	_water_grabbed = false
 	_crossing_completed = false
 	_crossing_elapsed = 0.0
+	_is_steering_boat = false
+	_entering_portal_idx = -1
+	_portal_whiteout_elapsed = 0.0
+	if is_instance_valid(_player):
+		_player.set_meta("steering_duat_boat", false)
 	_player = null
 	_set_underwater_fog(false)
+	if is_instance_valid(boat) and boat.has_method("reset_sailing_pose"):
+		boat.reset_sailing_pose()
 
 	if is_instance_valid(water_swarm) and water_swarm.has_method("reset_swarm"):
 		water_swarm.reset_swarm()
@@ -163,7 +197,6 @@ func _physics_process(delta: float) -> void:
 
 	_scroll_time += delta
 	_sync_osiris_to_boat()
-	_step_scrolling_segments(delta)
 	_animate_bank_flames()
 	_animate_duat_ambiance_lights()
 	_animate_underwater_kelp()
@@ -172,34 +205,43 @@ func _physics_process(delta: float) -> void:
 	if not _crossing_active or _water_grabbed or _crossing_completed:
 		return
 
-	var duration := maxf(0.2, crossing_duration)
 	_crossing_elapsed += delta
 
-	if is_instance_valid(osiris) and osiris.has_method("step_dialogue"):
-		osiris.step_dialogue(_crossing_elapsed)
-
-	var progress := clampf(_crossing_elapsed / duration, 0.0, 1.0)
-	if is_instance_valid(_underworld_gate):
-		_underworld_gate.position.z = lerpf(gate_start_z, gate_end_z, progress)
-	if _gate_portal_mat != null:
-		var pulse := 0.45 * sin(_scroll_time * 4.2)
-		_gate_portal_mat.emission_energy_multiplier = lerpf(3.5, 14.0, pow(progress, 1.6)) + pulse
-	if is_instance_valid(_gate_portal_light):
-		_gate_portal_light.light_energy = lerpf(3.2, 16.0, pow(progress, 1.8))
-
-	var whiteout_span := minf(maxf(0.1, portal_whiteout_duration), duration)
-	var remaining := maxf(0.0, duration - _crossing_elapsed)
-	var whiteout_ratio := 0.0
-	if remaining <= whiteout_span:
-		var raw := clampf(1.0 - (remaining / whiteout_span), 0.0, 1.0)
-		whiteout_ratio = raw * raw * (3.0 - 2.0 * raw)
-	if whiteout_ratio > 0.0 or _last_whiteout_ratio > 0.0:
+	# If we've sailed into one of the 3 monumental white portals, play the smooth whiteout rebirth!
+	if _entering_portal_idx >= 0:
+		_portal_whiteout_elapsed += delta
+		var whiteout_span := maxf(0.4, portal_whiteout_duration)
+		var raw := clampf(_portal_whiteout_elapsed / whiteout_span, 0.0, 1.0)
+		var whiteout_ratio := raw * raw * (3.0 - 2.0 * raw)
 		_last_whiteout_ratio = whiteout_ratio
 		portal_whiteout_progress.emit(whiteout_ratio)
+		if _entering_portal_idx < _boon_gate_nodes.size():
+			var entry: Dictionary = _boon_gate_nodes[_entering_portal_idx]
+			var pmat := entry.get("portal_mat") as StandardMaterial3D
+			var plight := entry.get("portal_light") as OmniLight3D
+			if pmat != null:
+				pmat.emission_energy_multiplier = lerpf(4.0, 18.0, raw)
+			if is_instance_valid(plight):
+				plight.light_energy = lerpf(4.0, 22.0, raw)
+		if _portal_whiteout_elapsed >= whiteout_span:
+			if not _boon_emitted and _entering_portal_idx < _current_age_powerups.size():
+				_boon_emitted = true
+				age_powerup_selected.emit(_current_age_powerups[_entering_portal_idx].duplicate(true))
+			if is_instance_valid(_player):
+				_player.set_meta("steering_duat_boat", false)
+			_crossing_completed = true
+			_crossing_active = false
+			_last_whiteout_ratio = 1.0
+			portal_whiteout_progress.emit(1.0)
+			crossing_completed.emit()
+		return
 
-	# Fallback Torso-only water check (with brief spawn grace so teleporting onto the boat never false-triggers).
+	# No time limit! Player grabs the ship's steering wheel [F]/[E] and sails freely with WASD into any of the 3 portals.
+	_step_helm_and_sailing(delta)
+
+	# Fallback Torso-only water check (only when NOT steering at the helm).
 	var torso := _get_player_torso()
-	if _crossing_elapsed >= 0.75 and is_instance_valid(torso):
+	if not _is_steering_boat and _crossing_elapsed >= 0.75 and is_instance_valid(torso):
 		var water_world_y := global_position.y
 		var over_deck := false
 		if is_instance_valid(boat) and boat.has_method("is_point_over_deck"):
@@ -207,13 +249,6 @@ func _physics_process(delta: float) -> void:
 		if torso.global_position.y < water_world_y + 0.25 and not over_deck:
 			_trigger_water_grab()
 			return
-
-	if _crossing_elapsed >= duration:
-		_crossing_completed = true
-		_crossing_active = false
-		_last_whiteout_ratio = 1.0
-		portal_whiteout_progress.emit(1.0)
-		crossing_completed.emit()
 
 
 func _on_water_hazard_body_entered(body: Node3D) -> void:
@@ -434,6 +469,7 @@ func _build_scrolling_river_world() -> void:
 	_river_built = true
 
 	var mats := _create_world_materials()
+	_world_mats_cache = mats
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77341
 
@@ -495,7 +531,7 @@ func _populate_riverbank_segment(seg: Node3D, mats: Dictionary, rng: RandomNumbe
 		var cliff_h := rng.randf_range(9.0, 16.5)
 		var cliff_w := rng.randf_range(8.5, 13.5)
 		var cliff_l := rng.randf_range(12.5, 15.5)
-		var cliff_x := side * rng.randf_range(23.5, 27.5)
+		var cliff_x := side * rng.randf_range(44.0, 50.0)
 		var cliff_seed := (idx * 2 + (1 if side > 0.0 else 0)) % 9 + 1
 		var cliff_mesh := HighPolyMeshKit.make_sculpted_rock(1.0, cliff_seed, Vector3(0.58, 0.62, 0.56))
 		var cliff_mi := _add_mesh(seg, cliff_mesh, mats["obsidian_rock"], Vector3(cliff_x, cliff_h * 0.36 - 1.2, 0.0), Vector3(0.0, rng.randf_range(-14.0, 14.0), side * -5.0), "CliffMass", "rock")
@@ -503,13 +539,13 @@ func _populate_riverbank_segment(seg: Node3D, mats: Dictionary, rng: RandomNumbe
 
 		# Sculpted secondary riverbank outcrop boulders along the water's edge.
 		var rock_mesh := HighPolyMeshKit.make_sculpted_rock(1.8, (cliff_seed + 3) % 9 + 1, Vector3(1.25, 0.72, 1.35))
-		_add_mesh(seg, rock_mesh, mats["obsidian_rock"], Vector3(side * 19.6, 0.9, 4.6 * side), Vector3(0.0, rng.randf_range(0.0, 360.0), 0.0), "BankOutcrop", "rock")
+		_add_mesh(seg, rock_mesh, mats["obsidian_rock"], Vector3(side * 41.0, 0.9, 4.6 * side), Vector3(0.0, rng.randf_range(0.0, 360.0), 0.0), "BankOutcrop", "rock")
 
 		# Beveled stepped shoreline sandstone quay ledge.
-		_add_mesh(seg, ledge_mesh, mats["dark_sandstone"], Vector3(side * 18.8, 0.35, 0.0), Vector3.ZERO, "ShoreLedge", "stone")
+		_add_mesh(seg, ledge_mesh, mats["dark_sandstone"], Vector3(side * 40.0, 0.35, 0.0), Vector3.ZERO, "ShoreLedge", "stone")
 
 		# Fluted Egyptian temple column with beveled plinth & glowing torus hieroglyph ring.
-		var pillar_x := side * 16.6
+		var pillar_x := side * 37.5
 		_add_mesh(seg, plinth_mesh, mats["dark_sandstone"], Vector3(pillar_x, 0.7, 0.0), Vector3.ZERO, "PillarPlinth", "stone")
 		_add_mesh(seg, pillar_shaft, mats["dark_sandstone"], Vector3(pillar_x, 6.1, 0.0), Vector3.ZERO, "PillarShaft", "stone")
 		_add_mesh(seg, capital_mesh, mats["gold"], Vector3(pillar_x, 11.2, 0.0), Vector3.ZERO, "PillarCapital", "metal")
@@ -1066,3 +1102,143 @@ func _create_world_materials() -> Dictionary:
 		"emerald_glow": emerald_glow,
 		"gold_glow": gold_glow,
 	}
+
+
+func _setup_boon_gates_for_age(age_stage: int, _player_ref: Node3D) -> void:
+	if is_instance_valid(_boon_gates_root):
+		_boon_gates_root.queue_free()
+	_boon_gate_nodes.clear()
+
+	_current_age_powerups = AgePowerupCatalog.get_random_three_for_age(age_stage)
+	var mats := _world_mats_cache if not _world_mats_cache.is_empty() else _create_world_materials()
+
+	_boon_gates_root = Node3D.new()
+	_boon_gates_root.name = "ThreeMonumentalPortals"
+	add_child(_boon_gates_root)
+
+	# 3 monumental Egyptian Underworld Portals arranged in an open navigable semicircle across the Duat lagoon!
+	var portal_positions: Array[Vector3] = [
+		Vector3(-22.0, 0.0, -44.0),
+		Vector3(0.0, 0.0, -52.0),
+		Vector3(22.0, 0.0, -44.0),
+	]
+	var portal_yaws_deg: Array[float] = [26.0, 0.0, -26.0]
+
+	for i in range(mini(3, _current_age_powerups.size())):
+		var p: Dictionary = _current_age_powerups[i]
+		var col: Color = p.get("color", Color(1.0, 0.95, 0.85))
+
+		var gate := Node3D.new()
+		gate.name = "PowerupPortal_%d" % i
+		gate.position = portal_positions[i]
+		gate.rotation_degrees = Vector3(0.0, portal_yaws_deg[i], 0.0)
+		gate.scale = Vector3.ONE * 0.68
+		_boon_gates_root.add_child(gate)
+
+		# Reuse the full monumental Egyptian Underworld Gate architecture (pylons, fluted columns, curved arch, Winged Solar Disc, glowing white portal!).
+		_build_underworld_gate(gate, mats)
+		var pmat := _gate_portal_mat
+		var plight := _gate_portal_light
+
+		# Big, crystal-clear minimal label above the portal arch (easy to read across the lagoon!).
+		var lbl := Label3D.new()
+		lbl.position = Vector3(0.0, 22.4, 2.2)
+		lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		lbl.no_depth_test = true
+		lbl.pixel_size = 0.032
+		lbl.font_size = 56
+		lbl.outline_size = 18
+		lbl.modulate = col.lightened(0.38)
+		lbl.outline_modulate = Color(0.03, 0.03, 0.06, 0.98)
+		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lbl.text = "%s\n%s" % [str(p.get("name", "")), str(p.get("short_desc", ""))]
+		gate.add_child(lbl)
+
+		_boon_gate_nodes.append({
+			"gate": gate,
+			"pos": portal_positions[i],
+			"portal_mat": pmat,
+			"portal_light": plight,
+			"label": lbl,
+			"powerup": p,
+		})
+
+
+func _step_helm_and_sailing(delta: float) -> void:
+	if not is_instance_valid(boat):
+		return
+
+	# Press [F] (interact_tool) or [E] on the boat to grab or release the steering wheel!
+	if Input.is_action_just_pressed("interact_tool") or (Input.is_key_pressed(KEY_E) and _crossing_elapsed > 0.4 and not _is_steering_boat):
+		var torso := _get_player_torso()
+		var can_grab := true
+		if not _is_steering_boat and is_instance_valid(torso) and boat.has_method("get_helm_world_position"):
+			can_grab = torso.global_position.distance_to(boat.get_helm_world_position()) <= 6.5
+		if _is_steering_boat or can_grab:
+			_is_steering_boat = not _is_steering_boat
+			if is_instance_valid(_player):
+				_player.set_meta("steering_duat_boat", _is_steering_boat)
+
+	var throttle := 0.0
+	var turn := 0.0
+	if _is_steering_boat:
+		if Input.is_action_pressed("move_forward") or Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+			throttle += 1.0
+		if Input.is_action_pressed("move_back") or Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+			throttle -= 0.65
+		if Input.is_action_pressed("move_left") or Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+			turn += 1.0
+		if Input.is_action_pressed("move_right") or Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+			turn -= 1.0
+
+	var target_spd := throttle * 15.5
+	_boat_speed = lerpf(_boat_speed, target_spd, clampf(delta * (3.2 if absf(throttle) > 0.05 else 2.2), 0.0, 1.0))
+	if absf(turn) > 0.05:
+		_boat_yaw += turn * 1.35 * delta
+		_boat_wheel_spin += turn * 4.2 * delta
+
+	var prev_pos := _boat_pos_xz
+	var fwd_xz := Vector2(-sin(_boat_yaw), -cos(_boat_yaw))
+	_boat_pos_xz += fwd_xz * (_boat_speed * delta)
+	# Keep boat inside the wide open Duat lagoon!
+	_boat_pos_xz.x = clampf(_boat_pos_xz.x, -34.0, 34.0)
+	_boat_pos_xz.y = clampf(_boat_pos_xz.y, -60.0, 22.0)
+
+	var bank := clampf(-turn * 0.12, -0.14, 0.14)
+	if boat.has_method("set_sailing_pose"):
+		boat.set_sailing_pose(_boat_pos_xz, _boat_yaw, bank, _boat_wheel_spin, _is_steering_boat)
+
+	# Keep player cleanly standing behind the steering wheel while sailing!
+	if _is_steering_boat and is_instance_valid(_player) and boat.has_method("get_helm_stand_world_position"):
+		var stand_pos: Vector3 = boat.get_helm_stand_world_position()
+		var torso := _get_player_torso()
+		if is_instance_valid(torso):
+			var shift := stand_pos - torso.global_position
+			for part_name in ["Torso", "GiantThigh", "BrokenShin", "GiantFoot"]:
+				var b := _player.get_node_or_null(part_name) as RigidBody3D
+				if is_instance_valid(b) and b.visible and not b.freeze:
+					b.global_position += shift
+					b.linear_velocity = Vector3.ZERO
+					b.angular_velocity = Vector3.ZERO
+	elif (_boat_pos_xz - prev_pos).length_squared() > 0.00001 and is_instance_valid(_player):
+		var d2 := _boat_pos_xz - prev_pos
+		for part_name in ["Torso", "GiantThigh", "BrokenShin", "GiantFoot"]:
+			var b := _player.get_node_or_null(part_name) as RigidBody3D
+			if is_instance_valid(b) and b.visible and not b.freeze:
+				b.global_position.x += d2.x
+				b.global_position.z += d2.y
+
+	# Pulse portal glow & check if the boat has sailed into any of the 3 monumental white portals!
+	var boat_world := Vector3(_boat_pos_xz.x, 0.0, _boat_pos_xz.y)
+	for i in range(_boon_gate_nodes.size()):
+		var entry: Dictionary = _boon_gate_nodes[i]
+		var gpos: Vector3 = entry["pos"]
+		var pmat := entry.get("portal_mat") as StandardMaterial3D
+		var dist := Vector2(boat_world.x - gpos.x, boat_world.z - gpos.z).length()
+		if pmat != null:
+			var proximity_boost := clampf(1.0 - dist / 28.0, 0.0, 1.0)
+			pmat.emission_energy_multiplier = 3.6 + proximity_boost * 4.5 + 0.4 * sin(_scroll_time * 3.8 + float(i))
+		if dist <= 8.2:
+			_entering_portal_idx = i
+			_portal_whiteout_elapsed = 0.0
+			return

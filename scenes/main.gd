@@ -26,7 +26,7 @@ var _level_manager: Variant = null
 var _active_art_index: int = 7
 var _active_prototype_index: int = 1
 var _active_age_stage: int = PrototypeManager.AgeStage.MIDDLE_AGE
-var _active_level_index: int = 0
+var _active_level_index: int = LevelManagerScript.EGYPT_LEVEL_INDEX
 var _art_defaults_captured: bool = false
 var _in_respawn: bool = false
 var _duat_env: Environment = null
@@ -71,6 +71,8 @@ func _ready() -> void:
 			afterlife_crossing.crossing_completed.connect(_on_afterlife_crossing_completed)
 		if afterlife_crossing.has_signal("portal_whiteout_progress"):
 			afterlife_crossing.portal_whiteout_progress.connect(_on_portal_whiteout_progress)
+		if afterlife_crossing.has_signal("age_powerup_selected"):
+			afterlife_crossing.age_powerup_selected.connect(_on_age_powerup_selected)
 		if afterlife_crossing.has_signal("water_grab_completed"):
 			afterlife_crossing.water_grab_completed.connect(_respawn_from_afterlife)
 
@@ -475,7 +477,13 @@ func _on_level_selected(index: int) -> void:
 	)
 	_active_level_index = int(_level_manager.get_active_index())
 
-	if _active_level_index == 0 and _art_manager != null and art_fx_root != null:
+	# Auto-sync the player's Lifecycle Age Stage to match the selected level's act!
+	if info.has("age_stage"):
+		var target_age := int(info["age_stage"])
+		if target_age != _active_age_stage:
+			_on_age_model_selected(target_age, _active_prototype_index)
+
+	if _active_level_index == LevelManagerScript.EGYPT_LEVEL_INDEX and _art_manager != null and art_fx_root != null:
 		var art_info: Dictionary = _art_manager.apply_style(self, art_fx_root, _active_art_index)
 		if art_switcher != null:
 			art_switcher.set_active_art_style(_active_art_index, str(art_info.get("name", "")), str(art_info.get("vibe", "")))
@@ -531,3 +539,8 @@ func _on_milestone_warp_requested(pos: Vector3, title: String) -> void:
 func _on_persona_checkpoint_triggered(persona: Dictionary) -> void:
 	if _persona_card != null and _persona_card.has_method("show_persona"):
 		_persona_card.show_persona(persona, 4.4)
+
+
+func _on_age_powerup_selected(powerup: Dictionary) -> void:
+	if player != null and player.has_method("set_active_age_powerup"):
+		player.set_active_age_powerup(powerup)

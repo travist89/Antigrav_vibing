@@ -7,6 +7,8 @@ extends AnimatableBody3D
 ## all canopy pillars, roof, lotus prow/stern, and lanterns are visual-only so
 ## CameraRig/SpringArm3D (collision_mask = 1) never clips.
 
+const HighPolyMeshKit := preload("res://scenes/levels/high_poly_mesh_kit.gd")
+
 @export_group("Deck Dimensions")
 @export var deck_width: float = 6.6
 @export var deck_length: float = 13.5
@@ -25,6 +27,10 @@ extends AnimatableBody3D
 @onready var visual_root: Node3D = $VisualRoot
 
 var _base_position: Vector3 = Vector3.ZERO
+var _sail_yaw: float = 0.0
+var _sail_bank: float = 0.0
+var _helm_wheel_pivot: Node3D = null
+var _helm_prompt: Label3D = null
 var _time: float = 0.0
 var _prev_bob_y: float = 0.0
 var _deck_velocity: Vector3 = Vector3.ZERO
@@ -40,6 +46,7 @@ func _ready() -> void:
 	_base_position = position
 	_prev_bob_y = 0.0
 	_build_boat_visuals()
+	_build_steering_helm()
 
 
 func _physics_process(delta: float) -> void:
@@ -55,7 +62,7 @@ func _physics_process(delta: float) -> void:
 	# Assign transform atomically so AnimatableBody3D (sync_to_physics = true) does not
 	# overwrite position when rotation is applied on a separate property write.
 	var next_pos := Vector3(_base_position.x, _base_position.y + bob_y, _base_position.z)
-	var next_rot := Vector3(deg_to_rad(pitch_deg), 0.0, deg_to_rad(roll_deg))
+	var next_rot := Vector3(deg_to_rad(pitch_deg), _sail_yaw, deg_to_rad(roll_deg) + _sail_bank)
 	if next_pos.is_finite() and next_rot.is_finite():
 		transform = Transform3D(Basis.from_euler(next_rot), next_pos)
 
@@ -85,6 +92,110 @@ func get_osiris_mount_transform() -> Transform3D:
 	var world_pos := to_global(osiris_mount_local)
 	var yaw_basis := Basis(Vector3.UP, global_rotation.y)
 	return Transform3D(yaw_basis, world_pos)
+
+
+func get_helm_world_position() -> Vector3:
+	return to_global(Vector3(0.0, deck_top_y + 0.9, -1.9))
+
+
+func get_helm_stand_world_position() -> Vector3:
+	return to_global(Vector3(0.0, deck_top_y + 1.05, -0.75))
+
+
+func set_sailing_pose(pos_xz: Vector2, yaw: float, bank: float, wheel_spin: float, steering_active: bool) -> void:
+	_base_position.x = pos_xz.x
+	_base_position.z = pos_xz.y
+	_sail_yaw = yaw
+	_sail_bank = bank
+	if is_instance_valid(_helm_wheel_pivot):
+		_helm_wheel_pivot.rotation.z = wheel_spin
+	if is_instance_valid(_helm_prompt):
+		_helm_prompt.visible = not steering_active
+
+
+func reset_sailing_pose() -> void:
+	_base_position = Vector3.ZERO
+	_sail_yaw = 0.0
+	_sail_bank = 0.0
+	transform = Transform3D(Basis.IDENTITY, Vector3.ZERO)
+	if is_instance_valid(_helm_wheel_pivot):
+		_helm_wheel_pivot.rotation.z = 0.0
+	if is_instance_valid(_helm_prompt):
+		_helm_prompt.visible = true
+
+
+func _build_steering_helm() -> void:
+	if not is_instance_valid(visual_root):
+		return
+	var helm_root := Node3D.new()
+	helm_root.name = "SteeringHelm"
+	helm_root.position = Vector3(0.0, deck_top_y, -1.95)
+	visual_root.add_child(helm_root)
+
+	var wood_mat := StandardMaterial3D.new()
+	wood_mat.albedo_color = Color(0.42, 0.24, 0.12)
+	wood_mat.roughness = 0.65
+	var gold_mat := StandardMaterial3D.new()
+	gold_mat.albedo_color = Color(0.96, 0.78, 0.24)
+	gold_mat.metallic = 0.80
+	gold_mat.roughness = 0.25
+	gold_mat.emission_enabled = true
+	gold_mat.emission = Color(0.95, 0.75, 0.20)
+	gold_mat.emission_energy_multiplier = 0.55
+
+	# Sculpted pedestal post
+	var post_mi := MeshInstance3D.new()
+	post_mi.mesh = HighPolyMeshKit.make_fluted_column(0.14, 1.05, 10)
+	post_mi.material_override = wood_mat
+	post_mi.position = Vector3(0.0, 0.52, 0.0)
+	helm_root.add_child(post_mi)
+
+	# Rotating ship's wheel (torus rim + 8 spokes + golden hub)
+	_helm_wheel_pivot = Node3D.new()
+	_helm_wheel_pivot.position = Vector3(0.0, 1.06, 0.18)
+	_helm_wheel_pivot.rotation_degrees = Vector3(-16.0, 0.0, 0.0)
+	helm_root.add_child(_helm_wheel_pivot)
+
+	var rim := MeshInstance3D.new()
+	rim.mesh = HighPolyMeshKit.make_torus(0.56, 0.055, 24, 10)
+	rim.material_override = gold_mat
+	rim.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	_helm_wheel_pivot.add_child(rim)
+
+	var hub := MeshInstance3D.new()
+	var hm := CylinderMesh.new()
+	hm.top_radius = 0.12
+	hm.bottom_radius = 0.12
+	hm.height = 0.18
+	hm.radial_segments = 16
+	hub.mesh = hm
+	hub.material_override = gold_mat
+	hub.rotation_degrees = Vector3(90.0, 0.0, 0.0)
+	_helm_wheel_pivot.add_child(hub)
+
+	var spoke_mesh := CylinderMesh.new()
+	spoke_mesh.top_radius = 0.026
+	spoke_mesh.bottom_radius = 0.032
+	spoke_mesh.height = 1.42
+	spoke_mesh.radial_segments = 8
+	for i in range(4):
+		var sp := MeshInstance3D.new()
+		sp.mesh = spoke_mesh
+		sp.material_override = wood_mat
+		sp.rotation_degrees = Vector3(0.0, 0.0, float(i) * 45.0)
+		_helm_wheel_pivot.add_child(sp)
+
+	# Clean minimal floating prompt above the wheel
+	_helm_prompt = Label3D.new()
+	_helm_prompt.position = Vector3(0.0, 1.92, 0.0)
+	_helm_prompt.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_helm_prompt.pixel_size = 0.008
+	_helm_prompt.font_size = 34
+	_helm_prompt.outline_size = 10
+	_helm_prompt.modulate = Color(1.0, 0.92, 0.45)
+	_helm_prompt.outline_modulate = Color(0.05, 0.05, 0.08, 0.95)
+	_helm_prompt.text = "[F] STEER WHEEL"
+	helm_root.add_child(_helm_prompt)
 
 
 func get_deck_velocity() -> Vector3:

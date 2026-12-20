@@ -174,6 +174,9 @@ func step_physics(player: Node3D, delta: float) -> Dictionary:
 	elif is_moving:
 		# Nimble torso drive — smaller leg = nimbler walk, bigger leg = heavier weight to master!
 		var scale_speed_mult := lerpf(1.25, 0.82, clampf((leg_scale - 0.4) / 1.4, 0.0, 1.0))
+		var pwr_walk := str(player.get_active_age_powerup_id()) if player.has_method("get_active_age_powerup_id") else ""
+		if pwr_walk == "silver_sprint":
+			scale_speed_mult *= 1.30
 		var max_spd := WALK_SPEED * scale_speed_mult
 		if _charging_vault:
 			max_spd *= 0.45
@@ -200,16 +203,17 @@ func step_physics(player: Node3D, delta: float) -> Dictionary:
 	# 3. LMB Drag / Flick: Swing & Plant the Giant 3rd Leg (Hook ledges + Cast-Punt!)
 	# Uses Newton's 3rd Law in mid-air (equal & opposite reaction on torso) so you CANNOT fly!
 	var is_hooked_above := leg_grounded and foot.global_position.y > torso.global_position.y + 0.42
+	var pwr_id := str(player.get_active_age_powerup_id()) if player.has_method("get_active_age_powerup_id") else ""
 	if _is_dragging and not chariot_active:
 		_drag_target = _compute_drag_target(player)
-		var reach := DRAG_REACH_BASE * clampf(leg_scale, 0.55, 1.95)
+		var reach := DRAG_REACH_BASE * clampf(leg_scale, 0.55, 1.95) * (1.35 if pwr_id == "elastic_tendon" else 1.0)
 		var from_torso := _drag_target - torso.global_position
 		if from_torso.length() > reach:
 			_drag_target = torso.global_position + from_torso.normalized() * reach
 
 		var to_target := _drag_target - foot.global_position
 		var drag_force := to_target * DRAG_STIFFNESS - foot.linear_velocity * DRAG_DAMPING
-		var max_f := DRAG_MAX_FORCE * clampf(leg_scale, 0.65, 1.45)
+		var max_f := DRAG_MAX_FORCE * clampf(leg_scale, 0.65, 1.45) * (1.45 if pwr_id == "titan_swing" else 1.0)
 		if not leg_grounded and not torso_grounded:
 			# Mid-air: purely internal torque/swing — zero upward net lift!
 			drag_force = drag_force.limit_length(max_f * 0.72)
@@ -332,9 +336,10 @@ func _release_vault(player: Node3D) -> void:
 
 	# Case B: LEDGE SLINGSHOT (foot hooked above torso — slingshot torso up & over the foot!)
 	if is_hooked_above:
+		var pwr_sling := str(player.get_active_age_powerup_id()) if player.has_method("get_active_age_powerup_id") else ""
 		var to_foot := (foot.global_position + Vector3(0.0, 1.6, 0.0) - torso.global_position)
 		var dir := to_foot.normalized()
-		var sling_power := lerpf(24.0, 48.0, ratio) * clampf(leg_scale, 0.55, 1.65)
+		var sling_power := lerpf(24.0, 48.0, ratio) * clampf(leg_scale, 0.55, 1.65) * (1.50 if pwr_sling == "wise_hook" else 1.0)
 		torso.apply_central_impulse(dir * sling_power + Vector3(0.0, 10.0 * ratio, 0.0))
 		thigh.apply_central_impulse(dir * (sling_power * 0.45))
 		_vault_cooldown = VAULT_COOLDOWN
@@ -345,11 +350,15 @@ func _release_vault(player: Node3D) -> void:
 			player.trigger_impact_crunch(foot.global_position, 0.75)
 		return
 
-	# Case C: CAST POLE-VAULT (committed Jump King arc powered by 3rd-leg size!)
-	# Big Adult leg = huge soaring vault; Small Old leg = modest hop until Size-Up Elixir/Persona!
+	# Case C: CAST POLE-VAULT (committed Jump King arc powered by 3rd-leg size + Age Powerup!)
+	var pwr_id := str(player.get_active_age_powerup_id()) if player.has_method("get_active_age_powerup_id") else ""
 	var size_power := lerpf(0.66, 1.58, clampf((leg_scale - 0.4) / 1.4, 0.0, 1.0))
+	if pwr_id == "elastic_tendon":
+		size_power *= 1.28
+	elif pwr_id == "golden_cane_vault":
+		size_power *= 1.42
 	var up_imp := lerpf(21.0, 48.0, pow(ratio, 0.85)) * size_power
-	var fwd_imp := lerpf(7.5, 28.0, ratio) * size_power
+	var fwd_imp := lerpf(7.5, 28.0, ratio) * size_power * (1.35 if pwr_id == "rocket_vault" else 1.0)
 
 	torso.apply_central_impulse(Vector3(move_dir.x * fwd_imp, up_imp, move_dir.z * fwd_imp))
 	thigh.apply_central_impulse(Vector3(move_dir.x * fwd_imp * 0.72, up_imp * 0.84, move_dir.z * fwd_imp * 0.72))
@@ -369,11 +378,13 @@ func _check_cast_punt(player: Node3D, hit_pos: Vector3, foot_pos: Vector3, swing
 	var tree := player.get_tree()
 	if tree == null:
 		return
-	var punt_radius := 1.85 * clampf(leg_scale, 0.85, 1.85)
+	var pwr_id := str(player.get_active_age_powerup_id()) if player.has_method("get_active_age_powerup_id") else ""
+	var iron_mult := 1.45 if (pwr_id == "iron_plaster" or pwr_id == "titan_swing") else 1.0
+	var punt_radius := 1.85 * clampf(leg_scale, 0.85, 1.85) * (1.25 if pwr_id == "iron_plaster" else 1.0)
 	var punt_dir := swing_vel.normalized()
 	punt_dir.y = maxf(0.45, punt_dir.y + 0.35)
 	punt_dir = punt_dir.normalized()
-	var punt_power := clampf(swing_vel.length() * 2.8 * maxf(0.8, leg_scale), 22.0, 62.0)
+	var punt_power := clampf(swing_vel.length() * 2.8 * maxf(0.8, leg_scale) * iron_mult, 22.0, 75.0)
 
 	# 1. Smack / Kill themed monsters!
 	for m in tree.get_nodes_in_group("themed_monsters"):
