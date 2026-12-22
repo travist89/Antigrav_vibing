@@ -148,8 +148,18 @@ func _build_level() -> void:
 		"summit_title": "ALTAR OF MUSTARD MARY",
 		"summit_sign_text": "BEHOLD MUSTARD MARY!\nCLIMB ONTO HER BACK TO ASCEND!",
 		"summit_mascot_quote": "HALLELUJAH! APPROACH MUSTARD MARY TO RIDE INTO ETERNAL GOLD!",
-		"boulder_ts": [0.24, 0.44, 0.64, 0.82],
-		"slip_ts": [0.21, 0.40, 0.60, 0.78],
+		"boulder_ts": [0.13, 0.29, 0.52, 0.71],
+		"slip_ts": [],
+		"void_gaps": [
+			{"t_start": 0.370, "t_end": 0.406},
+			{"t_start": 0.435, "t_end": 0.469},
+			{"t_start": 0.610, "t_end": 0.646},
+			{"t_start": 0.745, "t_end": 0.781},
+		],
+		"cliff_steps": [
+			{"t": 0.23, "height": 6.5},
+			{"t": 0.56, "height": 6.8},
+		],
 	})
 
 	_build_mustard_mary_summit_sanctuary()
@@ -533,7 +543,7 @@ func _populate_level_scenery(scenery: Node3D) -> void:
 
 	# 3. Continuous flanking Fluffy Mustard Clouds, Corinthian Colonnades, Angel-Wing Obelisks,
 	#    Celestial Harps, Stained-Glass Mustard Arches & Floating Halos along the entire 460m climb!
-	var z := Z_START - 14.0
+	var z := minf(-24.0, Z_START - 24.0)
 	var z_end := Z_START - total_length + 14.0
 	var idx := 0
 
@@ -544,6 +554,12 @@ func _populate_level_scenery(scenery: Node3D) -> void:
 		var hw := float(sp["half_width"])
 		var side := 1.0 if (idx % 2 == 0) else -1.0
 
+		var in_void_scenery := false
+		for vg in _void_gaps:
+			if z <= float(vg["z_start"]) + 3.5 and z >= float(vg["z_end"]) - 3.5:
+				in_void_scenery = true
+				break
+
 		# Billowing fluffy mustard-colored clouds flanking BOTH sides and tucked beneath the path!
 		for cs: float in [-1.0, 1.0]:
 			var cloud_dist := hw + 6.5 + float((idx + int(cs > 0.0)) % 4) * 3.8
@@ -553,40 +569,41 @@ func _populate_level_scenery(scenery: Node3D) -> void:
 			_add_mustard_cloud_cluster(scenery, Vector3(cloud_x, cloud_y, z), cloud_sc, mat_cloud, mat_gold_puff, 12100 + idx * 7 + int(cs > 0.0))
 
 		# Deep under-terrace cloud bank every other step so the entire mountain floats on mustard clouds
-		if idx % 2 == 0:
+		if not in_void_scenery and idx % 2 == 0:
 			_add_mustard_cloud_cluster(scenery, Vector3(cx + side * 3.0, cy - 8.2, z), 1.95, mat_cloud, mat_gold_puff, 12500 + idx)
 
-		# Alternating Traditional Heaven Mustard Architecture along the flanks
-		var prop_x := cx + side * (hw + 3.4)
-		var prop_y := sample_surface_y(prop_x, z)
-		var kind := idx % 4
-		if kind == 0:
-			# Fluted Golden Corinthian Column with glowing capital orb
-			add_fluted_column(scenery, Vector3(prop_x, prop_y + 3.8, z), 0.72, 8.2, mat_marble, 14, Vector3.ZERO, "stone")
-			add_beveled_box(scenery, Vector3(prop_x, prop_y + 8.05, z), Vector3(1.75, 0.55, 1.75), mat_mustard, Vector3.ZERO, 0.12, "metal")
-			add_sphere(scenery, Vector3(prop_x, prop_y + 8.85, z), 0.42, mat_glow)
-		elif kind == 1:
-			# Angel-Wing Obelisk (grounded at actual offset X)
-			var ob_x := prop_x + side * 1.2
-			var ob_y := sample_surface_y(ob_x, z)
-			_add_angel_wing_obelisk(scenery, Vector3(ob_x, ob_y - 0.25, z), 6.4, side * -24.0, mat_marble, mat_mustard, mat_glow)
-		elif kind == 2:
-			# Celestial Golden Harp (grounded at actual offset X)
-			var harp_x := prop_x + side * 0.8
-			var harp_y := sample_surface_y(harp_x, z)
-			_add_celestial_harp(scenery, Vector3(harp_x, harp_y - 0.15, z), 1.32, side * -32.0, mat_mustard, mat_glow, mat_marble)
-		else:
-			# Stained-Glass Mustard Archway framing a flanking cloud vista
-			var arch_x := cx + side * (hw + 4.8)
-			var arch_y := sample_surface_y(arch_x, z)
-			var arch_node := Node3D.new()
-			arch_node.position = Vector3(arch_x, arch_y, z)
-			arch_node.rotation_degrees = Vector3(0.0, side * -18.0, 0.0)
-			scenery.add_child(arch_node)
-			for as_dir: float in [-1.0, 1.0]:
-				add_fluted_column(arch_node, Vector3(as_dir * 2.1, 3.2, 0.0), 0.42, 6.8, mat_marble, 10, Vector3.ZERO, "stone")
-			add_curved_arch(arch_node, Vector3(0.0, 6.4, 0.0), 4.4, 2.2, 0.55, 0.65, mat_mustard, Vector3.ZERO, "metal")
-			add_beveled_box(arch_node, Vector3(0.0, 3.6, 0.0), Vector3(3.4, 5.4, 0.14), mat_stained, Vector3.ZERO, 0.04, "rune")
+		# Alternating Traditional Heaven Mustard Architecture along the flanks (skip over carved void chasms!)
+		if not in_void_scenery:
+			var prop_x := cx + side * (hw + 3.4)
+			var prop_y := sample_surface_y(prop_x, z)
+			var kind := idx % 4
+			if kind == 0:
+				# Fluted Golden Corinthian Column with glowing capital orb
+				add_fluted_column(scenery, Vector3(prop_x, prop_y + 3.8, z), 0.72, 8.2, mat_marble, 14, Vector3.ZERO, "stone")
+				add_beveled_box(scenery, Vector3(prop_x, prop_y + 8.05, z), Vector3(1.75, 0.55, 1.75), mat_mustard, Vector3.ZERO, 0.12, "metal")
+				add_sphere(scenery, Vector3(prop_x, prop_y + 8.85, z), 0.42, mat_glow)
+			elif kind == 1:
+				# Angel-Wing Obelisk (grounded at actual offset X)
+				var ob_x := prop_x + side * 1.2
+				var ob_y := sample_surface_y(ob_x, z)
+				_add_angel_wing_obelisk(scenery, Vector3(ob_x, ob_y - 0.25, z), 6.4, side * -24.0, mat_marble, mat_mustard, mat_glow)
+			elif kind == 2:
+				# Celestial Golden Harp (grounded at actual offset X)
+				var harp_x := prop_x + side * 0.8
+				var harp_y := sample_surface_y(harp_x, z)
+				_add_celestial_harp(scenery, Vector3(harp_x, harp_y - 0.15, z), 1.32, side * -32.0, mat_mustard, mat_glow, mat_marble)
+			else:
+				# Stained-Glass Mustard Archway framing a flanking cloud vista
+				var arch_x := cx + side * (hw + 4.8)
+				var arch_y := sample_surface_y(arch_x, z)
+				var arch_node := Node3D.new()
+				arch_node.position = Vector3(arch_x, arch_y, z)
+				arch_node.rotation_degrees = Vector3(0.0, side * -18.0, 0.0)
+				scenery.add_child(arch_node)
+				for as_dir: float in [-1.0, 1.0]:
+					add_fluted_column(arch_node, Vector3(as_dir * 2.1, 3.2, 0.0), 0.42, 6.8, mat_marble, 10, Vector3.ZERO, "stone")
+				add_curved_arch(arch_node, Vector3(0.0, 6.4, 0.0), 4.4, 2.2, 0.55, 0.65, mat_mustard, Vector3.ZERO, "metal")
+				add_beveled_box(arch_node, Vector3(0.0, 3.6, 0.0), Vector3(3.4, 5.4, 0.14), mat_stained, Vector3.ZERO, 0.04, "rune")
 
 		# Glowing floating halos hovering high above the climb
 		if idx % 3 == 0:
@@ -633,9 +650,9 @@ func _populate_level_scenery(scenery: Node3D) -> void:
 # ==============================================================================
 
 func _resolve_spaced_z(target_z: float, placed_zs: Array[float], min_gap: float) -> float:
-	var z_min := Z_START - 0.94 * total_length
-	var z_max := Z_START - 0.05 * total_length
-	var cand := clampf(target_z, z_min, z_max)
+	var z_min := Z_START - 0.90 * total_length
+	var z_max := Z_START - 20.0
+	var cand := _nudge_z_outside_chasms(clampf(target_z, z_min, z_max), 6.0)
 	for step in range(28):
 		var ok := true
 		for ez in placed_zs:
@@ -645,45 +662,39 @@ func _resolve_spaced_z(target_z: float, placed_zs: Array[float], min_gap: float)
 		if ok:
 			return cand
 		var dir := 1.0 if (step % 2 == 0) else -1.0
-		var mag := float((step >> 1) + 1) * 2.2
-		cand = clampf(target_z + dir * mag, z_min, z_max)
+		var mag := float((step >> 1) + 1) * 2.4
+		cand = _nudge_z_outside_chasms(clampf(target_z + dir * mag, z_min, z_max), 6.0)
 	return cand
 
 
-func _nudge_z_clear_of_chasms(raw_z: float, approach_span: float) -> float:
-	var z_min := Z_START - 0.94 * total_length
-	var z_max := Z_START - 0.05 * total_length
-	var z := clampf(raw_z, z_min, z_max)
-	for _attempt in range(10):
-		var blocked := false
-		for ch in _planned_chasms:
-			var z0 := float(ch.get("z_start", 0.0))
-			var z1 := float(ch.get("z_end", 0.0))
-			var ch_hi := maxf(z0, z1) + 6.0
-			var ch_lo := minf(z0, z1) - 6.0
-			var z_approach := z + approach_span
-			if z <= ch_hi and z_approach >= ch_lo:
-				blocked = true
-				var cand_up := ch_lo - approach_span - 2.0
-				if cand_up >= z_min:
-					z = cand_up
-				else:
-					z = clampf(ch_hi + 2.0, z_min, z_max)
-				break
-		if not blocked:
-			break
-	return z
+func _nudge_z_outside_chasms(z: float, margin: float = 6.0) -> float:
+	var cand := nudge_z_clear_of_chasms(z, margin)
+	var z_min := Z_START - 0.90 * total_length
+	var z_max := Z_START - 20.0
+	cand = clampf(cand, z_min, z_max)
+	# Keep obstacles/enemies cleanly off sheer cliff faces & elevator/spring terraces!
+	for cs in _cliff_steps:
+		var c_z := Z_START - float(cs["t"]) * total_length
+		var lo := c_z - 9.0
+		var hi := c_z + 9.0
+		if cand >= lo and cand <= hi:
+			cand = (hi + 1.0) if (absf(hi - cand) <= absf(cand - lo) and hi + 1.0 <= z_max) else maxf(z_min, lo - 1.0)
+	# Keep clear of the Golden Censer Pendulum arch at t = 0.875
+	var pend_z := Z_START - 0.875 * total_length
+	if absf(cand - pend_z) < 7.0:
+		cand = minf(z_max, pend_z + 7.5) if (cand >= pend_z) else maxf(z_min, pend_z - 7.5)
+	return cand
 
 
-func _populate_level_hazards(_parent: Node3D) -> void:
+func _populate_level_hazards(parent: Node3D) -> void:
 	var x_max := maxf(1.5, path_half_width - 1.3)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11012
 
 	# 1. 14 Golden Cherub Biters (cute winged mustard cherubs with halos that latch onto the player!)
-	var cherub_ts := progressive_ts(14, 0.06, 0.93, 1.55, 11013)
+	var cherub_ts := progressive_ts(14, 0.08, 0.90, 1.55, 11013)
 	for i in range(cherub_ts.size()):
-		var z := Z_START - cherub_ts[i] * total_length
+		var z := _nudge_z_outside_chasms(Z_START - cherub_ts[i] * total_length, 6.0)
 		var side := -1.0 if (i % 2 == 0) else 1.0
 		var x_off := side * rng.randf_range(x_max * 0.30, x_max * 0.95)
 		spawn_themed_biter(z, x_off, _create_golden_cherub_biter_visual(), {
@@ -697,9 +708,9 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 		})
 
 	# 2. 8 Archangel Patrol Guards (robed mustard angels with glowing golden spears)
-	var angel_ts := progressive_ts(8, 0.14, 0.92, 1.70, 11024)
+	var angel_ts := progressive_ts(8, 0.14, 0.89, 1.70, 11024)
 	for j in range(angel_ts.size()):
-		var z := Z_START - angel_ts[j] * total_length
+		var z := _nudge_z_outside_chasms(Z_START - angel_ts[j] * total_length, 6.0)
 		var side := 1.0 if (j % 2 == 0) else -1.0
 		var x_off := side * rng.randf_range(x_max * 0.25, x_max * 0.85)
 		spawn_themed_patrol(z, x_off, _create_archangel_patrol_visual(), {
@@ -714,7 +725,7 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 	var placed_obstacle_zs: Array[float] = []
 
 	# 3. 10 Seraphim Halo Sweepers (SWEEPER_BAR — spinning golden rings of wings & halos)
-	var sweeper_ts := progressive_ts(10, 0.08, 0.92, 1.60, 11035)
+	var sweeper_ts := progressive_ts(10, 0.09, 0.89, 1.60, 11035)
 	for k in range(sweeper_ts.size()):
 		var z := _resolve_spaced_z(Z_START - sweeper_ts[k] * total_length, placed_obstacle_zs, 6.8)
 		placed_obstacle_zs.append(z)
@@ -728,9 +739,9 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 		})
 
 	# 4. 8 Celestial Trumpet Vortex Launchers (GEYSER_BOUNCE — punishing heavenly sky-blasts!)
-	var trumpet_ts: Array[float] = [0.12, 0.24, 0.36, 0.48, 0.60, 0.72, 0.82, 0.91]
+	var trumpet_ts: Array[float] = [0.12, 0.28, 0.35, 0.49, 0.59, 0.72, 0.81, 0.895]
 	for ti in range(trumpet_ts.size()):
-		var raw_tz := _nudge_z_clear_of_chasms(Z_START - trumpet_ts[ti] * total_length, 0.0)
+		var raw_tz := _nudge_z_outside_chasms(Z_START - trumpet_ts[ti] * total_length, 6.0)
 		var z := _resolve_spaced_z(raw_tz, placed_obstacle_zs, 6.2)
 		placed_obstacle_zs.append(z)
 		var is_center := (ti % 2 == 0)
@@ -744,7 +755,7 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 		})
 
 	# 5. 10 Mustard Cloud-Burst Geysers (GEYSER_BOUNCE)
-	var geyser_ts := progressive_ts(10, 0.09, 0.93, 1.55, 11056)
+	var geyser_ts := progressive_ts(10, 0.10, 0.89, 1.55, 11056)
 	for g in range(geyser_ts.size()):
 		var z := _resolve_spaced_z(Z_START - geyser_ts[g] * total_length, placed_obstacle_zs, 6.4)
 		placed_obstacle_zs.append(z)
@@ -760,18 +771,19 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 	# 6. 3 Mustard Marble Breakable Gates paired with ED Pill pickups + 2 Narrow Pearly-Column Squeezes paired with Wank It pickups!
 	_build_mustard_heaven_powerup_gauntlet()
 
+	# 7. 7 Heavenly Mustard-Cloud Platformer Set-Pieces built into the 2 sheer cliff steps & 4 carved void gaps!
+	_build_mustard_heaven_platformer_challenges(parent)
+
 
 func _build_mustard_heaven_powerup_gauntlet() -> void:
-	var z_min := Z_START - 0.94 * total_length
-	var z_max := Z_START - 0.05 * total_length
 	var mat_marble := make_mat(COL_IVORY_MARBLE, 0.34, 0.14)
 	var mat_mustard := make_mat(COL_RADIANT_MUSTARD, 0.22, 0.72, COL_AMBER_GLOW, 0.35)
 	var mat_glow := make_mat(COL_AMBER_GLOW, 0.14, 0.45, COL_AMBER_GLOW, 1.85)
 
 	# 6a. 3 Mustard Marble Breakable Gates paired with ED Pill pickups
-	var gate_ts: Array[float] = [0.22, 0.54, 0.80]
+	var gate_ts: Array[float] = [0.19, 0.515, 0.815]
 	for gi in range(gate_ts.size()):
-		var gz := _nudge_z_clear_of_chasms(Z_START - gate_ts[gi] * total_length, 11.0)
+		var gz := _nudge_z_outside_chasms(Z_START - gate_ts[gi] * total_length, 6.0)
 		var gsp := sample_spine(gz)
 		var gcx := float(gsp["x"])
 		var ghw := float(gsp["half_width"])
@@ -789,14 +801,14 @@ func _build_mustard_heaven_powerup_gauntlet() -> void:
 			wall.name = "MustardMarbleBreakableGate_%d" % (gi + 1)
 			_terrain_toys.append(wall)
 		# ED Pill pickup positioned downhill (+Z) on the approach so you power up & smash straight through!
-		var pill_z := _nudge_z_clear_of_chasms(gz + 11.0, 0.0)
+		var pill_z := _nudge_z_outside_chasms(gz + 11.0, 6.0)
 		var pill_x := 1.2 if (gi % 2 == 0) else -1.2
 		spawn_ed_pill(pill_z, pill_x, 1.78, 16.0)
 
 	# 6b. 2 Narrow Pearly-Column Squeezes paired with Wank It pickups
-	var squeeze_ts: Array[float] = [0.38, 0.70]
+	var squeeze_ts: Array[float] = [0.295, 0.710]
 	for si in range(squeeze_ts.size()):
-		var sz := _nudge_z_clear_of_chasms(Z_START - squeeze_ts[si] * total_length, 10.5)
+		var sz := _nudge_z_outside_chasms(Z_START - squeeze_ts[si] * total_length, 6.0)
 		var ssp := sample_spine(sz)
 		var scx := float(ssp["x"])
 		var shw := float(ssp["half_width"])
@@ -823,8 +835,251 @@ func _build_mustard_heaven_powerup_gauntlet() -> void:
 			add_beveled_box(_hazards_root, Vector3(inner_x, inner_gy + 4.75, sz), Vector3(0.95, 0.42, 3.5), mat_mustard, Vector3.ZERO, 0.08, "metal")
 			add_sphere(_hazards_root, Vector3(inner_x, inner_gy + 5.35, sz), 0.34, mat_glow)
 		# Wank It pickup right before each Pearly-Column Squeeze
-		var wank_z := _nudge_z_clear_of_chasms(sz + 10.5, 0.0)
+		var wank_z := _nudge_z_outside_chasms(sz + 10.5, 6.0)
 		spawn_wank_it(wank_z, 0.0, 0.48, 15.0)
+
+
+func _build_mustard_heaven_platformer_challenges(parent: Node3D) -> void:
+	## All 7 Heavenly Mustard-Cloud platformer set-pieces are built directly into
+	## the 2 REAL sheer vertical cliff steps (t=0.23, t=0.56), 4 TRUE carved void
+	## gaps (t=0.370..0.406, 0.435..0.469, 0.610..0.646, 0.745..0.781), and the
+	## final Overhead Golden Censer Pendulum Arch at t=0.875 right before Mustard Mary!
+	var place_plat_sign := func(z_pos: float, side: float, text: String) -> void:
+		var sp := sample_spine(z_pos)
+		var hw := float(sp["half_width"])
+		var sx := float(sp["x"]) + side * (hw - 1.05)
+		spawn_sign(parent, Vector3(sx, sample_surface_y(sx, z_pos), z_pos), text, -side * 18.0)
+
+	# -------------------------------------------------------------------------
+	# 1. SHEER CLIFF STEP 1 (t = 0.23, +6.5m) — Golden Mustard-Cloud Vertical Elevator!
+	# -------------------------------------------------------------------------
+	var cs1_z := Z_START - 0.23 * total_length
+	var cs1_bot_z := cs1_z + 4.4
+	var cs1_top_z := cs1_z - 4.4
+	var cs1_bot_sp := sample_spine(cs1_bot_z)
+	var cs1_top_sp := sample_spine(cs1_top_z)
+	var cs1_x := float(cs1_bot_sp["x"])
+	var cs1_bot_y := float(cs1_bot_sp["y"])
+	var cs1_top_y := float(cs1_top_sp["y"])
+	var cs1_travel := maxf(5.5, (cs1_top_y - cs1_bot_y) + 0.35)
+	var elev_deck_size := Vector3(5.4, 0.55, 4.8)
+	place_plat_sign.call(cs1_bot_z + 4.6, -1.0, "SHEER CLOUD TIER AHEAD!\nRIDE THE GOLDEN MUSTARD-CLOUD ELEVATOR UP!")
+
+	register_moving_platform(MovingPlatformKit.spawn_elevator(
+		_hazards_root,
+		Vector3(cs1_x, cs1_bot_y + 0.30, cs1_bot_z - 0.6),
+		cs1_travel,
+		elev_deck_size,
+		PlatformThemeFactory.make_deck_visual("mustard_heaven", elev_deck_size),
+		{
+			"name": "MustardCloudElevator",
+			"speed": 2.0,
+			"pause_sec": 1.05,
+		}
+	))
+
+	# -------------------------------------------------------------------------
+	# 2. VOID GAP 1 (t = 0.370..0.406, 16.56m heavenly sky abyss)
+	#    2-Deck Opposite-Phase Lateral Mustard-Cloud Shuttles (at 32% & 68%)
+	# -------------------------------------------------------------------------
+	var vg1_z_start := Z_START - 0.370 * total_length
+	var vg1_z_end := Z_START - 0.406 * total_length
+	var vg1_y_start := float(sample_spine(vg1_z_start + 1.5)["y"])
+	var vg1_y_end := float(sample_spine(vg1_z_end - 1.5)["y"])
+	var shut_size := Vector3(5.4, 0.55, 4.8)
+	place_plat_sign.call(vg1_z_start + 5.2, 1.0, "CELESTIAL CLOUD ABYSS!\nRIDE THE GLIDING MUSTARD-CLOUD SHUTTLES!")
+
+	var shut1_z := lerpf(vg1_z_start, vg1_z_end, 0.32)
+	var shut1_sp := sample_spine(shut1_z)
+	register_moving_platform(MovingPlatformKit.spawn_shuttle(
+		_hazards_root,
+		Vector3(float(shut1_sp["x"]), lerpf(vg1_y_start, vg1_y_end, 0.32) + 0.12, shut1_z),
+		2.8,
+		shut_size,
+		PlatformThemeFactory.make_deck_visual("mustard_heaven", shut_size),
+		{
+			"name": "MustardCloudShuttle_1",
+			"speed": 1.45,
+			"pause_sec": 0.85,
+			"phase": 0.0,
+		}
+	))
+
+	var shut2_z := lerpf(vg1_z_start, vg1_z_end, 0.68)
+	var shut2_sp := sample_spine(shut2_z)
+	register_moving_platform(MovingPlatformKit.spawn_shuttle(
+		_hazards_root,
+		Vector3(float(shut2_sp["x"]), lerpf(vg1_y_start, vg1_y_end, 0.68) + 0.12, shut2_z),
+		2.8,
+		shut_size,
+		PlatformThemeFactory.make_deck_visual("mustard_heaven", shut_size),
+		{
+			"name": "MustardCloudShuttle_2",
+			"speed": 1.45,
+			"pause_sec": 0.85,
+			"phase": 4.71,
+		}
+	))
+
+	# -------------------------------------------------------------------------
+	# 3. VOID GAP 2 (t = 0.435..0.469, 15.64m heavenly sky abyss)
+	#    Horizontal Golden Halo Cloud-Carousel Orbiter (4 decks, r=5.4)
+	# -------------------------------------------------------------------------
+	var vg2_z_start := Z_START - 0.435 * total_length
+	var vg2_z_end := Z_START - 0.469 * total_length
+	var vg2_mid_z := (vg2_z_start + vg2_z_end) * 0.5
+	var vg2_y_start := float(sample_spine(vg2_z_start + 1.5)["y"])
+	var vg2_y_end := float(sample_spine(vg2_z_end - 1.5)["y"])
+	var vg2_mid_sp := sample_spine(vg2_mid_z)
+	var orb_deck_size := Vector3(4.6, 0.55, 4.6)
+	place_plat_sign.call(vg2_z_start + 5.2, -1.0, "GOLDEN HALO CAROUSEL!\nSTEP ONTO THE ORBITING MUSTARD CLOUDS!")
+
+	register_moving_platform(MovingPlatformKit.spawn_orbiter(
+		_hazards_root,
+		Vector3(float(vg2_mid_sp["x"]), (vg2_y_start + vg2_y_end) * 0.5 + 0.14, vg2_mid_z),
+		5.4,
+		4,
+		orb_deck_size,
+		func(_idx: int) -> Node3D:
+			return PlatformThemeFactory.make_deck_visual("mustard_heaven", orb_deck_size),
+		{
+			"name": "MustardHaloCarouselOrbiter",
+			"vertical_wheel": false,
+			"speed": 0.72,
+			"individual_spin_speed": 0.55,
+		}
+	))
+
+	# -------------------------------------------------------------------------
+	# 4. SHEER CLIFF STEP 2 (t = 0.56, +6.8m)
+	#    Twin Heavenly Mustard-Cloud Spring-Pads at the cliff base!
+	# -------------------------------------------------------------------------
+	var cs2_z := Z_START - 0.56 * total_length
+	var cs2_bot_z := cs2_z + 4.4
+	var cs2_bot_sp := sample_spine(cs2_bot_z)
+	var cs2_x := float(cs2_bot_sp["x"])
+	var cs2_bot_y := float(cs2_bot_sp["y"])
+	place_plat_sign.call(cs2_bot_z + 4.6, 1.0, "HEAVENLY CLOUD WALL!\nBOUNCE OFF A MUSTARD-CLOUD SPRING-PAD!")
+
+	for s_i in range(2):
+		var sx := cs2_x + (-2.0 if s_i == 0 else 2.0)
+		register_moving_platform(MovingPlatformKit.spawn_spring_pad(
+			_hazards_root,
+			Vector3(sx, cs2_bot_y + 0.24, cs2_bot_z - 0.6),
+			2.2,
+			Vector3(0.0, 22.5, -11.5),
+			PlatformThemeFactory.make_spring_pad_visual("mustard_heaven", 2.2),
+			{
+				"name": "MustardCloudSpringPad_%d" % (s_i + 1),
+				"callout": "HEAVENLY CLOUD LAUNCH!",
+				"cooldown": 0.55,
+			}
+		))
+
+	# -------------------------------------------------------------------------
+	# 5. VOID GAP 3 (t = 0.610..0.646, 16.56m heavenly sky abyss)
+	#    2 Living Mustard-Cherub NPC-Carried Cloud Platforms (at 32% & 68%)
+	# -------------------------------------------------------------------------
+	var vg3_z_start := Z_START - 0.610 * total_length
+	var vg3_z_end := Z_START - 0.646 * total_length
+	var vg3_y_start := float(sample_spine(vg3_z_start + 1.5)["y"])
+	var vg3_y_end := float(sample_spine(vg3_z_end - 1.5)["y"])
+	var cherub_deck := Vector3(5.4, 0.55, 4.8)
+	place_plat_sign.call(vg3_z_start + 5.2, -1.0, "SERAPHIM SKY CHASM!\nHOP ABOARD THE MUSTARD-CHERUB CARRIERS!")
+
+	for c_i in range(2):
+		var frac := 0.32 if c_i == 0 else 0.68
+		var cz := lerpf(vg3_z_start, vg3_z_end, frac)
+		var csp := sample_spine(cz)
+		register_moving_platform(MovingPlatformKit.spawn_npc_carrier(
+			_hazards_root,
+			Vector3(float(csp["x"]), lerpf(vg3_y_start, vg3_y_end, frac) + 0.12, cz),
+			2.8,
+			cherub_deck,
+			PlatformThemeFactory.make_npc_carrier_visual("mustard_heaven", cherub_deck),
+			{
+				"name": "MustardCherubCarrier_%d" % (c_i + 1),
+				"speed": 1.40,
+				"pause_sec": 0.80,
+				"phase": 0.0 if c_i == 0 else 4.80,
+				"bob_height": 0.16,
+				"bob_freq": 4.2,
+			}
+		))
+
+	# -------------------------------------------------------------------------
+	# 6. VOID GAP 4 (t = 0.745..0.781, 16.56m heavenly sky abyss)
+	#    4-Block Heavenly Rhythm Phase-Cloud Bridge (Group A 0 / Group B 1)
+	# -------------------------------------------------------------------------
+	var vg4_z_start := Z_START - 0.745 * total_length
+	var vg4_z_end := Z_START - 0.781 * total_length
+	var vg4_y_start := float(sample_spine(vg4_z_start + 1.5)["y"])
+	var vg4_y_end := float(sample_spine(vg4_z_end - 1.5)["y"])
+	var phase_size := Vector3(5.0, 0.55, 4.4)
+	var phase_fracs: Array[float] = [0.20, 0.40, 0.60, 0.80]
+	var phase_x_offs: Array[float] = [-0.65, 0.65, -0.65, 0.65]
+	place_plat_sign.call(vg4_z_start + 5.2, 1.0, "CELESTIAL RHYTHM BRIDGE!\nFOLLOW THE ALTERNATING GOLDEN BEAT!")
+
+	for p_idx in range(phase_fracs.size()):
+		var frac := phase_fracs[p_idx]
+		var pz := lerpf(vg4_z_start, vg4_z_end, frac)
+		var psp := sample_spine(pz)
+		var px := float(psp["x"]) + phase_x_offs[p_idx]
+		var py := lerpf(vg4_y_start, vg4_y_end, frac) + 0.12
+		register_moving_platform(MovingPlatformKit.spawn_phase_block(
+			_hazards_root,
+			Vector3(px, py, pz),
+			phase_size,
+			PlatformThemeFactory.make_deck_visual("mustard_heaven", phase_size),
+			{
+				"name": "MustardRhythmPhaseCloud_%d" % (p_idx + 1),
+				"group_idx": p_idx % 2,
+				"beat_period": 2.5,
+				"warn_window": 0.55,
+			}
+		))
+
+	# -------------------------------------------------------------------------
+	# 7. FINAL GAUNTLET (t = 0.875, solid ground before Mustard Mary's Summit)
+	#    Overhead Golden Halo Censer Pendulum suspended from a Celestial Arch!
+	# -------------------------------------------------------------------------
+	var pend_z := Z_START - 0.875 * total_length
+	var pend_sp := sample_spine(pend_z)
+	var pend_cx := float(pend_sp["x"])
+	var pend_hw := float(pend_sp["half_width"])
+	var pend_ground_y := sample_surface_y(pend_cx, pend_z)
+	var pend_arm_len := 6.2
+	var pend_bob_r := 1.15
+	var pend_pivot_y := pend_ground_y + pend_arm_len + 1.25
+	place_plat_sign.call(pend_z + 6.0, -1.0, "GOLDEN HALO CENSER!\nTIME YOUR DASH UNDER THE FINAL ARCH!")
+
+	# Ornate celestial archway framing the overhead swinging censer
+	var mat_arch_marble := make_mat(COL_IVORY_MARBLE, 0.34, 0.14)
+	var mat_arch_gold := make_mat(COL_RADIANT_MUSTARD, 0.22, 0.72, COL_AMBER_GLOW, 0.32)
+	var arch_span_half := pend_hw + 1.8
+	for a_side: float in [-1.0, 1.0]:
+		var ax := pend_cx + a_side * arch_span_half
+		var a_bot := sample_surface_y(ax, pend_z) - 1.2
+		var a_h := maxf(6.0, pend_pivot_y - a_bot)
+		add_fluted_column(_hazards_root, Vector3(ax, (a_bot + pend_pivot_y) * 0.5, pend_z), 0.72, a_h, mat_arch_marble, 12, Vector3.ZERO, "stone")
+		add_beveled_box(_hazards_root, Vector3(ax, pend_pivot_y + 0.35, pend_z), Vector3(1.65, 0.65, 1.65), mat_arch_gold, Vector3.ZERO, 0.12, "metal")
+	add_beveled_box(_hazards_root, Vector3(pend_cx, pend_pivot_y + 0.45, pend_z), Vector3(arch_span_half * 2.0 + 1.2, 0.75, 1.25), mat_arch_gold, Vector3.ZERO, 0.12, "metal")
+
+	register_moving_platform(MovingPlatformKit.spawn_pendulum(
+		_hazards_root,
+		Vector3(pend_cx, pend_pivot_y, pend_z),
+		pend_arm_len,
+		pend_bob_r,
+		PlatformThemeFactory.make_pendulum_visual("mustard_heaven", pend_arm_len, pend_bob_r),
+		{
+			"name": "MustardGoldenCenserPendulum",
+			"visual_at_pivot": true,
+			"max_angle_deg": 52.0,
+			"speed": 1.85,
+			"knock_speed": 14.0,
+			"hit_cooldown": 1.0,
+		}
+	))
 
 
 # ==============================================================================

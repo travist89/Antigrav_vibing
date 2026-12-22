@@ -111,8 +111,18 @@ func _build_level() -> void:
 		"summit_title": "GATE TO MUSTARD HEAVEN",
 		"summit_sign_text": "MUSTARD HEAVEN AWAITS!\n610m COSMIC LEGEND!",
 		"summit_mascot_quote": "SKAL! CAW CAW! BEYOND VALHALLA'S GATES LIES ETERNAL MUSTARD HEAVEN!",
-		"boulder_ts": [0.23, 0.41, 0.59, 0.77, 0.91],
-		"slip_ts": [0.20, 0.38, 0.56, 0.74, 0.89],
+		"boulder_ts": [0.16, 0.46, 0.68, 0.93],
+		"slip_ts": [],
+		"void_gaps": [
+			{"t_start": 0.370, "t_end": 0.397},
+			{"t_start": 0.540, "t_end": 0.5654},
+			{"t_start": 0.715, "t_end": 0.742},
+			{"t_start": 0.785, "t_end": 0.812},
+		],
+		"cliff_steps": [
+			{"t": 0.22, "height": 6.6},
+			{"t": 0.625, "height": 6.8},
+		],
 	})
 
 
@@ -419,7 +429,7 @@ func _populate_level_scenery(parent: Node3D) -> void:
 		"tuft_emission_energy": 1.6,
 	})
 
-	var z := -12.0
+	var z := -24.0
 	var cluster_idx := 0
 	var z_end := -total_length + 10.0
 
@@ -429,51 +439,58 @@ func _populate_level_scenery(parent: Node3D) -> void:
 		var cy := float(sp["y"])
 		var side_sign := 1.0 if (cluster_idx % 2 == 0) else -1.0
 
-		# 1. Golden Viking round shields with torus rims mounted along both Bifrost outer edges (strictly grounded!)
-		var shield_x := path_half_width + 2.35  # 8.75m from centerline
-		for s: float in [-1.0, 1.0]:
-			var sh_wx := cx + s * shield_x
-			var sh_gy := sample_surface_y(sh_wx, z)
-			var post_pos := Vector3(sh_wx, sh_gy + 1.0, z)
-			add_fluted_column(scenery, post_pos, 0.18, 2.8, mat_obsidian, 8, Vector3.ZERO, "stone")
-			add_cylinder(scenery, Vector3(sh_wx, sh_gy + 1.85, z), 0.80, 0.80, 0.14, mat_gold, Vector3(0.0, 0.0, 90.0))
-			add_torus(scenery, Vector3(sh_wx, sh_gy + 1.85, z), 0.82, 0.08, mat_obsidian, Vector3(0.0, 0.0, 90.0), "metal")
-			var s_idx := 1 if s > 0.0 else 0
-			var boss_mat := mat_cyan if ((cluster_idx + s_idx) % 2 == 0) else mat_magenta
-			add_sphere(scenery, Vector3(sh_wx - s * 0.12, sh_gy + 1.85, z), 0.24, boss_mat)
+		var in_void_scenery := false
+		for vg in _void_gaps:
+			if z <= float(vg["z_start"]) + 3.5 and z >= float(vg["z_end"]) - 3.5:
+				in_void_scenery = true
+				break
 
-		# 2. Grounded sculpted cosmic runestones & craggy asteroid bases planted solidly into both flanks!
-		for s: float in [-1.0, 1.0]:
-			var mono_dist := path_half_width + 6.4 + float((cluster_idx * 7 + (2 if s > 0.0 else 0)) % 5) * 1.4
-			var mono_h := 5.8 + float((cluster_idx + (1 if s > 0.0 else 0)) % 3) * 2.1
-			var mono_wx := cx + s * mono_dist
-			var mono_wz := z - s * 2.5
-			var mono_gy := sample_surface_y(mono_wx, mono_wz)
-			var mono_pos := Vector3(mono_wx, mono_gy + mono_h * 0.42, mono_wz)
-			var tilt := Vector3(sin(float(cluster_idx) * 0.9) * 4.0, s * 16.0, -s * 5.0)
-			add_sculpted_rock(scenery, Vector3(mono_wx, mono_gy + 0.5, mono_wz), 1.65, mat_obsidian, cluster_idx + (1 if s > 0.0 else 5), Vector3(1.15, 0.72, 1.08), Vector3(0.0, float(cluster_idx * 31 % 360), 0.0), "rock")
-			add_beveled_box(scenery, mono_pos, Vector3(1.5, mono_h, 1.2), mat_obsidian, tilt, 0.24, "stone")
-			var rune_mat := mat_cyan if (cluster_idx % 2 == 0) else mat_gold
-			add_beveled_box(scenery, mono_pos + Vector3(-s * 0.78, 0.0, 0.0), Vector3(0.14, mono_h * 0.72, 0.34), rune_mat, tilt, 0.03, "rune")
-			add_torus(scenery, mono_pos + Vector3(0.0, mono_h * 0.36, 0.0), 1.15, 0.11, rune_mat, Vector3(12.0, 0.0, -s * 14.0), "rune")
-			add_prism(scenery, mono_pos + Vector3(0.0, mono_h * 0.56, 0.0), Vector3(1.1, 1.3, 1.0), rune_mat, tilt)
+		if not in_void_scenery:
+			# 1. Golden Viking round shields with torus rims mounted along both Bifrost outer edges (strictly grounded!)
+			var shield_x := path_half_width + 2.35  # 8.75m from centerline
+			for s: float in [-1.0, 1.0]:
+				var sh_wx := cx + s * shield_x
+				var sh_gy := sample_surface_y(sh_wx, z)
+				var post_pos := Vector3(sh_wx, sh_gy + 1.0, z)
+				add_fluted_column(scenery, post_pos, 0.18, 2.8, mat_obsidian, 8, Vector3.ZERO, "stone")
+				add_cylinder(scenery, Vector3(sh_wx, sh_gy + 1.85, z), 0.80, 0.80, 0.14, mat_gold, Vector3(0.0, 0.0, 90.0))
+				add_torus(scenery, Vector3(sh_wx, sh_gy + 1.85, z), 0.82, 0.08, mat_obsidian, Vector3(0.0, 0.0, 90.0), "metal")
+				var s_idx := 1 if s > 0.0 else 0
+				var boss_mat := mat_cyan if ((cluster_idx + s_idx) % 2 == 0) else mat_magenta
+				add_sphere(scenery, Vector3(sh_wx - s * 0.12, sh_gy + 1.85, z), 0.24, boss_mat)
 
-		# 3. Giant shimmering star-crystal clusters sprouting from sculpted cosmic asteroid outcrops
-		var crys_dist := path_half_width + 4.2 + float(cluster_idx % 3) * 1.1
-		var c1_x := cx + side_sign * crys_dist
-		var c1_z := z + 3.2
-		var c1_y := sample_surface_y(c1_x, c1_z)
-		var crys_mat := mat_violet if (cluster_idx % 3 == 0) else (mat_cyan if (cluster_idx % 3 == 1) else mat_magenta)
-		add_sculpted_rock(scenery, Vector3(c1_x, c1_y + 0.2, c1_z), 1.8, mat_obsidian, cluster_idx + 3, Vector3(1.25, 0.55, 1.15), Vector3.ZERO, "rock")
-		add_prism(scenery, Vector3(c1_x, c1_y + 2.1, c1_z), Vector3(1.7, 5.2, 1.7), crys_mat, Vector3(6.0, 18.0, -side_sign * 14.0))
-		var c2_x := c1_x + side_sign * 1.3
-		var c2_z := c1_z - 1.1
-		var c2_y := sample_surface_y(c2_x, c2_z)
-		add_prism(scenery, Vector3(c2_x, c2_y + 1.3, c2_z), Vector3(1.1, 3.4, 1.1), mat_gold, Vector3(-8.0, -24.0, -side_sign * 26.0))
-		var c3_x := c1_x - side_sign * 0.6
-		var c3_z := c1_z + 1.2
-		var c3_y := sample_surface_y(c3_x, c3_z)
-		add_prism(scenery, Vector3(c3_x, c3_y + 1.0, c3_z), Vector3(0.95, 2.8, 0.95), mat_cyan, Vector3(14.0, 32.0, side_sign * 12.0))
+			# 2. Grounded sculpted cosmic runestones & craggy asteroid bases planted solidly into both flanks!
+			for s: float in [-1.0, 1.0]:
+				var mono_dist := path_half_width + 6.4 + float((cluster_idx * 7 + (2 if s > 0.0 else 0)) % 5) * 1.4
+				var mono_h := 5.8 + float((cluster_idx + (1 if s > 0.0 else 0)) % 3) * 2.1
+				var mono_wx := cx + s * mono_dist
+				var mono_wz := z - s * 2.5
+				var mono_gy := sample_surface_y(mono_wx, mono_wz)
+				var mono_pos := Vector3(mono_wx, mono_gy + mono_h * 0.42, mono_wz)
+				var tilt := Vector3(sin(float(cluster_idx) * 0.9) * 4.0, s * 16.0, -s * 5.0)
+				add_sculpted_rock(scenery, Vector3(mono_wx, mono_gy + 0.5, mono_wz), 1.65, mat_obsidian, cluster_idx + (1 if s > 0.0 else 5), Vector3(1.15, 0.72, 1.08), Vector3(0.0, float(cluster_idx * 31 % 360), 0.0), "rock")
+				add_beveled_box(scenery, mono_pos, Vector3(1.5, mono_h, 1.2), mat_obsidian, tilt, 0.24, "stone")
+				var rune_mat := mat_cyan if (cluster_idx % 2 == 0) else mat_gold
+				add_beveled_box(scenery, mono_pos + Vector3(-s * 0.78, 0.0, 0.0), Vector3(0.14, mono_h * 0.72, 0.34), rune_mat, tilt, 0.03, "rune")
+				add_torus(scenery, mono_pos + Vector3(0.0, mono_h * 0.36, 0.0), 1.15, 0.11, rune_mat, Vector3(12.0, 0.0, -s * 14.0), "rune")
+				add_prism(scenery, mono_pos + Vector3(0.0, mono_h * 0.56, 0.0), Vector3(1.1, 1.3, 1.0), rune_mat, tilt)
+
+			# 3. Giant shimmering star-crystal clusters sprouting from sculpted cosmic asteroid outcrops
+			var crys_dist := path_half_width + 4.2 + float(cluster_idx % 3) * 1.1
+			var c1_x := cx + side_sign * crys_dist
+			var c1_z := z + 3.2
+			var c1_y := sample_surface_y(c1_x, c1_z)
+			var crys_mat := mat_violet if (cluster_idx % 3 == 0) else (mat_cyan if (cluster_idx % 3 == 1) else mat_magenta)
+			add_sculpted_rock(scenery, Vector3(c1_x, c1_y + 0.2, c1_z), 1.8, mat_obsidian, cluster_idx + 3, Vector3(1.25, 0.55, 1.15), Vector3.ZERO, "rock")
+			add_prism(scenery, Vector3(c1_x, c1_y + 2.1, c1_z), Vector3(1.7, 5.2, 1.7), crys_mat, Vector3(6.0, 18.0, -side_sign * 14.0))
+			var c2_x := c1_x + side_sign * 1.3
+			var c2_z := c1_z - 1.1
+			var c2_y := sample_surface_y(c2_x, c2_z)
+			add_prism(scenery, Vector3(c2_x, c2_y + 1.3, c2_z), Vector3(1.1, 3.4, 1.1), mat_gold, Vector3(-8.0, -24.0, -side_sign * 26.0))
+			var c3_x := c1_x - side_sign * 0.6
+			var c3_z := c1_z + 1.2
+			var c3_y := sample_surface_y(c3_x, c3_z)
+			add_prism(scenery, Vector3(c3_x, c3_y + 1.0, c3_z), Vector3(0.95, 2.8, 0.95), mat_cyan, Vector3(14.0, 32.0, side_sign * 12.0))
 
 		# 4. Braided curved aurora ribbons arching HIGH overhead (clearance >= 10.5m!)
 		if cluster_idx % 3 == 1:
@@ -540,10 +557,25 @@ func _populate_level_scenery(parent: Node3D) -> void:
 	add_torus(hall, Vector3(0.0, 32.0, -4.0), 3.1, 0.22, mat_cyan, Vector3(-16.0, 0.0, -12.0), "rune")
 
 
+func _nudge_z_outside_chasms(z: float, margin: float = 6.0) -> float:
+	var cand := nudge_z_clear_of_chasms(z, margin)
+	var z_min := Z_START - 0.945 * total_length
+	var z_max := Z_START - 20.0
+	cand = clampf(cand, z_min, z_max)
+	# Also keep obstacles/enemies cleanly off sheer cliff faces & elevator/spring terraces!
+	for cs in _cliff_steps:
+		var c_z := Z_START - float(cs["t"]) * total_length
+		var lo := c_z - 9.0
+		var hi := c_z + 9.0
+		if cand >= lo and cand <= hi:
+			cand = (hi + 1.0) if (absf(hi - cand) <= absf(cand - lo) and hi + 1.0 <= z_max) else maxf(z_min, lo - 1.0)
+	return cand
+
+
 func _resolve_spaced_z(target_z: float, placed_zs: Array[float], min_gap: float) -> float:
 	var z_min := Z_START - 0.945 * total_length
-	var z_max := Z_START - 0.045 * total_length
-	var cand := clampf(target_z, z_min, z_max)
+	var z_max := Z_START - 20.0
+	var cand := _nudge_z_outside_chasms(clampf(target_z, z_min, z_max), 6.0)
 	for step in range(28):
 		var ok := true
 		for ez in placed_zs:
@@ -553,12 +585,14 @@ func _resolve_spaced_z(target_z: float, placed_zs: Array[float], min_gap: float)
 		if ok:
 			return cand
 		var dir := 1.0 if (step % 2 == 0) else -1.0
-		var mag := float((step >> 1) + 1) * 2.2
-		cand = clampf(target_z + dir * mag, z_min, z_max)
+		var mag := float((step >> 1) + 1) * 2.4
+		cand = _nudge_z_outside_chasms(clampf(target_z + dir * mag, z_min, z_max), 6.0)
 	return cand
 
 
-func _populate_level_hazards(_parent: Node3D) -> void:
+func _populate_level_hazards(parent: Node3D) -> void:
+	_build_valhalla_platformer_challenges(parent)
+
 	var x_max := maxf(1.5, path_half_width - 1.3)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 10010
@@ -566,7 +600,7 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 	# 1. 18 Astral Star-Skulls (swoop, latch & spray red liquid, progressively denser!)
 	var skull_ts := progressive_ts(18, 0.05, 0.94, 1.65, 10011)
 	for i in range(skull_ts.size()):
-		var z := Z_START - skull_ts[i] * total_length
+		var z := _nudge_z_outside_chasms(Z_START - skull_ts[i] * total_length, 6.0)
 		var side := -1.0 if (i % 2 == 0) else 1.0
 		var x_off := side * rng.randf_range(x_max * 0.35, x_max)
 		spawn_themed_biter(z, x_off, _create_star_skull_visual(), {
@@ -582,7 +616,7 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 	# 2. 9 Frost-Giant Draugr Knights patrolling the Bifrost with glowing rune axes!
 	var draugr_ts := progressive_ts(9, 0.16, 0.94, 1.85, 10022)
 	for j in range(draugr_ts.size()):
-		var z := Z_START - draugr_ts[j] * total_length
+		var z := _nudge_z_outside_chasms(Z_START - draugr_ts[j] * total_length, 6.0)
 		var side := 1.0 if (j % 2 == 0) else -1.0
 		var x_off := side * rng.randf_range(x_max * 0.25, x_max * 0.85)
 		spawn_themed_patrol(z, x_off, _create_draugr_knight_visual(), {
@@ -635,7 +669,7 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 		if idx % 3 != 0 or guard_count >= 4:
 			continue
 		var anchor: Dictionary = upper_obstacle_anchors[idx]
-		var gz := float(anchor["z"]) + (2.6 if (guard_count % 2 == 0) else -2.6)
+		var gz := _nudge_z_outside_chasms(float(anchor["z"]) + (2.6 if (guard_count % 2 == 0) else -2.6), 6.0)
 		var gx := -signf(float(anchor["x"]) if absf(float(anchor["x"])) > 0.1 else 1.0) * rng.randf_range(x_max * 0.55, x_max)
 		spawn_themed_biter(gz, gx, _create_star_skull_visual(), {
 			"name": "Astral Star-Skull",
@@ -652,10 +686,270 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 	_build_valhalla_finale_gauntlet()
 
 
+func _build_valhalla_platformer_challenges(parent: Node3D) -> void:
+	## All 7 Act III (Old Endgame) Cosmic Valhalla platformer set-pieces are built
+	## directly into the 2 REAL sheer vertical cliff steps (t=0.22, t=0.625) and
+	## 4 TRUE carved void gaps (t=0.370..0.397, 0.540..0.5654, 0.715..0.742,
+	## 0.785..0.812) plus the grounded Mjolnir rune pendulum gantry at t=0.89!
+	var place_plat_sign := func(z_pos: float, side: float, text: String) -> void:
+		var sz := _nudge_z_outside_chasms(z_pos, 6.0)
+		var sp := sample_spine(sz)
+		var hw := float(sp["half_width"])
+		var sx := float(sp["x"]) + side * (hw - 1.05)
+		spawn_sign(parent, Vector3(sx, sample_surface_y(sx, sz), sz), text, -side * 18.0)
+
+	# -------------------------------------------------------------------------
+	# 1. SHEER CLIFF STEP 1 (t = 0.22, +6.6m) — Bifrost Rune Vertical Elevator!
+	# -------------------------------------------------------------------------
+	var cs1_z := Z_START - 0.22 * total_length
+	var cs1_bot_z := cs1_z + 4.4
+	var cs1_top_z := cs1_z - 4.4
+	var cs1_bot_sp := sample_spine(cs1_bot_z)
+	var cs1_top_sp := sample_spine(cs1_top_z)
+	var cs1_x := float(cs1_bot_sp["x"])
+	var cs1_bot_y := float(cs1_bot_sp["y"])
+	var cs1_top_y := float(cs1_top_sp["y"])
+	var cs1_travel := maxf(5.4, (cs1_top_y - cs1_bot_y) + 0.35)
+	var elev_deck_size := Vector3(5.4, 0.55, 4.8)
+	place_plat_sign.call(cs1_bot_z + 4.8, -1.0, "SHEER BIFROST STEP!\nRIDE THE RUNE ELEVATOR TO ASGARD'S UPPER TIER!")
+
+	register_moving_platform(MovingPlatformKit.spawn_elevator(
+		_hazards_root,
+		Vector3(cs1_x, cs1_bot_y + 0.30, cs1_bot_z - 0.6),
+		cs1_travel,
+		elev_deck_size,
+		PlatformThemeFactory.make_deck_visual("valhalla", elev_deck_size),
+		{
+			"name": "ValhallaBifrostElevator",
+			"speed": 2.05,
+			"pause_sec": 0.95,
+		}
+	))
+
+	# -------------------------------------------------------------------------
+	# 2. VOID GAP 1 (t = 0.370..0.397, ~16.5m) — 2-Deck Lateral Star-Shuttles!
+	# -------------------------------------------------------------------------
+	var vg1_z_start := Z_START - 0.370 * total_length
+	var vg1_z_end := Z_START - 0.397 * total_length
+	var vg1_y_start := float(sample_spine(vg1_z_start + 1.5)["y"])
+	var vg1_y_end := float(sample_spine(vg1_z_end - 1.5)["y"])
+	var shut_size := Vector3(5.4, 0.55, 4.8)
+	place_plat_sign.call(vg1_z_start + 5.6, 1.0, "SHATTERED BIFROST VOID!\nLEAP ACROSS THE STAR-SHUTTLES!")
+
+	var shut1_z := lerpf(vg1_z_start, vg1_z_end, 0.32)
+	var shut1_sp := sample_spine(shut1_z)
+	register_moving_platform(MovingPlatformKit.spawn_shuttle(
+		_hazards_root,
+		Vector3(float(shut1_sp["x"]), lerpf(vg1_y_start, vg1_y_end, 0.32) + 0.12, shut1_z),
+		2.8,
+		shut_size,
+		PlatformThemeFactory.make_deck_visual("valhalla", shut_size),
+		{
+			"name": "ValhallaStarShuttle_1",
+			"speed": 1.60,
+			"pause_sec": 0.78,
+			"phase": 0.0,
+		}
+	))
+
+	var shut2_z := lerpf(vg1_z_start, vg1_z_end, 0.68)
+	var shut2_sp := sample_spine(shut2_z)
+	register_moving_platform(MovingPlatformKit.spawn_shuttle(
+		_hazards_root,
+		Vector3(float(shut2_sp["x"]), lerpf(vg1_y_start, vg1_y_end, 0.68) + 0.12, shut2_z),
+		2.8,
+		shut_size,
+		PlatformThemeFactory.make_deck_visual("valhalla", shut_size),
+		{
+			"name": "ValhallaStarShuttle_2",
+			"speed": 1.60,
+			"pause_sec": 0.78,
+			"phase": 4.28,
+		}
+	))
+
+	# -------------------------------------------------------------------------
+	# 3. VOID GAP 2 (t = 0.540..0.5654, ~15.5m) — Horizontal Star-Carousel Orbiter!
+	# -------------------------------------------------------------------------
+	var vg2_z_start := Z_START - 0.540 * total_length
+	var vg2_z_end := Z_START - 0.5654 * total_length
+	var vg2_mid_z := (vg2_z_start + vg2_z_end) * 0.5
+	var vg2_y_start := float(sample_spine(vg2_z_start + 1.5)["y"])
+	var vg2_y_end := float(sample_spine(vg2_z_end - 1.5)["y"])
+	var vg2_mid_sp := sample_spine(vg2_mid_z)
+	var carousel_deck := Vector3(4.6, 0.55, 4.6)
+	place_plat_sign.call(vg2_z_start + 5.6, -1.0, "BIFROST STAR-CAROUSEL!\nRIDE THE SPINNING RUNESTONE ORBITER!")
+
+	register_moving_platform(MovingPlatformKit.spawn_orbiter(
+		_hazards_root,
+		Vector3(float(vg2_mid_sp["x"]), (vg2_y_start + vg2_y_end) * 0.5 + 0.12, vg2_mid_z),
+		5.4,
+		4,
+		carousel_deck,
+		func() -> Node3D: return PlatformThemeFactory.make_deck_visual("valhalla", carousel_deck),
+		{
+			"name": "ValhallaStarCarouselOrbiter",
+			"vertical_wheel": false,
+			"speed": 0.76,
+			"individual_spin_speed": 0.60,
+		}
+	))
+
+	# -------------------------------------------------------------------------
+	# 4. SHEER CLIFF STEP 2 (t = 0.625, +6.8m) — Valkyrie Ferris-Wheel + Backup Spring-Pad!
+	# -------------------------------------------------------------------------
+	var cs2_z := Z_START - 0.625 * total_length
+	var cs2_bot_z := cs2_z + 4.4
+	var cs2_top_z := cs2_z - 4.4
+	var cs2_bot_sp := sample_spine(cs2_bot_z)
+	var cs2_top_sp := sample_spine(cs2_top_z)
+	var cs2_x := float(cs2_bot_sp["x"])
+	var cs2_bot_y := float(cs2_bot_sp["y"])
+	var cs2_top_y := float(cs2_top_sp["y"])
+	var ferris_deck := Vector3(4.8, 0.55, 4.4)
+	place_plat_sign.call(cs2_bot_z + 5.0, 1.0, "VALKYRIE FERRIS-WHEEL!\nRIDE THE STAR-WHEEL UP OR SPRING ON THE RIGHT!")
+
+	register_moving_platform(MovingPlatformKit.spawn_orbiter(
+		_hazards_root,
+		Vector3(cs2_x - 0.8, (cs2_bot_y + cs2_top_y) * 0.5 + 0.25, cs2_z + 2.0),
+		4.3,
+		4,
+		ferris_deck,
+		func() -> Node3D: return PlatformThemeFactory.make_deck_visual("valhalla", ferris_deck),
+		{
+			"name": "ValhallaValkyrieFerrisWheel",
+			"vertical_wheel": true,
+			"wheel_plane_yz": true,
+			"speed": 0.66,
+		}
+	))
+
+	# Backup Bifrost Spring-Pad on the right flank of Cliff Step 2
+	register_moving_platform(MovingPlatformKit.spawn_spring_pad(
+		_hazards_root,
+		Vector3(cs2_x + 3.4, cs2_bot_y + 0.24, cs2_bot_z - 0.6),
+		2.2,
+		Vector3(0.0, 22.5, -11.5),
+		PlatformThemeFactory.make_spring_pad_visual("valhalla", 2.2),
+		{
+			"name": "ValhallaCliffBackupSpringPad",
+			"callout": "BIFROST RUNE LAUNCH!",
+			"cooldown": 0.55,
+		}
+	))
+
+	# -------------------------------------------------------------------------
+	# 5. VOID GAP 3 (t = 0.715..0.742, ~16.5m) — 4-Block Bifrost Phase-Block Bridge!
+	# -------------------------------------------------------------------------
+	var vg3_z_start := Z_START - 0.715 * total_length
+	var vg3_z_end := Z_START - 0.742 * total_length
+	var vg3_y_start := float(sample_spine(vg3_z_start + 1.5)["y"])
+	var vg3_y_end := float(sample_spine(vg3_z_end - 1.5)["y"])
+	var phase_size := Vector3(5.0, 0.55, 4.4)
+	var phase_fracs: Array[float] = [0.20, 0.40, 0.60, 0.80]
+	var phase_x_offs: Array[float] = [-0.9, 0.9, -0.9, 0.9]
+	place_plat_sign.call(vg3_z_start + 5.6, -1.0, "BIFROST RHYTHM BRIDGE!\nHOP TO THE BEAT — ALTERNATING RUNE BLOCKS!")
+
+	for p_idx in range(phase_fracs.size()):
+		var frac := phase_fracs[p_idx]
+		var pz := lerpf(vg3_z_start, vg3_z_end, frac)
+		var psp := sample_spine(pz)
+		var px := float(psp["x"]) + phase_x_offs[p_idx]
+		var py := lerpf(vg3_y_start, vg3_y_end, frac) + 0.12
+		var group_idx := p_idx % 2
+		var accent := Color(0.28, 0.94, 1.0) if group_idx == 0 else Color(0.98, 0.78, 0.24)
+		register_moving_platform(MovingPlatformKit.spawn_phase_block(
+			_hazards_root,
+			Vector3(px, py, pz),
+			phase_size,
+			PlatformThemeFactory.make_deck_visual("valhalla", phase_size, accent),
+			{
+				"name": "ValhallaPhaseBlock_%d" % (p_idx + 1),
+				"group_idx": group_idx,
+				"beat_period": 2.4,
+				"warn_window": 0.55,
+			}
+		))
+
+	# -------------------------------------------------------------------------
+	# 6. VOID GAP 4 (t = 0.785..0.812, ~16.5m) — 2 Living Valkyrie / Raven Carriers!
+	# -------------------------------------------------------------------------
+	var vg4_z_start := Z_START - 0.785 * total_length
+	var vg4_z_end := Z_START - 0.812 * total_length
+	var vg4_y_start := float(sample_spine(vg4_z_start + 1.5)["y"])
+	var vg4_y_end := float(sample_spine(vg4_z_end - 1.5)["y"])
+	var carrier_deck := Vector3(5.4, 0.55, 4.8)
+	place_plat_sign.call(vg4_z_start + 5.6, 1.0, "COSMIC RAVEN CROSSING!\nRIDE THE LIVING VALKYRIE CARRIERS!")
+
+	for c_i in range(2):
+		var frac := 0.32 if c_i == 0 else 0.68
+		var cz := lerpf(vg4_z_start, vg4_z_end, frac)
+		var csp := sample_spine(cz)
+		register_moving_platform(MovingPlatformKit.spawn_npc_carrier(
+			_hazards_root,
+			Vector3(float(csp["x"]), lerpf(vg4_y_start, vg4_y_end, frac) + 0.12, cz),
+			2.8,
+			carrier_deck,
+			PlatformThemeFactory.make_npc_carrier_visual("valhalla", carrier_deck),
+			{
+				"name": "ValhallaCosmicRavenCarrier_%d" % (c_i + 1),
+				"speed": 1.55,
+				"pause_sec": 0.75,
+				"phase": 0.0 if c_i == 0 else 4.36,
+				"bob_height": 0.16,
+				"bob_freq": 4.2,
+			}
+		))
+
+	# -------------------------------------------------------------------------
+	# 7. SOLID GROUND FINALE (t = 0.89) — Overhead Swinging Mjolnir Rune Pendulum!
+	# -------------------------------------------------------------------------
+	var pend_z := _nudge_z_outside_chasms(Z_START - 0.89 * total_length, 6.0)
+	var pend_sp := sample_spine(pend_z)
+	var pend_x := float(pend_sp["x"])
+	var pend_y := float(pend_sp["y"])
+	var pend_hw := float(pend_sp["half_width"])
+	var pend_arm := 6.0
+	var pend_bob_r := 1.2
+	var pivot_y := pend_y + pend_arm + 1.50
+	place_plat_sign.call(pend_z + 6.2, -1.0, "MJOLNIR RUNE PENDULUM!\nTIME YOUR DASH UNDER THE STAR-BRIDGE CENSER!")
+
+	# Grounded obsidian & gilded Asgardian star-bridge gantry supporting the pendulum pivot
+	var mat_gantry_obs := make_mat(Color(0.09, 0.08, 0.16), 0.34, 0.44)
+	var mat_gantry_gold := make_mat(Color(0.96, 0.78, 0.24), 0.24, 0.82, Color(0.94, 0.74, 0.18), 0.30)
+	var mat_gantry_cyan := make_mat(Color(0.28, 0.94, 1.0), 0.14, 0.18, Color(0.24, 0.92, 1.0), 1.65)
+	var gantry_half := pend_hw + 2.2
+	for side: float in [-1.0, 1.0]:
+		var gx := pend_x + side * gantry_half
+		var g_bot := sample_surface_y(gx, pend_z) - 1.4
+		var g_top := pivot_y + 0.65
+		var g_h := maxf(4.0, g_top - g_bot)
+		add_beveled_box(_props_root, Vector3(gx, g_bot + 0.8, pend_z), Vector3(2.0, 1.6, 2.0), mat_gantry_obs, Vector3.ZERO, 0.14, "stone")
+		add_fluted_column(_props_root, Vector3(gx, (g_bot + g_top) * 0.5, pend_z), 0.72, g_h, mat_gantry_obs, 12, Vector3.ZERO, "stone")
+		add_torus(_props_root, Vector3(gx, g_top - 0.35, pend_z), 0.88, 0.16, mat_gantry_gold, Vector3.ZERO, "metal")
+	add_beveled_box(_props_root, Vector3(pend_x, pivot_y + 0.42, pend_z), Vector3(gantry_half * 2.0 + 1.8, 0.85, 1.15), mat_gantry_gold, Vector3.ZERO, 0.12, "metal")
+	add_beveled_box(_props_root, Vector3(pend_x, pivot_y + 0.42, pend_z + 0.58), Vector3(gantry_half * 1.85, 0.24, 0.16), mat_gantry_cyan, Vector3.ZERO, 0.04, "rune")
+
+	register_moving_platform(MovingPlatformKit.spawn_pendulum(
+		_hazards_root,
+		Vector3(pend_x, pivot_y, pend_z),
+		pend_arm,
+		pend_bob_r,
+		PlatformThemeFactory.make_pendulum_visual("valhalla", pend_arm, pend_bob_r),
+		{
+			"name": "ValhallaMjolnirPendulum",
+			"visual_at_pivot": true,
+			"max_angle_deg": 48.0,
+			"speed": 1.80,
+			"knock_speed": 14.5,
+		}
+	))
+
+
 func _nudge_valhalla_z_clear_of_chasms(raw_z: float, approach_span: float) -> float:
 	var z_min := Z_START - 0.945 * total_length
-	var z_max := Z_START - 0.045 * total_length
-	var z := clampf(raw_z, z_min, z_max)
+	var z_max := Z_START - 20.0
+	var z := _nudge_z_outside_chasms(clampf(raw_z, z_min, z_max), 6.0)
 	for _attempt in range(10):
 		var blocked := false
 		for ch in _planned_chasms:
@@ -668,13 +962,13 @@ func _nudge_valhalla_z_clear_of_chasms(raw_z: float, approach_span: float) -> fl
 				blocked = true
 				var cand_up := ch_lo - approach_span - 2.0
 				if cand_up >= z_min:
-					z = cand_up
+					z = _nudge_z_outside_chasms(cand_up, 6.0)
 				else:
-					z = clampf(ch_hi + 2.0, z_min, z_max)
+					z = _nudge_z_outside_chasms(clampf(ch_hi + 2.0, z_min, z_max), 6.0)
 				break
 		if not blocked:
 			break
-	return z
+	return _nudge_z_outside_chasms(z, 6.0)
 
 
 func _build_valhalla_finale_gauntlet() -> void:
@@ -781,7 +1075,7 @@ func _build_valhalla_finale_gauntlet() -> void:
 		},
 	]
 	for fs in finale_signs:
-		var fz := Z_START - float(fs["t"]) * total_length
+		var fz := _nudge_z_outside_chasms(Z_START - float(fs["t"]) * total_length, 6.0)
 		var fsp := sample_spine(fz)
 		var fcx := float(fsp["x"])
 		var fhw := float(fsp["half_width"])

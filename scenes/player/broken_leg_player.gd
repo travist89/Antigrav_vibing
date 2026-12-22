@@ -112,6 +112,7 @@ var _joint_cache: Array[Dictionary] = []
 var _is_dismembered: bool = false
 var _pending_joint_reattach: bool = false
 var _pending_scale_reattach: bool = false
+var _pending_unfreeze_frames: int = 0
 var _last_teleport_xform: Transform3D = Transform3D.IDENTITY
 var _hip_local_pos: Vector3 = Vector3(0.0, -0.30, 0.16)
 var _leg_body_offsets: Dictionary = {}
@@ -157,6 +158,23 @@ var _melee_weapon_pivot: Node3D = null
 var _melee_swing_timer: float = 0.0
 var _melee_swing_cooldown_timer: float = 0.0
 
+# 3D Drop-Shadow Landing Ring (helps players judge 3D platform landings)
+var _drop_shadow_root: Node3D = null
+
+# Active moving-platform rider velocity lock (so flat moving platforms feel like solid ground)
+var _platform_carry_vel: Vector3 = Vector3.ZERO
+var _platform_carry_frames: int = 0
+
+
+func set_platform_carry(plat_vel: Vector3) -> void:
+	if plat_vel.is_finite():
+		_platform_carry_vel = plat_vel
+		_platform_carry_frames = 3
+
+
+func get_platform_carry_vel() -> Vector3:
+	return _platform_carry_vel if _platform_carry_frames > 0 else Vector3.ZERO
+
 
 func _ready() -> void:
 	_apply_masses()
@@ -200,6 +218,7 @@ func _ready() -> void:
 	_young_health_hud.name = "YoungHealthHud"
 	add_child(_young_health_hud)
 	_sync_young_hud(false)
+	_setup_drop_shadow_ring()
 
 
 func _apply_masses() -> void:
@@ -597,7 +616,19 @@ func _physics_process(delta: float) -> void:
 	if _active_wheelbarrow != null and not is_instance_valid(_active_wheelbarrow):
 		_active_wheelbarrow = null
 
-	if _pending_joint_reattach:
+	if _pending_unfreeze_frames > 0:
+		_pending_unfreeze_frames -= 1
+		if _pending_unfreeze_frames <= 0:
+			for rb in [torso, giant_thigh, broken_shin, giant_foot]:
+				if is_instance_valid(rb):
+					if rb == torso or _age_stage != AgeStage.YOUNG:
+						rb.freeze = false
+						rb.linear_velocity = Vector3.ZERO
+						rb.angular_velocity = Vector3.ZERO
+						rb.sleeping = false
+						PhysicsServer3D.body_set_state(rb.get_rid(), PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY, Vector3.ZERO)
+						PhysicsServer3D.body_set_state(rb.get_rid(), PhysicsServer3D.BODY_STATE_ANGULAR_VELOCITY, Vector3.ZERO)
+	elif _pending_joint_reattach:
 		_finish_joint_reattach()
 	elif _pending_scale_reattach:
 		_finish_scale_reattach()
@@ -605,6 +636,11 @@ func _physics_process(delta: float) -> void:
 	_update_red_fx(delta)
 	_update_juice_fx(delta)
 	_update_young_combat(delta)
+	_update_drop_shadow_ring()
+	if _platform_carry_frames > 0:
+		_platform_carry_frames -= 1
+		if _platform_carry_frames <= 0:
+			_platform_carry_vel = Vector3.ZERO
 
 	match _player_state:
 		PlayerState.SKY_LAUNCH_DEATH:
@@ -1413,14 +1449,17 @@ func _finish_joint_reattach() -> void:
 	_pending_joint_reattach = false
 	_pending_scale_reattach = false
 	if _is_dismembered or _age_stage == AgeStage.YOUNG:
+		if is_instance_valid(torso):
+			torso.freeze = false
 		return
-	# Re-snap all bodies & joints to their exact aligned scaled transforms before connecting joints (zero 450m pivot!).
-	_teleport_rig_to(_last_teleport_xform, Vector3.ZERO)
+	# Bind all 3 joints while all 4 bodies are frozen so Jolt commits the exact
+	# scaled constraint frames cleanly without generating a 500 m/s depenetration spike!
 	for entry in _joint_cache:
 		var joint: Joint3D = entry.get("joint") as Joint3D
 		if is_instance_valid(joint):
 			joint.node_a = entry["node_a"]
 			joint.node_b = entry["node_b"]
+	_pending_unfreeze_frames = 1
 
 
 func respawn_to_hill_start() -> void:
@@ -1448,7 +1487,33 @@ func respawn_to_hill_start() -> void:
 		_active_scheme.activate(self)
 
 	var start_xform: Transform3D = _spawn_transforms.get(torso, torso.global_transform)
-	_teleport_rig_to(start_xform, Vector3.ZERO)
+	if _age_stage != AgeStage.YOUNG:
+		# Lift spawn height proportionally for larger 3rd-leg scales (e.g., Adult 1.35x) so the
+		# giant shin/foot never spawn embedded inside the StartPad floor and explode skyward!
+		var leg_s := get_third_leg_scale()
+		if leg_s > 1.0:
+			start_xform.origin.y += (leg_s - 1.0) * 1.35
+		# Detach joints cleanly and freeze all 4 bodies for 1 physics tick before binding
+		# so Jolt commits the exact StartPad transforms with zero 500 m/s launch impulse!
+		for entry in _joint_cache:
+			var joint: Joint3D = entry.get("joint") as Joint3D
+			if is_instance_valid(joint):
+				joint.node_a = NodePath("")
+				joint.node_b = NodePath("")
+		_pending_scale_reattach = false
+		_pending_unfreeze_frames = 0
+		_teleport_rig_to(start_xform, Vector3.ZERO)
+		for rb in [torso, giant_thigh, broken_shin, giant_foot]:
+			if is_instance_valid(rb):
+				rb.freeze = true
+		_pending_joint_reattach = true
+	else:
+		_pending_joint_reattach = false
+		_pending_scale_reattach = false
+		_pending_unfreeze_frames = 0
+		if is_instance_valid(torso):
+			torso.freeze = false
+		_teleport_rig_to(start_xform, Vector3.ZERO)
 	_restore_dismembered_parts()
 	_reset_young_health()
 	_clear_young_melee_weapon()
@@ -1751,3 +1816,89 @@ func _update_young_combat(delta: float) -> void:
 			_melee_weapon_pivot.rotation = _melee_weapon_pivot.rotation.lerp(target_rot, clampf(delta * 26.0, 0.0, 1.0))
 		else:
 			_melee_weapon_pivot.rotation = _melee_weapon_pivot.rotation.lerp(idle_rot, clampf(delta * 12.0, 0.0, 1.0))
+
+
+func _setup_drop_shadow_ring() -> void:
+	if is_instance_valid(_drop_shadow_root):
+		return
+	_drop_shadow_root = Node3D.new()
+	_drop_shadow_root.name = "DropShadowLandingRing"
+	_drop_shadow_root.top_level = true
+	_drop_shadow_root.visible = false
+
+	var disc_mesh := CylinderMesh.new()
+	disc_mesh.top_radius = 0.58
+	disc_mesh.bottom_radius = 0.58
+	disc_mesh.height = 0.012
+	disc_mesh.radial_segments = 24
+	var disc_mat := StandardMaterial3D.new()
+	disc_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	disc_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	disc_mat.albedo_color = Color(0.02, 0.02, 0.04, 0.52)
+	var disc := MeshInstance3D.new()
+	disc.name = "ShadowDisc"
+	disc.mesh = disc_mesh
+	disc.material_override = disc_mat
+	disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_drop_shadow_root.add_child(disc)
+
+	var ring_mesh := TorusMesh.new()
+	ring_mesh.inner_radius = 0.52
+	ring_mesh.outer_radius = 0.60
+	ring_mesh.rings = 24
+	ring_mesh.ring_segments = 8
+	var ring_mat := StandardMaterial3D.new()
+	ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ring_mat.albedo_color = Color(1.0, 0.92, 0.55, 0.42)
+	var ring := MeshInstance3D.new()
+	ring.name = "LandingRing"
+	ring.mesh = ring_mesh
+	ring.material_override = ring_mat
+	ring.position = Vector3(0.0, 0.004, 0.0)
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_drop_shadow_root.add_child(ring)
+
+	add_child(_drop_shadow_root)
+
+
+func _update_drop_shadow_ring() -> void:
+	if not is_instance_valid(_drop_shadow_root):
+		return
+	if not visible or not is_visible_in_tree() or _player_state != PlayerState.CLIMBING or not is_instance_valid(torso):
+		_drop_shadow_root.visible = false
+		return
+
+	var world := get_world_3d()
+	if world == null:
+		_drop_shadow_root.visible = false
+		return
+
+	var origin := torso.global_position
+	var query := PhysicsRayQueryParameters3D.create(origin, origin + Vector3.DOWN * 26.0, 1)
+	var hit: Dictionary = world.direct_space_state.intersect_ray(query)
+	if hit.is_empty():
+		_drop_shadow_root.visible = false
+		return
+
+	var hit_pos: Vector3 = hit["position"] as Vector3
+	var hit_normal: Vector3 = hit.get("normal", Vector3.UP) as Vector3
+	if not hit_normal.is_finite() or hit_normal.length_squared() < 0.01:
+		hit_normal = Vector3.UP
+	else:
+		hit_normal = hit_normal.normalized()
+
+	var up_dir := Vector3.UP.lerp(hit_normal, 0.65).normalized()
+	if up_dir.y < 0.2:
+		up_dir = Vector3.UP
+	var ref_x := Vector3.RIGHT if absf(up_dir.dot(Vector3.RIGHT)) < 0.95 else Vector3.FORWARD
+	var z_axis := ref_x.cross(up_dir).normalized()
+	var x_axis := up_dir.cross(z_axis).normalized()
+
+	var height_above := maxf(0.0, origin.y - hit_pos.y)
+	var scale_t := clampf((height_above - 0.5) / 14.0, 0.0, 1.0)
+	var ring_scale := lerpf(1.0, 0.62, scale_t)
+
+	_drop_shadow_root.visible = true
+	_drop_shadow_root.global_position = hit_pos + Vector3(0.0, 0.035, 0.0)
+	_drop_shadow_root.global_basis = Basis(x_axis, up_dir, z_axis).scaled(Vector3(ring_scale, 1.0, ring_scale))

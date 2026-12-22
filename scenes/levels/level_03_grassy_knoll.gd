@@ -113,8 +113,18 @@ func _build_level() -> void:
 		"summit_title": "EMERALD KNOLL CROWN",
 		"summit_sign_text": "KING OF THE KNOLL!\n165m OF SUNLIT VICTORY!",
 		"summit_mascot_quote": "BAAA-GNIFICENT! I HEREBY KNIGHT THEE SIR SISYPHUS OF THE MEADOW!",
-		"boulder_ts": [0.23, 0.41, 0.59, 0.77, 0.91],
-		"slip_ts": [0.20, 0.38, 0.56, 0.74, 0.89],
+		"boulder_ts": [0.18, 0.28, 0.46, 0.91],
+		"slip_ts": [],
+		"void_gaps": [
+			{"t_start": 0.37, "t_end": 0.399},
+			{"t_start": 0.54, "t_end": 0.569},
+			{"t_start": 0.72, "t_end": 0.744},
+			{"t_start": 0.785, "t_end": 0.814},
+		],
+		"cliff_steps": [
+			{"t": 0.23, "height": 6.0},
+			{"t": 0.625, "height": 6.4},
+		],
 	})
 
 
@@ -474,7 +484,7 @@ func _populate_level_scenery(parent: Node3D) -> void:
 	]
 
 	var step_z := 18.0
-	var z := -12.0
+	var z := -24.0
 	var cluster_idx := 0
 	var z_end := -total_length + 10.0
 
@@ -485,100 +495,108 @@ func _populate_level_scenery(parent: Node3D) -> void:
 		var hw := float(sp["half_width"])
 		var slope_deg := rad_to_deg(float(sp["slope_rad"]))
 
-		# 1. Beveled dry-stone pasture walls + sculpted mossy fieldstones flanking both sides (abs_ox >= hw + 2.4)
-		var fence_ox := hw + 2.45
-		for side_i in [-1, 1]:
-			var side := float(side_i)
-			var wx := cx + side * fence_ox
-			var wall_y := sample_surface_y(wx, z) - 0.35
-			var wall_pos := Vector3(wx, wall_y + 0.58, z)
-			var wall_mat: StandardMaterial3D = stone_moss if ((cluster_idx + side_i) % 2 == 0) else stone_dry
-			add_beveled_box(parent, wall_pos, Vector3(0.76, 1.45, 13.5), wall_mat, Vector3(slope_deg, 0.0, 0.0), 0.11, "stone")
-			add_beveled_box(parent, wall_pos + Vector3(0.0, 0.78, 0.0), Vector3(0.88, 0.24, 13.8), stone_dry, Vector3(slope_deg, 0.0, 0.0), 0.07, "stone")
-			# Sculpted mossy fieldstone nestled along outer wall base
-			var rock_z := z + side * 2.8
-			var rock_x := wx + side * 0.68
-			var rock_y := sample_surface_y(rock_x, rock_z) + 0.18
-			add_sculpted_rock(parent, Vector3(rock_x, rock_y, rock_z), 0.62, stone_moss, cluster_idx * 3 + side_i + 7, Vector3(1.15, 0.72, 1.25), Vector3(0.0, float(cluster_idx * 37 % 360), 0.0), "rock")
-			# Rustic wooden pasture fence post at segment end (grounded at its own Z)
-			var post_z := z - 7.4
-			var post_y := sample_surface_y(wx, post_z) - 0.25
-			add_cylinder(parent, Vector3(wx, post_y + 0.82, post_z), 0.15, 0.19, 1.75, wood_oak)
-			add_torus(parent, Vector3(wx, post_y + 1.52, post_z), 0.17, 0.04, _mats["stone_dark"], Vector3.ZERO, "metal")
+		var in_void_scenery := false
+		for vg in _void_gaps:
+			if z <= float(vg["z_start"]) + 3.5 and z >= float(vg["z_end"]) - 3.5:
+				in_void_scenery = true
+				break
 
-		# 2. Multi-lobed sculpted wildflower & clover bushes along both verges (every tuft grounded individually)
-		for side_i in [-1, 1]:
-			var side := float(side_i)
-			var fl_ox := hw + 3.4 + float((cluster_idx * 7 + (side_i + 1)) % 3) * 1.15
-			var fl_z := z + side * 3.2
-			var f_mat: StandardMaterial3D = flower_mats[(cluster_idx + (1 if side_i > 0 else 0)) % flower_mats.size()]
-			var f_mat2: StandardMaterial3D = flower_mats[(cluster_idx + 2) % flower_mats.size()]
-			var fx1 := cx + side * fl_ox
-			var fx2 := cx + side * (fl_ox + 0.75)
-			var fx3 := cx + side * (fl_ox - 0.45)
-			add_sculpted_canopy(parent, Vector3(fx1, sample_surface_y(fx1, fl_z) + 0.16, fl_z), 0.36, f_mat, cluster_idx + 1, Vector3(1.18, 0.68, 1.18), "foliage")
-			add_sculpted_canopy(parent, Vector3(fx2, sample_surface_y(fx2, fl_z - 0.9) + 0.12, fl_z - 0.9), 0.28, f_mat2, cluster_idx + 2, Vector3(1.12, 0.68, 1.12), "foliage")
-			add_sculpted_canopy(parent, Vector3(fx3, sample_surface_y(fx3, fl_z + 1.1) + 0.14, fl_z + 1.1), 0.30, f_mat, cluster_idx + 3, Vector3(1.05, 0.64, 1.05), "foliage")
+		# 1-5. Roadside pasture walls, wildflowers, hay bales, oaks & sheep (skipped across carved void gaps)
+		if not in_void_scenery:
+			# 1. Beveled dry-stone pasture walls + sculpted mossy fieldstones flanking both sides (abs_ox >= hw + 2.4)
+			var fence_ox := hw + 2.45
+			for side_i in [-1, 1]:
+				var side := float(side_i)
+				var wx := cx + side * fence_ox
+				var wall_y := sample_surface_y(wx, z) - 0.35
+				var wall_pos := Vector3(wx, wall_y + 0.58, z)
+				var wall_mat: StandardMaterial3D = stone_moss if ((cluster_idx + side_i) % 2 == 0) else stone_dry
+				add_beveled_box(parent, wall_pos, Vector3(0.76, 1.45, 13.5), wall_mat, Vector3(slope_deg, 0.0, 0.0), 0.11, "stone")
+				add_beveled_box(parent, wall_pos + Vector3(0.0, 0.78, 0.0), Vector3(0.88, 0.24, 13.8), stone_dry, Vector3(slope_deg, 0.0, 0.0), 0.07, "stone")
+				# Sculpted mossy fieldstone nestled along outer wall base
+				var rock_z := z + side * 2.8
+				var rock_x := wx + side * 0.68
+				var rock_y := sample_surface_y(rock_x, rock_z) + 0.18
+				add_sculpted_rock(parent, Vector3(rock_x, rock_y, rock_z), 0.62, stone_moss, cluster_idx * 3 + side_i + 7, Vector3(1.15, 0.72, 1.25), Vector3(0.0, float(cluster_idx * 37 % 360), 0.0), "rock")
+				# Rustic wooden pasture fence post at segment end (grounded at its own Z)
+				var post_z := z - 7.4
+				var post_y := sample_surface_y(wx, post_z) - 0.25
+				add_cylinder(parent, Vector3(wx, post_y + 0.82, post_z), 0.15, 0.19, 1.75, wood_oak)
+				add_torus(parent, Vector3(wx, post_y + 1.52, post_z), 0.17, 0.04, _mats["stone_dark"], Vector3.ZERO, "metal")
 
-		# 3. Twine-bound round hay bales & thatched haystacks + wooden wagon wheels on sunlit terraces
-		if cluster_idx % 2 == 0:
-			var bale_side := 1.0 if ((cluster_idx >> 1) % 2 == 0) else -1.0
-			var bale_ox := hw + 5.6 + float(cluster_idx % 3) * 1.1
-			var b1x := cx + bale_side * bale_ox
-			var b1z := z - 2.5
-			var b1y := sample_surface_y(b1x, b1z)
-			var b2x := b1x + bale_side * 1.65
-			var b2z := b1z + 0.95
-			var b2y := sample_surface_y(b2x, b2z)
-			var yaw := 18.0 * bale_side + float(cluster_idx % 5) * 9.0
-			add_cylinder(parent, Vector3(b1x, b1y + 0.68, b1z), 0.85, 0.85, 1.65, hay_bright, Vector3(90.0, yaw, 0.0))
-			add_torus(parent, Vector3(b1x, b1y + 0.68, b1z), 0.86, 0.055, wood_oak, Vector3(90.0, yaw, 0.0), "organic")
-			add_cylinder(parent, Vector3(b2x, b2y + 0.66, b2z), 0.82, 0.82, 1.60, thatch_gold, Vector3(90.0, yaw + 16.0, 0.0))
-			add_torus(parent, Vector3(b2x, b2y + 0.66, b2z), 0.83, 0.05, wood_oak, Vector3(90.0, yaw + 16.0, 0.0), "organic")
-			if cluster_idx % 4 == 0:
-				var top_y := maxf(b1y, b2y) + 1.92
-				add_cylinder(parent, Vector3(b1x + bale_side * 0.78, top_y, b1z + 0.45), 0.80, 0.80, 1.58, hay_bright, Vector3(90.0, yaw - 10.0, 0.0))
-				# Leaning rustic wooden wagon wheel beside the hay stack
-				_build_wagon_wheel(parent, Vector3(b1x - bale_side * 1.05, b1y + 0.78, b1z + 0.55), 0.78, Vector3(14.0, yaw + 24.0, 0.0))
-			else:
-				# Conical thatched haystack with ornate ribbed dome cap
-				var hs_x := b2x + bale_side * 1.85
-				var hs_z := b2z - 0.85
-				var hs_y := sample_surface_y(hs_x, hs_z)
-				add_cylinder(parent, Vector3(hs_x, hs_y + 0.70, hs_z), 1.15, 1.32, 1.45, thatch_gold)
-				add_ornate_dome(parent, Vector3(hs_x, hs_y + 1.38, hs_z), 1.24, 1.25, hay_bright, 10, "organic")
+			# 2. Multi-lobed sculpted wildflower & clover bushes along both verges (every tuft grounded individually)
+			for side_i in [-1, 1]:
+				var side := float(side_i)
+				var fl_ox := hw + 3.4 + float((cluster_idx * 7 + (side_i + 1)) % 3) * 1.15
+				var fl_z := z + side * 3.2
+				var f_mat: StandardMaterial3D = flower_mats[(cluster_idx + (1 if side_i > 0 else 0)) % flower_mats.size()]
+				var f_mat2: StandardMaterial3D = flower_mats[(cluster_idx + 2) % flower_mats.size()]
+				var fx1 := cx + side * fl_ox
+				var fx2 := cx + side * (fl_ox + 0.75)
+				var fx3 := cx + side * (fl_ox - 0.45)
+				add_sculpted_canopy(parent, Vector3(fx1, sample_surface_y(fx1, fl_z) + 0.16, fl_z), 0.36, f_mat, cluster_idx + 1, Vector3(1.18, 0.68, 1.18), "foliage")
+				add_sculpted_canopy(parent, Vector3(fx2, sample_surface_y(fx2, fl_z - 0.9) + 0.12, fl_z - 0.9), 0.28, f_mat2, cluster_idx + 2, Vector3(1.12, 0.68, 1.12), "foliage")
+				add_sculpted_canopy(parent, Vector3(fx3, sample_surface_y(fx3, fl_z + 1.1) + 0.14, fl_z + 1.1), 0.30, f_mat, cluster_idx + 3, Vector3(1.05, 0.64, 1.05), "foliage")
 
-		# 4. Leafy oak trees dotting the rolling emerald hills
-		var tree_side := -1.0 if (cluster_idx % 2 == 0) else 1.0
-		var tree_ox := hw + 8.6 + float((cluster_idx * 5) % 4) * 3.1
-		var tree_x := cx + tree_side * tree_ox
-		var tree_z := z + 2.0
-		var tree_y := sample_surface_y(tree_x, tree_z) - 0.35
-		var tree_scale := 0.92 + float(cluster_idx % 4) * 0.16
-		_build_oak_tree(parent, Vector3(tree_x, tree_y, tree_z), tree_scale, cluster_idx)
+			# 3. Twine-bound round hay bales & thatched haystacks + wooden wagon wheels on sunlit terraces
+			if cluster_idx % 2 == 0:
+				var bale_side := 1.0 if ((cluster_idx >> 1) % 2 == 0) else -1.0
+				var bale_ox := hw + 5.6 + float(cluster_idx % 3) * 1.1
+				var b1x := cx + bale_side * bale_ox
+				var b1z := z - 2.5
+				var b1y := sample_surface_y(b1x, b1z)
+				var b2x := b1x + bale_side * 1.65
+				var b2z := b1z + 0.95
+				var b2y := sample_surface_y(b2x, b2z)
+				var yaw := 18.0 * bale_side + float(cluster_idx % 5) * 9.0
+				add_cylinder(parent, Vector3(b1x, b1y + 0.68, b1z), 0.85, 0.85, 1.65, hay_bright, Vector3(90.0, yaw, 0.0))
+				add_torus(parent, Vector3(b1x, b1y + 0.68, b1z), 0.86, 0.055, wood_oak, Vector3(90.0, yaw, 0.0), "organic")
+				add_cylinder(parent, Vector3(b2x, b2y + 0.66, b2z), 0.82, 0.82, 1.60, thatch_gold, Vector3(90.0, yaw + 16.0, 0.0))
+				add_torus(parent, Vector3(b2x, b2y + 0.66, b2z), 0.83, 0.05, wood_oak, Vector3(90.0, yaw + 16.0, 0.0), "organic")
+				if cluster_idx % 4 == 0:
+					var top_y := maxf(b1y, b2y) + 1.92
+					add_cylinder(parent, Vector3(b1x + bale_side * 0.78, top_y, b1z + 0.45), 0.80, 0.80, 1.58, hay_bright, Vector3(90.0, yaw - 10.0, 0.0))
+					# Leaning rustic wooden wagon wheel beside the hay stack
+					_build_wagon_wheel(parent, Vector3(b1x - bale_side * 1.05, b1y + 0.78, b1z + 0.55), 0.78, Vector3(14.0, yaw + 24.0, 0.0))
+				else:
+					# Conical thatched haystack with ornate ribbed dome cap
+					var hs_x := b2x + bale_side * 1.85
+					var hs_z := b2z - 0.85
+					var hs_y := sample_surface_y(hs_x, hs_z)
+					add_cylinder(parent, Vector3(hs_x, hs_y + 0.70, hs_z), 1.15, 1.32, 1.45, thatch_gold)
+					add_ornate_dome(parent, Vector3(hs_x, hs_y + 1.38, hs_z), 1.24, 1.25, hay_bright, 10, "organic")
 
-		# Secondary distant oak on opposite ridge every 3 clusters
-		if cluster_idx % 3 == 1:
-			var opp_ox := hw + 15.5 + float(cluster_idx % 3) * 3.2
-			var opp_x := cx - tree_side * opp_ox
-			var opp_z := z - 4.0
-			var opp_y := sample_surface_y(opp_x, opp_z) - 0.35
-			_build_oak_tree(parent, Vector3(opp_x, opp_y, opp_z), 1.18, cluster_idx + 1)
+			# 4. Leafy oak trees dotting the rolling emerald hills
+			var tree_side := -1.0 if (cluster_idx % 2 == 0) else 1.0
+			var tree_ox := hw + 8.6 + float((cluster_idx * 5) % 4) * 3.1
+			var tree_x := cx + tree_side * tree_ox
+			var tree_z := z + 2.0
+			var tree_y := sample_surface_y(tree_x, tree_z) - 0.35
+			var tree_scale := 0.92 + float(cluster_idx % 4) * 0.16
+			_build_oak_tree(parent, Vector3(tree_x, tree_y, tree_z), tree_scale, cluster_idx)
 
-		# 5. Extra fluffy grazing sheep scattered peacefully across the green hills
-		if cluster_idx % 2 == 1:
-			var sheep_side := 1.0 if ((cluster_idx >> 1) % 2 == 0) else -1.0
-			var sheep_ox := hw + 4.9 + float(cluster_idx % 4) * 2.2
-			var sheep_x := cx + sheep_side * sheep_ox
-			var sheep_z := z + 1.5
-			var sheep_y := sample_surface_y(sheep_x, sheep_z) - 0.08
-			var sheep_yaw := float((cluster_idx * 53) % 360)
-			_build_grazing_sheep(parent, Vector3(sheep_x, sheep_y, sheep_z), sheep_yaw, 0.95)
-			if cluster_idx % 4 == 3:
-				var sheep2_x := cx + sheep_side * (sheep_ox + 2.8)
-				var sheep2_z := z - 2.6
-				var sheep2_y := sample_surface_y(sheep2_x, sheep2_z) - 0.08
-				_build_grazing_sheep(parent, Vector3(sheep2_x, sheep2_y, sheep2_z), sheep_yaw + 115.0, 0.78)
+			# Secondary distant oak on opposite ridge every 3 clusters
+			if cluster_idx % 3 == 1:
+				var opp_ox := hw + 15.5 + float(cluster_idx % 3) * 3.2
+				var opp_x := cx - tree_side * opp_ox
+				var opp_z := z - 4.0
+				var opp_y := sample_surface_y(opp_x, opp_z) - 0.35
+				_build_oak_tree(parent, Vector3(opp_x, opp_y, opp_z), 1.18, cluster_idx + 1)
+
+			# 5. Extra fluffy grazing sheep scattered peacefully across the green hills
+			if cluster_idx % 2 == 1:
+				var sheep_side := 1.0 if ((cluster_idx >> 1) % 2 == 0) else -1.0
+				var sheep_ox := hw + 4.9 + float(cluster_idx % 4) * 2.2
+				var sheep_x := cx + sheep_side * sheep_ox
+				var sheep_z := z + 1.5
+				var sheep_y := sample_surface_y(sheep_x, sheep_z) - 0.08
+				var sheep_yaw := float((cluster_idx * 53) % 360)
+				_build_grazing_sheep(parent, Vector3(sheep_x, sheep_y, sheep_z), sheep_yaw, 0.95)
+				if cluster_idx % 4 == 3:
+					var sheep2_x := cx + sheep_side * (sheep_ox + 2.8)
+					var sheep2_z := z - 2.6
+					var sheep2_y := sample_surface_y(sheep2_x, sheep2_z) - 0.08
+					_build_grazing_sheep(parent, Vector3(sheep2_x, sheep2_y, sheep2_z), sheep_yaw + 115.0, 0.78)
 
 		# 6. Wooden windmills & rolling emerald vista knolls on scenic ridges
 		if cluster_idx > 0 and cluster_idx % 5 == 2:
@@ -629,27 +647,28 @@ func _populate_level_scenery(parent: Node3D) -> void:
 
 func _nudge_z_outside_chasms(z: float, margin: float = 6.0) -> float:
 	var z_min := Z_START - 0.945 * total_length
-	var z_max := Z_START - 0.035 * total_length
+	var z_max := Z_START - 20.0
 	var cand := clampf(z, z_min, z_max)
 	for _pass in range(4):
-		var nudged := false
-		for ch in _planned_chasms:
-			var lo := float(ch["z_end"]) - margin
-			var hi := float(ch["z_start"]) + margin
+		var prev_cand := cand
+		cand = clampf(nudge_z_clear_of_chasms(cand, margin), z_min, z_max)
+		# Keep obstacles/enemies cleanly off sheer cliff faces & elevator/spring terraces
+		for cs in _cliff_steps:
+			var c_z := Z_START - float(cs["t"]) * total_length
+			var lo := c_z - 9.0
+			var hi := c_z + 9.0
 			if cand >= lo and cand <= hi:
-				var dist_lo := absf(cand - lo)
-				var dist_hi := absf(hi - cand)
-				if dist_hi <= dist_lo and hi + 0.5 <= z_max:
-					cand = hi + 0.5
-				elif lo - 0.5 >= z_min:
-					cand = lo - 0.5
-				else:
-					cand = clampf(hi + 0.5, z_min, z_max)
-				nudged = true
-				break
-		if not nudged:
+				cand = (hi + 1.0) if (absf(hi - cand) <= absf(cand - lo) and hi + 1.0 <= z_max) else maxf(z_min, lo - 1.0)
+		# Keep obstacles/enemies cleanly off milestone archways
+		for rec in _milestone_records:
+			var m_z := (rec["pos"] as Vector3).z
+			var lo := m_z - 6.0
+			var hi := m_z + 6.0
+			if cand >= lo and cand <= hi:
+				cand = (hi + 1.0) if (absf(hi - cand) <= absf(cand - lo) and hi + 1.0 <= z_max) else maxf(z_min, lo - 1.0)
+		if absf(cand - prev_cand) < 0.01:
 			break
-	return cand
+	return clampf(cand, z_min, z_max)
 
 
 func _populate_level_hazards(parent: Node3D) -> void:
@@ -657,15 +676,15 @@ func _populate_level_hazards(parent: Node3D) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3501
 	var max_x := maxf(1.5, path_half_width - 1.3)
-	var z_min := Z_START - 0.94 * total_length
-	var z_max := Z_START - 0.045 * total_length
+	var z_min := Z_START - 0.945 * total_length
+	var z_max := Z_START - 20.0
 	var used_obs_zs: Array[float] = []
 	var upper_obs_anchors: Array[Vector2] = []
 
 	var place_spaced_obs_z := func(raw_z: float) -> float:
-		var candidate := clampf(raw_z, z_min, z_max)
+		var candidate := _nudge_z_outside_chasms(clampf(raw_z, z_min, z_max), 6.0)
 		for shift in [0.0, -6.8, 6.8, -13.6, 13.6, -20.4, 20.4, -27.2, 27.2]:
-			var test_z := clampf(candidate + shift, z_min, z_max)
+			var test_z := _nudge_z_outside_chasms(clampf(candidate + shift, z_min, z_max), 6.0)
 			var clear := true
 			for prev_z in used_obs_zs:
 				if absf(test_z - prev_z) < 6.4:
@@ -688,10 +707,10 @@ func _populate_level_hazards(parent: Node3D) -> void:
 	# ACT I (YOUNG GRADUATION) SET-PIECE 1: Meadow Barrel-Roll Dodge Lane
 	# Playful Q / E Barrel Roll slalom past Charging Highland Rams & Toadstools!
 	# =========================================================================
-	place_callout_sign.call(0.194, 1.0, "TAP [Q] / [E] TO BARREL ROLL!\nDODGE THE CHARGING HIGHLAND RAMS!")
-	var dodge_ram_ts: Array[float] = [0.212, 0.242, 0.272]
+	place_callout_sign.call(0.082, 1.0, "TAP [Q] / [E] TO BARREL ROLL!\nDODGE THE CHARGING HIGHLAND RAMS!")
+	var dodge_ram_ts: Array[float] = [0.095, 0.114, 0.132]
 	for r_idx in range(dodge_ram_ts.size()):
-		var rz := clampf(Z_START - dodge_ram_ts[r_idx] * total_length, z_min, z_max)
+		var rz := _nudge_z_outside_chasms(Z_START - dodge_ram_ts[r_idx] * total_length, 6.0)
 		var r_side := -1.0 if (r_idx % 2 == 0) else 1.0
 		spawn_themed_patrol(rz, r_side * (max_x * 0.44), _create_charging_ram_visual(200 + r_idx), {
 			"name": "Charging Highland Ram",
@@ -702,7 +721,7 @@ func _populate_level_hazards(parent: Node3D) -> void:
 			"cooldown": 2.4,
 		})
 	for d_idx in range(2):
-		var dz := float(place_spaced_obs_z.call(Z_START - (0.227 + float(d_idx) * 0.030) * total_length))
+		var dz := float(place_spaced_obs_z.call(Z_START - (0.104 + float(d_idx) * 0.020) * total_length))
 		var dx := (1.0 if d_idx == 0 else -1.0) * (max_x * 0.62)
 		spawn_themed_obstacle(dz, dx, _create_toadstool_visual(200 + d_idx), {
 			"kind": ThemedObstacleScript.ObstacleKind.GEYSER_BOUNCE,
@@ -715,8 +734,8 @@ func _populate_level_hazards(parent: Node3D) -> void:
 	# ACT I (YOUNG GRADUATION) SET-PIECE 2: Rhythmic Windmill Sweeper Duck Alley
 	# Gecko Crawl (Hold SHIFT / LMB) smoothly under graduated rhythmic sweepers!
 	# =========================================================================
-	place_callout_sign.call(0.376, -1.0, "HOLD [SHIFT] TO GECKO CRAWL!\nDUCK LOW UNDER RHYTHMIC SWEEPERS!")
-	var duck_sweeper_ts: Array[float] = [0.396, 0.424, 0.452]
+	place_callout_sign.call(0.256, -1.0, "HOLD [SHIFT] TO GECKO CRAWL!\nDUCK LOW UNDER RHYTHMIC SWEEPERS!")
+	var duck_sweeper_ts: Array[float] = [0.268, 0.285, 0.302]
 	for s_idx in range(duck_sweeper_ts.size()):
 		var sz := float(place_spaced_obs_z.call(Z_START - duck_sweeper_ts[s_idx] * total_length))
 		var sx := (-0.18 if s_idx == 0 else (0.18 if s_idx == 1 else 0.0)) * max_x
@@ -731,8 +750,8 @@ func _populate_level_hazards(parent: Node3D) -> void:
 	# ACT I (YOUNG GRADUATION) SET-PIECE 3: Highland Toadstool Leap & Roll Trial
 	# Chain Charged Leaps (SPACE + W) across Giant Toadstools & roll past Badgers!
 	# =========================================================================
-	place_callout_sign.call(0.562, 1.0, "HOLD [SPACE] + [W] TO CHARGED LEAP!\nCHAIN TOADSTOOL VAULTS & [Q]/[E] ROLLS!")
-	var trial_shroom_ts: Array[float] = [0.580, 0.606, 0.632]
+	place_callout_sign.call(0.422, 1.0, "HOLD [SPACE] + [W] TO CHARGED LEAP!\nCHAIN TOADSTOOL VAULTS & [Q]/[E] ROLLS!")
+	var trial_shroom_ts: Array[float] = [0.436, 0.456, 0.476]
 	for t_idx in range(trial_shroom_ts.size()):
 		var tz := float(place_spaced_obs_z.call(Z_START - trial_shroom_ts[t_idx] * total_length))
 		var tx := (-0.42 if t_idx % 2 == 0 else 0.42) * max_x
@@ -743,7 +762,7 @@ func _populate_level_hazards(parent: Node3D) -> void:
 			"zone_radius": 2.65,
 		})
 	for b_idx in range(2):
-		var bz := clampf(Z_START - (0.593 + float(b_idx) * 0.026) * total_length, z_min, z_max)
+		var bz := _nudge_z_outside_chasms(Z_START - (0.446 + float(b_idx) * 0.020) * total_length, 6.0)
 		var bx := (0.60 if b_idx == 0 else -0.60) * max_x
 		spawn_themed_biter(bz, bx, _create_badger_visual(200 + b_idx), {
 			"name": "Rabid Highland Badger",
@@ -784,7 +803,7 @@ func _populate_level_hazards(parent: Node3D) -> void:
 	# 1. 15 Rabid Highland Badgers (custom biters that chase, latch & spray red liquid)
 	var badger_ts: Array[float] = progressive_ts(15, 0.07, 0.85, 1.65, 3101)
 	for i in range(badger_ts.size()):
-		var bz := clampf(Z_START - badger_ts[i] * total_length, z_min, z_max)
+		var bz := _nudge_z_outside_chasms(Z_START - badger_ts[i] * total_length, 6.0)
 		var side: float = -1.0 if (i % 2 == 0) else 1.0
 		var x_off: float = side * rng.randf_range(0.28, 1.0) * max_x
 		spawn_themed_biter(bz, x_off, _create_badger_visual(i), {
@@ -800,7 +819,7 @@ func _populate_level_hazards(parent: Node3D) -> void:
 	# 2. 7 Charging Highland Rams (woolly horned patrol guardians that headbutt the player)
 	var ram_ts: Array[float] = progressive_ts(7, 0.16, 0.86, 1.85, 3201)
 	for i in range(ram_ts.size()):
-		var rz := clampf(Z_START - ram_ts[i] * total_length, z_min, z_max)
+		var rz := _nudge_z_outside_chasms(Z_START - ram_ts[i] * total_length, 6.0)
 		var side: float = 1.0 if (i % 2 == 0) else -1.0
 		var x_off: float = side * rng.randf_range(0.18, 0.68) * max_x
 		spawn_themed_patrol(rz, x_off, _create_charging_ram_visual(i), {
@@ -847,7 +866,7 @@ func _populate_level_hazards(parent: Node3D) -> void:
 		var anchor_idx := int((float(p_idx) + 0.5) * float(upper_obs_anchors.size()) / float(pair_count))
 		var anchor: Vector2 = upper_obs_anchors[clampi(anchor_idx, 0, upper_obs_anchors.size() - 1)]
 		var flank_side: float = (-signf(anchor.y) if absf(anchor.y) > 0.8 else (1.0 if p_idx % 2 == 0 else -1.0))
-		var bz := clampf(anchor.x + 3.4, z_min, z_max)
+		var bz := _nudge_z_outside_chasms(anchor.x + 3.4, 6.0)
 		var bx := flank_side * rng.randf_range(0.45, 0.95) * max_x
 		spawn_themed_biter(bz, bx, _create_badger_visual(100 + p_idx), {
 			"name": "Rabid Highland Badger",
@@ -860,7 +879,7 @@ func _populate_level_hazards(parent: Node3D) -> void:
 		})
 
 	# 6. Spawn all 5 varied Young Melee Weapon pickups along Grassy Knoll so Young can smash biters!
-	var weapon_ts: Array[float] = [0.045, 0.205, 0.435, 0.655, 0.845]
+	var weapon_ts: Array[float] = [0.055, 0.195, 0.430, 0.660, 0.870]
 	var weapon_ids: Array[String] = ["slap_stick", "oak_mallet", "toy_katana", "frying_pan", "vine_staff"]
 	for w_i in range(weapon_ts.size()):
 		var wz := _nudge_z_outside_chasms(Z_START - weapon_ts[w_i] * total_length, 6.0)
@@ -871,6 +890,247 @@ func _populate_level_hazards(parent: Node3D) -> void:
 		var wid: String = weapon_ids[w_i % weapon_ids.size()]
 		var pickup: Node3D = YoungMeleePickupScript.spawn_pickup(parent, Vector3(wx, wy, wz), wid, _player_node)
 		_terrain_toys.append(pickup)
+
+	# 7. Build all 6 mandatory Act I platformer set-pieces directly into the 2 cliff steps & 4 void gaps!
+	_build_knoll_platformer_challenges(parent)
+
+
+func _build_knoll_platformer_challenges(parent: Node3D) -> void:
+	## All 6 Act I (Young) Grassy Knoll platformer set-pieces are built directly into
+	## the 2 REAL sheer vertical cliff steps (t=0.23, t=0.625) and 4 TRUE carved void
+	## gaps (t=0.37..0.399, 0.54..0.569, 0.72..0.744, 0.785..0.814) so every single
+	## platform has genuine purpose and falling into a void gap means instant death!
+	var place_plat_sign := func(z_pos: float, side: float, text: String) -> void:
+		var sp := sample_spine(z_pos)
+		var hw := float(sp["half_width"])
+		var sx := float(sp["x"]) + side * (hw - 1.05)
+		spawn_sign(parent, Vector3(sx, sample_surface_y(sx, z_pos), z_pos), text, -side * 18.0)
+
+	# -------------------------------------------------------------------------
+	# 1. SHEER CLIFF STEP 1 (t = 0.23, +6.0m) — Hay-Cart Windmill-Lift Elevator!
+	#    Ride the timber hay-cart lift straight up the sheer Highland terrace!
+	# -------------------------------------------------------------------------
+	var cs1_z := Z_START - 0.23 * total_length
+	var cs1_bot_z := cs1_z + 4.4
+	var cs1_top_z := cs1_z - 4.4
+	var cs1_bot_sp := sample_spine(cs1_bot_z)
+	var cs1_top_sp := sample_spine(cs1_top_z)
+	var cs1_x := float(cs1_bot_sp["x"])
+	var cs1_bot_y := float(cs1_bot_sp["y"])
+	var cs1_top_y := float(cs1_top_sp["y"])
+	var cs1_travel := maxf(5.0, (cs1_top_y - cs1_bot_y) + 0.35)
+	var elev_deck_size := Vector3(5.4, 0.55, 4.8)
+	place_plat_sign.call(cs1_bot_z + 4.5, -1.0, "SHEER HIGHLAND TERRACE!\nRIDE THE HAY-CART LIFT UP!")
+
+	register_moving_platform(MovingPlatformKit.spawn_elevator(
+		_hazards_root,
+		Vector3(cs1_x, cs1_bot_y + 0.30, cs1_bot_z - 0.6),
+		cs1_travel,
+		elev_deck_size,
+		PlatformThemeFactory.make_deck_visual("knoll", elev_deck_size),
+		{
+			"name": "KnollHayCartElevator",
+			"speed": 2.0,
+			"pause_sec": 1.05,
+		}
+	))
+
+	# -------------------------------------------------------------------------
+	# 2. VOID GAP 1 (t = 0.37..0.399, ~16.0m open void) — 2-Deck Opposite-Phase Shuttles!
+	#    Road cuts off completely — comfortable ~2.7m hops across gliding timber shuttles!
+	# -------------------------------------------------------------------------
+	var vg1_z_start := Z_START - 0.37 * total_length
+	var vg1_z_end := Z_START - 0.399 * total_length
+	var vg1_y_start := float(sample_spine(vg1_z_start + 1.5)["y"])
+	var vg1_y_end := float(sample_spine(vg1_z_end - 1.5)["y"])
+	var shut_size := Vector3(5.4, 0.55, 4.8)
+	place_plat_sign.call(vg1_z_start + 5.2, 1.0, "HIGHLAND RAVINE!\nTIME YOUR LEAP ACROSS THE HAY SHUTTLES!")
+
+	var shut1_z := lerpf(vg1_z_start, vg1_z_end, 0.32)
+	var shut1_sp := sample_spine(shut1_z)
+	register_moving_platform(MovingPlatformKit.spawn_shuttle(
+		_hazards_root,
+		Vector3(float(shut1_sp["x"]), lerpf(vg1_y_start, vg1_y_end, 0.32) + 0.12, shut1_z),
+		2.6,
+		shut_size,
+		PlatformThemeFactory.make_deck_visual("knoll", shut_size),
+		{
+			"name": "KnollHayShuttle_1",
+			"speed": 1.45,
+			"pause_sec": 0.85,
+			"phase": 0.0,
+		}
+	))
+
+	var shut2_z := lerpf(vg1_z_start, vg1_z_end, 0.68)
+	var shut2_sp := sample_spine(shut2_z)
+	register_moving_platform(MovingPlatformKit.spawn_shuttle(
+		_hazards_root,
+		Vector3(float(shut2_sp["x"]), lerpf(vg1_y_start, vg1_y_end, 0.68) + 0.12, shut2_z),
+		2.6,
+		shut_size,
+		PlatformThemeFactory.make_deck_visual("knoll", shut_size),
+		{
+			"name": "KnollHayShuttle_2",
+			"speed": 1.45,
+			"pause_sec": 0.85,
+			"phase": 4.45,
+		}
+	))
+
+	# -------------------------------------------------------------------------
+	# 3. VOID GAP 2 (t = 0.54..0.569, ~16.0m open void) — Twin Highland Cow Carriers!
+	#    Hop aboard two giant patrolling farm-animal carriers crossing the pasture abyss!
+	# -------------------------------------------------------------------------
+	var vg2_z_start := Z_START - 0.54 * total_length
+	var vg2_z_end := Z_START - 0.569 * total_length
+	var vg2_y_start := float(sample_spine(vg2_z_start + 1.5)["y"])
+	var vg2_y_end := float(sample_spine(vg2_z_end - 1.5)["y"])
+	var cow_deck := Vector3(5.4, 0.55, 4.8)
+	place_plat_sign.call(vg2_z_start + 5.2, -1.0, "PASTURE ABYSS!\nRIDE THE HIGHLAND CARRIERS ACROSS!")
+
+	for c_i in range(2):
+		var frac := 0.32 if c_i == 0 else 0.68
+		var cz := lerpf(vg2_z_start, vg2_z_end, frac)
+		var csp := sample_spine(cz)
+		register_moving_platform(MovingPlatformKit.spawn_npc_carrier(
+			_hazards_root,
+			Vector3(float(csp["x"]), lerpf(vg2_y_start, vg2_y_end, frac) + 0.12, cz),
+			2.6,
+			cow_deck,
+			PlatformThemeFactory.make_npc_carrier_visual("knoll", cow_deck),
+			{
+				"name": "KnollHighlandCarrier_%d" % (c_i + 1),
+				"speed": 1.40,
+				"pause_sec": 0.80,
+				"phase": 0.0 if c_i == 0 else 4.3,
+				"bob_height": 0.16,
+				"bob_freq": 4.2,
+			}
+		))
+
+	# -------------------------------------------------------------------------
+	# 4. SHEER CLIFF STEP 2 (t = 0.625, +6.4m) — Twin Toadstool Spring-Pads!
+	#    Step on either glowing mushroom cap at the cliff base to rocket straight
+	#    up onto the upper emerald terrace!
+	# -------------------------------------------------------------------------
+	var cs2_z := Z_START - 0.625 * total_length
+	var cs2_bot_z := cs2_z + 4.4
+	var cs2_bot_sp := sample_spine(cs2_bot_z)
+	var cs2_x := float(cs2_bot_sp["x"])
+	var cs2_bot_y := float(cs2_bot_sp["y"])
+	place_plat_sign.call(cs2_bot_z + 4.6, 1.0, "HIGH PASTURE LEDGE!\nSTEP ON A TOADSTOOL SPRING-PAD TO LAUNCH!")
+
+	for s_i in range(2):
+		var sx := cs2_x + (-2.0 if s_i == 0 else 2.0)
+		register_moving_platform(MovingPlatformKit.spawn_spring_pad(
+			_hazards_root,
+			Vector3(sx, cs2_bot_y + 0.24, cs2_bot_z - 0.6),
+			2.2,
+			Vector3(0.0, 21.5, -11.5),
+			PlatformThemeFactory.make_spring_pad_visual("knoll", 2.2),
+			{
+				"name": "KnollCliffSpringPad_%d" % (s_i + 1),
+				"callout": "HIGHLAND CLIFF LAUNCH!",
+				"cooldown": 0.55,
+			}
+		))
+
+	# -------------------------------------------------------------------------
+	# 5. VOID GAP 3 (t = 0.72..0.744, ~13.2m open void) — Spinning Farm-Log Roller!
+	#    A single giant slowly spinning oak farm-log bridges lip-to-lip over the void!
+	# -------------------------------------------------------------------------
+	var vg3_z_start := Z_START - 0.72 * total_length
+	var vg3_z_end := Z_START - 0.744 * total_length
+	var vg3_mid_z := (vg3_z_start + vg3_z_end) * 0.5
+	var vg3_y_start := float(sample_spine(vg3_z_start + 1.5)["y"])
+	var vg3_y_end := float(sample_spine(vg3_z_end - 1.5)["y"])
+	var vg3_mid_sp := sample_spine(vg3_mid_z)
+	var rol_r := 1.40
+	var rol_len := maxf(13.2, (vg3_z_start - vg3_z_end) + 0.8)
+	var rol_y := (vg3_y_start + vg3_y_end) * 0.5 - rol_r * 0.45
+	place_plat_sign.call(vg3_z_start + 5.0, 1.0, "FARM-LOG ROLLER BRIDGE!\nCOUNTER-STEER THE SPIN OVER THE CHASM!")
+
+	register_moving_platform(MovingPlatformKit.spawn_roller(
+		_hazards_root,
+		Vector3(float(vg3_mid_sp["x"]), rol_y, vg3_mid_z),
+		rol_r,
+		rol_len,
+		PlatformThemeFactory.make_roller_visual("knoll", rol_r, rol_len, true),
+		{
+			"name": "KnollFarmLogRoller",
+			"spin_speed": 1.05,
+			"along_z": true,
+			"push_strength": 0.62,
+		}
+	))
+
+	# -------------------------------------------------------------------------
+	# 6. VOID GAP 4 (t = 0.785..0.814, ~16.0m open void) — 3-Tile Crumbling Meadow-Stone
+	#    Sprint Chain + Overhead Swinging Highland Cask Pendulum right after landing!
+	# -------------------------------------------------------------------------
+	var vg4_z_start := Z_START - 0.785 * total_length
+	var vg4_z_end := Z_START - 0.814 * total_length
+	var vg4_y_start := float(sample_spine(vg4_z_start + 1.5)["y"])
+	var vg4_y_end := float(sample_spine(vg4_z_end - 1.5)["y"])
+	var crumble_size := Vector3(5.0, 0.55, 4.6)
+	var crumble_fracs: Array[float] = [0.22, 0.50, 0.78]
+	var crumble_x_offs: Array[float] = [-0.8, 0.8, -0.3]
+	place_plat_sign.call(vg4_z_start + 5.2, -1.0, "CRUMBLING MEADOW STONES!\nSPRINT ACROSS & WATCH THE SWINGING CASK!")
+
+	for c_idx in range(crumble_fracs.size()):
+		var frac := crumble_fracs[c_idx]
+		var cz := lerpf(vg4_z_start, vg4_z_end, frac)
+		var csp := sample_spine(cz)
+		var cx := float(csp["x"]) + crumble_x_offs[c_idx]
+		var cy := lerpf(vg4_y_start, vg4_y_end, frac) + 0.12
+		register_moving_platform(MovingPlatformKit.spawn_crumbling_tile(
+			_hazards_root,
+			Vector3(cx, cy, cz),
+			crumble_size,
+			PlatformThemeFactory.make_deck_visual("knoll", crumble_size),
+			{
+				"name": "KnollCrumblingStone_%d" % (c_idx + 1),
+				"crumble_delay": 2.2,
+				"reform_delay": 3.4,
+			}
+		))
+
+	# Overhead Swinging Pendulum right after landing on solid ground beyond Void Gap 4!
+	var pend_z := vg4_z_end - 6.8
+	var pend_sp := sample_spine(pend_z)
+	var pend_x := float(pend_sp["x"])
+	var pend_ground_y := float(pend_sp["y"])
+	var pend_hw := float(pend_sp["half_width"])
+	var pend_arm := 5.2
+	var pend_bob_r := 1.05
+	var pend_pivot_y := pend_ground_y + pend_arm + 1.45
+
+	# Rustic timber gantry frame supporting the swinging Highland cask pendulum
+	var wood_oak: StandardMaterial3D = _mats["wood_oak"]
+	var wood_dark: StandardMaterial3D = _mats["wood_dark"]
+	for g_side: float in [-1.0, 1.0]:
+		var gx := pend_x + g_side * (pend_hw + 0.95)
+		var g_bot := sample_surface_y(gx, pend_z) - 1.2
+		var g_h := maxf(4.0, pend_pivot_y - g_bot + 0.4)
+		add_beveled_box(parent, Vector3(gx, g_bot + g_h * 0.5, pend_z), Vector3(0.58, g_h, 0.58), wood_oak, Vector3.ZERO, 0.08, "wood")
+	add_beveled_box(parent, Vector3(pend_x, pend_pivot_y + 0.28, pend_z), Vector3((pend_hw + 1.4) * 2.0, 0.52, 0.62), wood_dark, Vector3.ZERO, 0.08, "wood")
+
+	register_moving_platform(MovingPlatformKit.spawn_pendulum(
+		_hazards_root,
+		Vector3(pend_x, pend_pivot_y, pend_z),
+		pend_arm,
+		pend_bob_r,
+		PlatformThemeFactory.make_pendulum_visual("knoll", pend_arm, pend_bob_r),
+		{
+			"name": "KnollLandingPendulum",
+			"visual_at_pivot": true,
+			"max_angle_deg": 48.0,
+			"speed": 1.65,
+			"knock_speed": 12.0,
+			"hit_cooldown": 1.1,
+		}
+	))
 
 
 func _create_badger_visual(idx: int) -> Node3D:

@@ -39,6 +39,8 @@ const PersonaCatalog := preload("res://scenes/personas/persona_catalog.gd")
 const PersonaModelBuilder := preload("res://scenes/personas/persona_model_builder.gd")
 const LevelGenerationRules := preload("res://scenes/levels/level_generation_rules.gd")
 const LevelTerrainToys := preload("res://scenes/levels/level_terrain_toys.gd")
+const MovingPlatformKit := preload("res://scenes/levels/moving_platform_kit.gd")
+const PlatformThemeFactory := preload("res://scenes/levels/platform_theme_factory.gd")
 
 var _player_node: Node3D = null
 var _course_root: Node3D = null
@@ -49,9 +51,12 @@ var _mascots: Array[Node3D] = []
 var _themed_monsters: Array[Node3D] = []
 var _themed_obstacles: Array[Node3D] = []
 var _terrain_toys: Array[Node3D] = []
+var _moving_platforms: Array[Node3D] = []
 var _shortcut_safe_boxes: Array[AABB] = []
 var _blueprint: Variant = null
 var _planned_chasms: Array[Dictionary] = []
+var _void_gaps: Array[Dictionary] = []
+var _cliff_steps: Array[Dictionary] = []
 var _level_tier: int = 2
 var _level_age_stage: int = 1
 var _curb_h: float = 0.34
@@ -174,7 +179,34 @@ func _is_point_on_custom_safe_zone(p: Vector3) -> bool:
 	for box in _shortcut_safe_boxes:
 		if box.has_point(p):
 			return true
+	for plat in _moving_platforms:
+		if is_instance_valid(plat) and plat.has_method("is_point_safe") and bool(plat.call("is_point_safe", p)):
+			return true
 	return false
+
+
+func register_moving_platform(plat: Node3D) -> Node3D:
+	if is_instance_valid(plat):
+		_moving_platforms.append(plat)
+		if is_instance_valid(_player_node) and plat.has_method("set_player"):
+			plat.call("set_player", _player_node)
+	return plat
+
+
+func add_chasm_span(t_start: float, t_end: float) -> void:
+	var t0 := clampf(minf(t_start, t_end), 0.01, 0.99)
+	var t1 := clampf(maxf(t_start, t_end), t0 + 0.002, 0.995)
+	var z_start := Z_START - t0 * total_length
+	var z_end := Z_START - t1 * total_length
+	_planned_chasms.append({
+		"t_start": t0,
+		"t_end": t1,
+		"z_start": z_start,
+		"z_end": z_end,
+		"length_m": z_start - z_end,
+		"needs_elixir": false,
+		"needs_geyser": false,
+	})
 
 
 func configure_player(player_node: Node3D) -> void:
@@ -191,6 +223,9 @@ func configure_player(player_node: Node3D) -> void:
 	for toy in _terrain_toys:
 		if is_instance_valid(toy) and toy.has_method("set_player"):
 			toy.set_player(player_node)
+	for plat in _moving_platforms:
+		if is_instance_valid(plat) and plat.has_method("set_player"):
+			plat.call("set_player", player_node)
 	if is_instance_valid(_ambiance_root) and _ambiance_root.has_method("set_player"):
 		_ambiance_root.set_player(player_node)
 
@@ -242,6 +277,9 @@ func reset_course_state() -> void:
 	for toy in _terrain_toys:
 		if is_instance_valid(toy) and toy.has_method("reset_toy"):
 			toy.reset_toy()
+	for plat in _moving_platforms:
+		if is_instance_valid(plat) and plat.has_method("reset_platform"):
+			plat.call("reset_platform")
 
 
 func _physics_process(delta: float) -> void:
@@ -296,12 +334,24 @@ func _physics_process(delta: float) -> void:
 	var sy := float(spine["y"])
 	var hw := float(spine["half_width"])
 
-	# Lower death floor inside planned chasms so you can hang down & haul yourself back up!
+	# Void-gap & chasm fall floor: inside true void gaps, falling below the lip kills you!
+	var in_void_gap := false
+	for vg in _void_gaps:
+		if p.z <= float(vg["z_start"]) + 1.5 and p.z >= float(vg["z_end"]) - 1.5:
+			in_void_gap = true
+			break
+
 	var effective_fall_margin := fall_depth_margin
 	for ch in _planned_chasms:
 		if p.z <= float(ch["z_start"]) + 2.5 and p.z >= float(ch["z_end"]) - 2.5:
 			effective_fall_margin = maxf(fall_depth_margin, 13.5)
 			break
+
+	if in_void_gap:
+		# Inside a true carved void gap: if not safe on a moving platform and you drop below the gap lip, you die!
+		if p.y < sy - 6.5:
+			_trigger_off_path_death()
+		return
 
 	# Deep abyss / chasm bottom fall check
 	if p.y < sy - maxf(effective_fall_margin, 9.5):
@@ -351,11 +401,35 @@ func build_long_hill(cfg: Dictionary) -> void:
 			_milestone_ts.append(float(milestones_cfg[idx].get("t", default_t)))
 		_milestone_ts.append(1.0)
 
-	# 1. Configure Strategic Level Generation Blueprint (guarantees solvability, variable width, chasms & scaling!)
-	_configure_strategic_blueprint()
-	_planned_chasms = _blueprint.plan_strategic_chasms(2 if _level_age_stage == 0 else 3)
+	# 1. Parse bespoke true Void Gaps & Sheer Vertical Cliff Steps declared by this map!
+	_void_gaps.clear()
+	for vg_raw in cfg.get("void_gaps", []):
+		if vg_raw is Dictionary:
+			var t0 := clampf(float(vg_raw.get("t_start", 0.0)), 0.05, 0.96)
+			var t1 := clampf(float(vg_raw.get("t_end", 0.0)), t0 + 0.01, 0.97)
+			_void_gaps.append({
+				"t_start": t0,
+				"t_end": t1,
+				"z_start": Z_START - t0 * total_length,
+				"z_end": Z_START - t1 * total_length,
+				"length_m": (t1 - t0) * total_length,
+			})
+	_cliff_steps.clear()
+	for cs_raw in cfg.get("cliff_steps", []):
+		if cs_raw is Dictionary:
+			_cliff_steps.append({
+				"t": clampf(float(cs_raw.get("t", 0.3)), 0.06, 0.94),
+				"height": clampf(float(cs_raw.get("height", 6.5)), 2.5, 14.0),
+			})
 
-	# 1b. Precompute smooth hill spine with flattened rest terraces at each milestone!
+	# 1b. Configure Strategic Level Generation Blueprint (if map defines bespoke void_gaps, skip random generic chasms!)
+	_configure_strategic_blueprint()
+	if _void_gaps.is_empty():
+		_planned_chasms = _blueprint.plan_strategic_chasms(2 if _level_age_stage == 0 else 3)
+	else:
+		_planned_chasms.clear()
+
+	# 1c. Precompute smooth hill spine with flattened terraces & sheer vertical cliff steps!
 	_compute_spine()
 
 	# 2. Build StartPad (identical coordinates to Egypt StartPad) + opening sign.
@@ -462,8 +536,18 @@ func _attach_solid_prop_colliders(props_root: Node3D) -> void:
 			continue
 		var rel_xf := ExactColliderBuilder._relative_transform(mi, props_root)
 		var pos := rel_xf.origin
-		# Only build collision for props reachable from the climbable path (±18m laterally).
+		# Only build collision for props reachable from the climbable path (±18m laterally),
+		# and NEVER put solid prop colliders inside the StartPad or carved void gaps!
 		if pos.z > 8.0 or pos.z < Z_START - total_length - 25.0:
+			continue
+		if pos.z > -8.5 and absf(pos.x) < path_half_width + 1.8:
+			continue
+		var in_vg := false
+		for vg in _void_gaps:
+			if pos.z <= float(vg["z_start"]) + 1.0 and pos.z >= float(vg["z_end"]) - 1.0:
+				in_vg = true
+				break
+		if in_vg:
 			continue
 		var sp := sample_spine(pos.z)
 		if absf(pos.x - float(sp["x"])) > path_half_width + 12.0:
@@ -578,16 +662,22 @@ func _compute_spine() -> void:
 		var t_mid := 0.5 * (t_prev + t_curr)
 		var base_dy := _eval_height_curve(t_curr) - _eval_height_curve(t_prev)
 
-		# Smoothly flatten slope near StartPad (t < 0.015) and around each milestone terrace.
+		# Smoothly flatten slope near StartPad (t < 0.025), around milestones, and before/after sheer cliff steps!
 		var flat_mult := 1.0
-		if t_mid < 0.02:
-			flat_mult = smoothstep(0.0, 0.02, t_mid)
+		if t_mid < 0.025:
+			flat_mult = smoothstep(0.0, 0.025, t_mid)
 		for mt in _milestone_ts:
 			var d := absf(t_mid - mt)
 			var terrace_half_t := 7.5 / maxf(100.0, total_length)
 			if d < terrace_half_t * 1.8:
 				var f := smoothstep(terrace_half_t * 0.55, terrace_half_t * 1.8, d)
 				flat_mult = minf(flat_mult, lerpf(0.04, 1.0, f))
+		for cs in _cliff_steps:
+			var ct := float(cs["t"])
+			var d_cs := absf(t_mid - ct)
+			var pad_t := 8.5 / maxf(100.0, total_length)
+			if d_cs < pad_t:
+				flat_mult = minf(flat_mult, 0.04)
 
 		accum += maxf(0.0, base_dy) * flat_mult
 		raw_y[i] = accum
@@ -599,7 +689,13 @@ func _compute_spine() -> void:
 		# Smoothly blend X away from 0 so StartPad meets the hill seamlessly!
 		var x_blend := smoothstep(0.0, 0.04, t)
 		_spine_x[i] = _eval_center_x(t) * x_blend
-		_spine_y[i] = raw_y[i] * norm_scale
+		var cliff_lift := 0.0
+		for cs in _cliff_steps:
+			var ct := float(cs["t"])
+			var ch_m := float(cs["height"])
+			var riser_half := 1.1 / maxf(100.0, total_length)
+			cliff_lift += ch_m * smoothstep(ct - riser_half, ct + riser_half, t)
+		_spine_y[i] = raw_y[i] * norm_scale + cliff_lift
 		_spine_hw[i] = float(_blueprint.eval_half_width(t)) if _blueprint != null else path_half_width
 
 	var step_dz := total_length / float(SPINE_SAMPLES)
@@ -740,6 +836,14 @@ func _build_ribbon_terrain(cfg: Dictionary) -> void:
 	var f_ptr := 0
 
 	for r in range(rows - 1):
+		var t_seg := (float(r) + 0.5) / float(SPINE_SAMPLES)
+		var skip_void := false
+		for vg in _void_gaps:
+			if t_seg >= float(vg["t_start"]) and t_seg <= float(vg["t_end"]):
+				skip_void = true
+				break
+		if skip_void:
+			continue
 		for c in range(cols - 1):
 			var i00 := r * cols + c
 			var i10 := r * cols + (c + 1)
@@ -764,6 +868,21 @@ func _build_ribbon_terrain(cfg: Dictionary) -> void:
 			col_faces[f_ptr] = v00; col_faces[f_ptr + 1] = v01; col_faces[f_ptr + 2] = v10
 			col_faces[f_ptr + 3] = v10; col_faces[f_ptr + 4] = v01; col_faces[f_ptr + 5] = v11
 			f_ptr += 6
+
+	col_faces.resize(f_ptr)
+
+	# Build crisp vertical cliff end-caps & glowing takeoff/landing rims at every true Void Gap!
+	var cap_mat := make_mat(cliff_col, 0.86, 0.05)
+	var accent_lip: Color = cfg.get("mascot_accent", Color(1.0, 0.84, 0.25))
+	var lip_mat := make_mat(accent_lip, 0.28, 0.35, accent_lip, 1.15)
+	for vg in _void_gaps:
+		for z_edge in [float(vg["z_start"]), float(vg["z_end"])]:
+			var esp := sample_spine(z_edge)
+			var ehw := float(esp["half_width"])
+			var ecx := float(esp["x"])
+			var ecy := float(esp["y"])
+			add_box(_course_root, Vector3(ecx, ecy - 9.0, z_edge), Vector3(ehw * 2.15, 18.0, 1.2), cap_mat, Vector3.ZERO, true)
+			add_beveled_box(_course_root, Vector3(ecx, ecy + 0.12, z_edge), Vector3(ehw * 1.95, 0.24, 0.65), lip_mat, Vector3.ZERO, 0.05, "metal")
 
 	st.index()
 	st.generate_normals()
@@ -919,15 +1038,20 @@ func _on_summit_area_body_entered(body: Node3D) -> void:
 # --- Reusable Spawners & Primitives for All 10 Level Subclasses ---
 
 func nudge_z_clear_of_chasms(z: float, clearance_m: float = 5.5) -> float:
-	## Ensures a world Z coordinate is shifted cleanly onto solid ground outside any planned chasm gap.
-	if _planned_chasms.is_empty():
-		return z
-	var out_z := z
-	var min_z := Z_START - total_length + 3.0
-	var max_z := Z_START - 2.0
+	## Ensures a world Z coordinate is kept strictly off the StartPad and outside any chasm or void gap!
+	var min_z := Z_START - total_length + 12.0
+	var max_z := Z_START - 18.0
+	var out_z := clampf(z, min_z, max_z)
+	var all_gaps: Array[Dictionary] = []
+	for ch in _planned_chasms:
+		all_gaps.append(ch)
+	for vg in _void_gaps:
+		all_gaps.append(vg)
+	if all_gaps.is_empty():
+		return out_z
 	for _pass in range(2):
 		var shifted := false
-		for ch in _planned_chasms:
+		for ch in all_gaps:
 			var z_a := float(ch.get("z_start", 0.0))
 			var z_b := float(ch.get("z_end", 0.0))
 			var z_hi := maxf(z_a, z_b) + clearance_m
@@ -948,7 +1072,7 @@ func spawn_sign(parent: Node3D, pos: Vector3, text: String, yaw_deg: float) -> N
 	var sign_node := FUNNY_SIGN_SCENE.instantiate() as Node3D
 	if sign_node == null:
 		return null
-	var safe_z := nudge_z_clear_of_chasms(pos.z, 5.5)
+	var safe_z := pos.z if pos.z > Z_START - 6.0 else nudge_z_clear_of_chasms(pos.z, 5.5)
 	var safe_x := pos.x
 	if not is_equal_approx(safe_z, pos.z):
 		var old_sp := sample_spine(pos.z)
