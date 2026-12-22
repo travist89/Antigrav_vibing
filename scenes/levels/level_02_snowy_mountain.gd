@@ -109,8 +109,18 @@ func _build_level() -> void:
 		"summit_title": "FROSTBITE PEAK SUMMIT",
 		"summit_sign_text": "TOP OF THE WORLD!\n210m ALPINE LEGEND!",
 		"summit_mascot_quote": "WHOA BRO! YOU ACTUALLY SUMMITED FROSTBITE PEAK! COCOA ON ME!",
-		"boulder_ts": [0.23, 0.41, 0.59, 0.77, 0.92],
-		"slip_ts": [0.20, 0.38, 0.56, 0.74, 0.90],
+		"boulder_ts": [0.18, 0.43, 0.66, 0.92],
+		"slip_ts": [],
+		"void_gaps": [
+			{"t_start": 0.37, "t_end": 0.3975},
+			{"t_start": 0.54, "t_end": 0.5625},
+			{"t_start": 0.72, "t_end": 0.7475},
+			{"t_start": 0.79, "t_end": 0.8175},
+		],
+		"cliff_steps": [
+			{"t": 0.22, "height": 6.4},
+			{"t": 0.62, "height": 6.6},
+		],
 	})
 
 
@@ -618,7 +628,7 @@ func _populate_level_scenery(parent: Node3D) -> void:
 
 	var safe_edge := path_half_width + 2.6
 	var cluster_idx := 0
-	var z := -14.0
+	var z := -24.0
 	var z_end := -total_length + 12.0
 
 	while z >= z_end:
@@ -634,80 +644,87 @@ func _populate_level_scenery(parent: Node3D) -> void:
 				near_milestone = true
 				break
 
-		for side: float in [-1.0, 1.0]:
-			var jitter_x := 1.4 + fmod(absf(sin(float(cluster_idx) * 2.17 + side * 1.3)) * 5.2, 5.2)
-			var jitter_z := cos(float(cluster_idx) * 1.63 + side) * 3.0
-			var px := cx + side * (safe_edge + jitter_x)
-			var pz := z + jitter_z
-			var py := sample_surface_y(px, pz) - 0.35
+		var in_void_scenery := false
+		for vg in _void_gaps:
+			if z <= float(vg["z_start"]) + 3.5 and z >= float(vg["z_end"]) - 3.5:
+				in_void_scenery = true
+				break
 
-			if prog < 0.54:
-				# Lower & mid-lower alpine forest: snow-dusted layered evergreen pine trees
-				var tree_scale := 0.82 + 0.45 * absf(sin(float(cluster_idx) * 1.31 + side * 0.9))
-				_add_snowy_pine(parent, Vector3(px, py, pz), tree_scale, trunk_mat, spruce_dark_mat, spruce_mid_mat, snow_cap_mat)
+		if not in_void_scenery:
+			for side: float in [-1.0, 1.0]:
+				var jitter_x := 1.4 + fmod(absf(sin(float(cluster_idx) * 2.17 + side * 1.3)) * 5.2, 5.2)
+				var jitter_z := cos(float(cluster_idx) * 1.63 + side) * 3.0
+				var px := cx + side * (safe_edge + jitter_x)
+				var pz := z + jitter_z
+				var py := sample_surface_y(px, pz) - 0.35
 
-				# Secondary outer pine further down the slope for lush timberline depth
-				if (cluster_idx + (1 if side > 0.0 else 0)) % 2 == 0:
-					var px2 := cx + side * (safe_edge + 8.5 + jitter_x * 0.6)
-					var pz2 := pz - 4.5
-					var py2 := sample_surface_y(px2, pz2) - 0.40
-					_add_snowy_pine(parent, Vector3(px2, py2, pz2), tree_scale * 1.18, trunk_mat, spruce_dark_mat, spruce_mid_mat, snow_cap_mat)
+				if prog < 0.54:
+					# Lower & mid-lower alpine forest: snow-dusted layered evergreen pine trees
+					var tree_scale := 0.82 + 0.45 * absf(sin(float(cluster_idx) * 1.31 + side * 0.9))
+					_add_snowy_pine(parent, Vector3(px, py, pz), tree_scale, trunk_mat, spruce_dark_mat, spruce_mid_mat, snow_cap_mat)
 
-				# Scattered craggy snow-capped alpine boulders near the timberline (grounded via sample_surface_y)
-				if cluster_idx % 3 == 0 and side > 0.0:
-					var bx := cx + side * (safe_edge + 0.6)
-					var bz := pz + 3.2
-					var by := sample_surface_y(bx, bz) - 0.25
-					add_sculpted_rock(parent, Vector3(bx, by + 0.38, bz), 1.22, slate_rock_mat, cluster_idx + 5, Vector3(1.32, 0.80, 1.12), Vector3(0.0, float(cluster_idx) * 29.0, 0.0), "rock")
-					add_sculpted_rock(parent, Vector3(bx, by + 1.04, bz), 0.92, snow_cap_mat, cluster_idx + 9, Vector3(1.22, 0.36, 1.04), Vector3(0.0, float(cluster_idx) * 29.0, 0.0), "snow")
-			else:
-				# Upper half: fluted crystalline glacier spires & sculpted glacial crags
-				var spire_h := snappedf(5.2 + 5.8 * absf(sin(float(cluster_idx) * 1.91 + side * 0.7)), 0.8)
-				var tilt_z := -side * (8.0 + 12.0 * absf(cos(float(cluster_idx) * 1.13)))
-				var ice_m: Material = glacier_ice_mat if (cluster_idx % 2 == 0) else glacier_deep_mat
-				add_fluted_column(parent, Vector3(px, py + spire_h * 0.38, pz), 1.05, spire_h * 0.85, ice_m, 8, Vector3(5.0, float(cluster_idx) * 24.0, tilt_z), "ice")
-				add_prism(parent, Vector3(px, py + spire_h * 0.84, pz), Vector3(1.85, spire_h * 0.32, 1.85), ice_m, Vector3(5.0, float(cluster_idx) * 24.0, tilt_z))
-				# Flanking crystal shard / fluted ice buttress
-				var shard_h := snappedf(spire_h * 0.62, 0.6)
-				var shard_x := px + side * 2.0
-				var shard_z := pz - 1.8
-				var shard_y := sample_surface_y(shard_x, shard_z) - 0.40
-				var shard_m: Material = aurora_crystal_mat if (prog > 0.64 and cluster_idx % 3 == 0) else glacier_ice_mat
-				add_fluted_column(parent, Vector3(shard_x, shard_y + shard_h * 0.35, shard_z), 0.68, shard_h, shard_m, 6, Vector3(-8.0, float(cluster_idx) * 17.0, -side * 20.0), "ice")
+					# Secondary outer pine further down the slope for lush timberline depth
+					if (cluster_idx + (1 if side > 0.0 else 0)) % 2 == 0:
+						var px2 := cx + side * (safe_edge + 8.5 + jitter_x * 0.6)
+						var pz2 := pz - 4.5
+						var py2 := sample_surface_y(px2, pz2) - 0.40
+						_add_snowy_pine(parent, Vector3(px2, py2, pz2), tree_scale * 1.18, trunk_mat, spruce_dark_mat, spruce_mid_mat, snow_cap_mat)
 
-				# Sculpted icy cliff crags further outside the shoulder
-				if cluster_idx % 2 == 1:
-					var wall_x := cx + side * (safe_edge + 9.2)
-					var wall_h := snappedf(9.0 + 4.5 * prog, 1.0)
-					var wall_gy := sample_surface_y(wall_x, pz) - 0.50
-					add_sculpted_rock(parent, Vector3(wall_x, wall_gy + wall_h * 0.34, pz), 3.6, glacier_deep_mat, cluster_idx * 3 + 2, Vector3(0.85, wall_h / 5.5, 1.55), Vector3(0.0, side * 12.0, -side * 10.0), "ice")
-					add_sculpted_rock(parent, Vector3(wall_x, wall_gy + wall_h * 0.82, pz), 2.8, snow_cap_mat, cluster_idx * 3 + 7, Vector3(0.95, 0.42, 1.50), Vector3(0.0, side * 12.0, -side * 10.0), "snow")
+					# Scattered craggy snow-capped alpine boulders near the timberline (grounded via sample_surface_y)
+					if cluster_idx % 3 == 0 and side > 0.0:
+						var bx := cx + side * (safe_edge + 0.6)
+						var bz := pz + 3.2
+						var by := sample_surface_y(bx, bz) - 0.25
+						add_sculpted_rock(parent, Vector3(bx, by + 0.38, bz), 1.22, slate_rock_mat, cluster_idx + 5, Vector3(1.32, 0.80, 1.12), Vector3(0.0, float(cluster_idx) * 29.0, 0.0), "rock")
+						add_sculpted_rock(parent, Vector3(bx, by + 1.04, bz), 0.92, snow_cap_mat, cluster_idx + 9, Vector3(1.22, 0.36, 1.04), Vector3(0.0, float(cluster_idx) * 29.0, 0.0), "snow")
+				else:
+					# Upper half: fluted crystalline glacier spires & sculpted glacial crags
+					var spire_h := snappedf(5.2 + 5.8 * absf(sin(float(cluster_idx) * 1.91 + side * 0.7)), 0.8)
+					var tilt_z := -side * (8.0 + 12.0 * absf(cos(float(cluster_idx) * 1.13)))
+					var ice_m: Material = glacier_ice_mat if (cluster_idx % 2 == 0) else glacier_deep_mat
+					add_fluted_column(parent, Vector3(px, py + spire_h * 0.38, pz), 1.05, spire_h * 0.85, ice_m, 8, Vector3(5.0, float(cluster_idx) * 24.0, tilt_z), "ice")
+					add_prism(parent, Vector3(px, py + spire_h * 0.84, pz), Vector3(1.85, spire_h * 0.32, 1.85), ice_m, Vector3(5.0, float(cluster_idx) * 24.0, tilt_z))
+					# Flanking crystal shard / fluted ice buttress
+					var shard_h := snappedf(spire_h * 0.62, 0.6)
+					var shard_x := px + side * 2.0
+					var shard_z := pz - 1.8
+					var shard_y := sample_surface_y(shard_x, shard_z) - 0.40
+					var shard_m: Material = aurora_crystal_mat if (prog > 0.64 and cluster_idx % 3 == 0) else glacier_ice_mat
+					add_fluted_column(parent, Vector3(shard_x, shard_y + shard_h * 0.35, shard_z), 0.68, shard_h, shard_m, 6, Vector3(-8.0, float(cluster_idx) * 17.0, -side * 20.0), "ice")
 
-		# Occasional bright orange/yellow expedition tents perched on safe scenic ledges (grounded)
-		if not near_milestone and cluster_idx % 5 == 2 and prog > 0.08 and prog < 0.88:
-			var t_side := 1.0 if (cluster_idx % 10 == 2) else -1.0
-			var tx := cx + t_side * (safe_edge + 2.1)
-			var ty := sample_surface_y(tx, z) - 0.25
-			var tmat: Material = tent_orange_mat if (cluster_idx % 2 == 0) else tent_yellow_mat
-			add_prism(parent, Vector3(tx, ty + 1.15, z), Vector3(2.8, 2.3, 3.4), tmat, Vector3(0.0, -t_side * 24.0, 0.0))
-			add_beveled_box(parent, Vector3(tx, ty - 0.55, z), Vector3(3.3, 1.4, 3.9), snow_cap_mat, Vector3(0.0, -t_side * 24.0, 0.0), 0.14, "snow")
+					# Sculpted icy cliff crags further outside the shoulder
+					if cluster_idx % 2 == 1:
+						var wall_x := cx + side * (safe_edge + 9.2)
+						var wall_h := snappedf(9.0 + 4.5 * prog, 1.0)
+						var wall_gy := sample_surface_y(wall_x, pz) - 0.50
+						add_sculpted_rock(parent, Vector3(wall_x, wall_gy + wall_h * 0.34, pz), 3.6, glacier_deep_mat, cluster_idx * 3 + 2, Vector3(0.85, wall_h / 5.5, 1.55), Vector3(0.0, side * 12.0, -side * 10.0), "ice")
+						add_sculpted_rock(parent, Vector3(wall_x, wall_gy + wall_h * 0.82, pz), 2.8, snow_cap_mat, cluster_idx * 3 + 7, Vector3(0.95, 0.42, 1.50), Vector3(0.0, side * 12.0, -side * 10.0), "snow")
 
-		# Fluttering colorful Himalayan prayer-flag poles bridging high overhead (clearance >= 7.8m!)
-		if not near_milestone and cluster_idx % 4 == 1:
-			var arch_node := Node3D.new()
-			arch_node.position = Vector3(cx, cy, z)
-			parent.add_child(arch_node)
-			var span_x := path_half_width + 2.6
-			var pole_top := 8.7
-			for p_side in [-1.0, 1.0]:
-				var pole_gy := sample_surface_y(cx + p_side * span_x, z) - cy - 0.35
-				var pole_bot := minf(-0.5, pole_gy - 0.8)
-				var pole_h := pole_top - pole_bot
-				add_fluted_column(arch_node, Vector3(p_side * span_x, pole_bot + pole_h * 0.5, 0.0), 0.16, pole_h, pole_mat, 6, Vector3(0.0, 0.0, -p_side * 4.0), "wood")
-				add_torus(arch_node, Vector3(p_side * span_x, pole_top - 0.18, 0.0), 0.22, 0.04, rope_mat, Vector3.ZERO, "fabric")
-				add_sphere(arch_node, Vector3(p_side * span_x, pole_top + 0.05, 0.0), 0.20, aurora_crystal_mat)
-			add_curved_arch(arch_node, Vector3(0.0, 8.35, 0.0), span_x * 2.0, 0.65, 0.10, 0.10, rope_mat, Vector3.ZERO, "fabric")
-			_add_prayer_flag_string(arch_node, span_x - 0.9, 8.10, flag_mats)
+			# Occasional bright orange/yellow expedition tents perched on safe scenic ledges (grounded)
+			if not near_milestone and cluster_idx % 5 == 2 and prog > 0.08 and prog < 0.88:
+				var t_side := 1.0 if (cluster_idx % 10 == 2) else -1.0
+				var tx := cx + t_side * (safe_edge + 2.1)
+				var ty := sample_surface_y(tx, z) - 0.25
+				var tmat: Material = tent_orange_mat if (cluster_idx % 2 == 0) else tent_yellow_mat
+				add_prism(parent, Vector3(tx, ty + 1.15, z), Vector3(2.8, 2.3, 3.4), tmat, Vector3(0.0, -t_side * 24.0, 0.0))
+				add_beveled_box(parent, Vector3(tx, ty - 0.55, z), Vector3(3.3, 1.4, 3.9), snow_cap_mat, Vector3(0.0, -t_side * 24.0, 0.0), 0.14, "snow")
+
+			# Fluttering colorful Himalayan prayer-flag poles bridging high overhead (clearance >= 7.8m!)
+			if not near_milestone and cluster_idx % 4 == 1:
+				var arch_node := Node3D.new()
+				arch_node.position = Vector3(cx, cy, z)
+				parent.add_child(arch_node)
+				var span_x := path_half_width + 2.6
+				var pole_top := 8.7
+				for p_side in [-1.0, 1.0]:
+					var pole_gy := sample_surface_y(cx + p_side * span_x, z) - cy - 0.35
+					var pole_bot := minf(-0.5, pole_gy - 0.8)
+					var pole_h := pole_top - pole_bot
+					add_fluted_column(arch_node, Vector3(p_side * span_x, pole_bot + pole_h * 0.5, 0.0), 0.16, pole_h, pole_mat, 6, Vector3(0.0, 0.0, -p_side * 4.0), "wood")
+					add_torus(arch_node, Vector3(p_side * span_x, pole_top - 0.18, 0.0), 0.22, 0.04, rope_mat, Vector3.ZERO, "fabric")
+					add_sphere(arch_node, Vector3(p_side * span_x, pole_top + 0.05, 0.0), 0.20, aurora_crystal_mat)
+				add_curved_arch(arch_node, Vector3(0.0, 8.35, 0.0), span_x * 2.0, 0.65, 0.10, 0.10, rope_mat, Vector3.ZERO, "fabric")
+				_add_prayer_flag_string(arch_node, span_x - 0.9, 8.10, flag_mats)
 
 		# Grand distant towering snow-capped Himalayan peaks & floating sky aurora curtains!
 		if cluster_idx % 4 == 0:
@@ -795,39 +812,33 @@ func _add_snowy_pine(
 
 
 func _nudge_z_outside_chasms(raw_z: float, pad: float = 6.0) -> float:
+	var cand := nudge_z_clear_of_chasms(raw_z, pad)
 	var z_min := Z_START - 0.945 * total_length
-	var z_max := Z_START - 0.045 * total_length
-	var res := clampf(raw_z, z_min, z_max)
-	for _pass in range(4):
-		var shifted := false
-		for ch in _planned_chasms:
-			var lo := float(ch["z_end"]) - pad
-			var hi := float(ch["z_start"]) + pad
-			if res >= lo and res <= hi:
-				var dist_lo := absf(res - lo)
-				var dist_hi := absf(hi - res)
-				res = (hi + 1.5) if (dist_hi <= dist_lo) else (lo - 1.5)
-				res = clampf(res, z_min, z_max)
-				shifted = true
-				break
-		if not shifted:
-			break
-	return res
+	var z_max := Z_START - 20.0
+	cand = clampf(cand, z_min, z_max)
+	# Keep obstacles/enemies cleanly off sheer cliff faces & elevator/spring terraces!
+	for cs in _cliff_steps:
+		var c_z := Z_START - float(cs["t"]) * total_length
+		var lo := c_z - 9.0
+		var hi := c_z + 9.0
+		if cand >= lo and cand <= hi:
+			cand = (hi + 1.0) if (absf(hi - cand) <= absf(cand - lo) and hi + 1.0 <= z_max) else maxf(z_min, lo - 1.0)
+	return cand
 
 
-func _populate_level_hazards(_parent: Node3D) -> void:
+func _populate_level_hazards(parent: Node3D) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 2501
 	var max_x := maxf(1.5, path_half_width - 1.3)
-	var z_min := Z_START - 0.94 * total_length
-	var z_max := Z_START - 0.045 * total_length
+	var z_min := Z_START - 0.945 * total_length
+	var z_max := Z_START - 20.0
 	var used_obs_zs: Array[float] = []
 	var upper_obs_anchors: Array[Vector2] = []
 
 	var place_spaced_obs_z := func(raw_z: float) -> float:
-		var candidate := clampf(raw_z, z_min, z_max)
+		var candidate := _nudge_z_outside_chasms(clampf(raw_z, z_min, z_max), 6.0)
 		for shift in [0.0, -6.8, 6.8, -13.6, 13.6, -20.4, 20.4, -27.2, 27.2]:
-			var test_z := clampf(candidate + shift, z_min, z_max)
+			var test_z := _nudge_z_outside_chasms(clampf(candidate + shift, z_min, z_max), 6.0)
 			var clear := true
 			for prev_z in used_obs_zs:
 				if absf(test_z - prev_z) < 6.4:
@@ -840,7 +851,7 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 		return candidate
 
 	# 0A. Cycle 5 Adult Technical Set-Pieces: Glacial Ice-Wall Barricades + ED Pill pickups!
-	var ice_wall_ts: Array[float] = [0.27, 0.61, 0.79]
+	var ice_wall_ts: Array[float] = [0.27, 0.48, 0.87]
 	var ice_wall_col := Color(0.76, 0.93, 1.0)
 	var ice_crack_col := Color(0.18, 0.94, 1.0)
 	for w_idx in range(ice_wall_ts.size()):
@@ -879,7 +890,7 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 			)
 
 	# 0B. Cycle 5 Adult Technical Set-Piece: Narrow Ice-Ridge Blizzard Squeeze + Wank It + Cast-Anchor SHIFT Tip!
-	var squeeze_z: float = _nudge_z_outside_chasms(Z_START - 0.45 * total_length, 12.0)
+	var squeeze_z: float = _nudge_z_outside_chasms(Z_START - 0.44 * total_length, 12.0)
 	_build_ice_ridge_blizzard_squeeze(squeeze_z)
 	used_obs_zs.append(squeeze_z)
 	used_obs_zs.append(squeeze_z - 5.8)
@@ -897,11 +908,11 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 		18.0
 	)
 	# Extra upper-mountain Wank It pickup before the Death Zone gusts
-	var upper_wank_z: float = _nudge_z_outside_chasms(Z_START - 0.72 * total_length, 6.0)
+	var upper_wank_z: float = _nudge_z_outside_chasms(Z_START - 0.70 * total_length, 6.0)
 	spawn_wank_it(upper_wank_z, 0.0)
 
 	# 0C. Cycle 5 Exhilarating Avalanche Updraft Geysers (GEYSER_BOUNCE, kind = 2) to vault past icy hazards!
-	var geyser_ts: Array[float] = [0.19, 0.36, 0.54, 0.71, 0.88]
+	var geyser_ts: Array[float] = [0.18, 0.34, 0.59, 0.70, 0.91]
 	for g_idx in range(geyser_ts.size()):
 		var gz_raw := Z_START - geyser_ts[g_idx] * total_length
 		var gz: float = float(place_spaced_obs_z.call(gz_raw))
@@ -929,7 +940,7 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 	var wolf_ts: Array[float] = progressive_ts(18, 0.05, 0.94, 1.65, 2101)
 	for idx in range(wolf_ts.size()):
 		var wt: float = wolf_ts[idx]
-		var wz: float = clampf(Z_START - wt * total_length, z_min, z_max)
+		var wz: float = _nudge_z_outside_chasms(Z_START - wt * total_length, 6.0)
 		var side: float = -1.0 if (idx % 2 == 0) else 1.0
 		var x_off: float = side * rng.randf_range(0.28, 1.0) * max_x
 		spawn_themed_biter(wz, x_off, _build_frost_wolf_visual(), {
@@ -946,7 +957,7 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 	var yeti_ts: Array[float] = progressive_ts(9, 0.16, 0.94, 1.85, 2201)
 	for idx in range(yeti_ts.size()):
 		var yt: float = yeti_ts[idx]
-		var yz: float = clampf(Z_START - yt * total_length, z_min, z_max)
+		var yz: float = _nudge_z_outside_chasms(Z_START - yt * total_length, 6.0)
 		var side: float = 1.0 if (idx % 2 == 0) else -1.0
 		var x_off: float = side * rng.randf_range(0.20, 0.72) * max_x
 		spawn_themed_patrol(yz, x_off, _build_abominable_yeti_visual(), {
@@ -994,7 +1005,7 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 		var anchor_idx := int((float(p_idx) + 0.5) * float(upper_obs_anchors.size()) / float(pair_count))
 		var anchor: Vector2 = upper_obs_anchors[clampi(anchor_idx, 0, upper_obs_anchors.size() - 1)]
 		var flank_side: float = (-signf(anchor.y) if absf(anchor.y) > 0.8 else (1.0 if p_idx % 2 == 0 else -1.0))
-		var bz: float = clampf(anchor.x + 3.4, z_min, z_max)
+		var bz: float = _nudge_z_outside_chasms(anchor.x + 3.4, 6.0)
 		var bx: float = flank_side * rng.randf_range(0.45, 0.95) * max_x
 		spawn_themed_biter(bz, bx, _build_frost_wolf_visual(), {
 			"name": "Frost Wolf",
@@ -1005,6 +1016,242 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 			"tug_force": 36.0,
 			"hit_radius": 1.05,
 		})
+
+	# 6. Adult Late Platformer Set-Pieces built directly into real cliff_steps & carved void_gaps!
+	_build_snowy_platformer_challenges(parent)
+
+
+func _build_snowy_platformer_challenges(parent: Node3D) -> void:
+	## 6+ Adult Late Snowy Alps platformer set-pieces built directly into
+	## 2 REAL sheer vertical cliff steps (t=0.22 +6.4m, t=0.62 +6.6m) and 4 TRUE
+	## carved void gaps (t=0.37..0.3975, 0.54..0.5625, 0.72..0.7475, 0.79..0.8175),
+	## plus an Overhead Swinging Avalanche Pendulum at t=0.89!
+	var place_plat_sign := func(z_pos: float, side: float, text: String) -> void:
+		var sp := sample_spine(z_pos)
+		var hw := float(sp["half_width"])
+		var sx := float(sp["x"]) + side * (hw - 1.05)
+		spawn_sign(parent, Vector3(sx, sample_surface_y(sx, z_pos), z_pos), text, -side * 18.0)
+
+	# -------------------------------------------------------------------------
+	# 1. SHEER CLIFF STEP 1 (t = 0.22, +6.4m) — Alpine Gondola Vertical Elevator!
+	# -------------------------------------------------------------------------
+	var cs1_z := Z_START - 0.22 * total_length
+	var cs1_bot_z := cs1_z + 4.4
+	var cs1_top_z := cs1_z - 4.4
+	var cs1_bot_sp := sample_spine(cs1_bot_z)
+	var cs1_top_sp := sample_spine(cs1_top_z)
+	var cs1_x := float(cs1_bot_sp["x"])
+	var cs1_bot_y := float(cs1_bot_sp["y"])
+	var cs1_top_y := float(cs1_top_sp["y"])
+	var cs1_travel := maxf(5.2, (cs1_top_y - cs1_bot_y) + 0.35)
+	var elev_deck_size := Vector3(5.4, 0.55, 4.8)
+	place_plat_sign.call(cs1_bot_z + 4.6, -1.0, "SHEER GLACIER WALL!\nRIDE THE ALPINE GONDOLA ELEVATOR UP!")
+
+	register_moving_platform(MovingPlatformKit.spawn_elevator(
+		_hazards_root,
+		Vector3(cs1_x, cs1_bot_y + 0.30, cs1_bot_z - 0.6),
+		cs1_travel,
+		elev_deck_size,
+		PlatformThemeFactory.make_deck_visual("snowy", elev_deck_size),
+		{
+			"name": "SnowyGondolaElevator",
+			"speed": 2.1,
+			"pause_sec": 1.0,
+		}
+	))
+
+	# -------------------------------------------------------------------------
+	# 2. VOID GAP 1 (t = 0.37..0.3975, 16.5m crevasse) — 2-Deck Opposite-Phase Glacier Shuttles!
+	# -------------------------------------------------------------------------
+	var vg1_z_start := Z_START - 0.37 * total_length
+	var vg1_z_end := Z_START - 0.3975 * total_length
+	var vg1_y_start := float(sample_spine(vg1_z_start + 1.5)["y"])
+	var vg1_y_end := float(sample_spine(vg1_z_end - 1.5)["y"])
+	var shut_size := Vector3(5.4, 0.55, 4.8)
+	place_plat_sign.call(vg1_z_start + 5.2, 1.0, "GLACIER CREVASSE!\nHOP ACROSS THE DRIFTING ICE SHUTTLES!")
+
+	var shut1_z := lerpf(vg1_z_start, vg1_z_end, 0.32)
+	var shut1_sp := sample_spine(shut1_z)
+	register_moving_platform(MovingPlatformKit.spawn_shuttle(
+		_hazards_root,
+		Vector3(float(shut1_sp["x"]), lerpf(vg1_y_start, vg1_y_end, 0.32) + 0.12, shut1_z),
+		2.8,
+		shut_size,
+		PlatformThemeFactory.make_deck_visual("snowy", shut_size),
+		{
+			"name": "SnowyGlacierShuttle_1",
+			"speed": 1.55,
+			"pause_sec": 0.80,
+			"phase": 0.0,
+		}
+	))
+
+	var shut2_z := lerpf(vg1_z_start, vg1_z_end, 0.68)
+	var shut2_sp := sample_spine(shut2_z)
+	register_moving_platform(MovingPlatformKit.spawn_shuttle(
+		_hazards_root,
+		Vector3(float(shut2_sp["x"]), lerpf(vg1_y_start, vg1_y_end, 0.68) + 0.12, shut2_z),
+		2.8,
+		shut_size,
+		PlatformThemeFactory.make_deck_visual("snowy", shut_size),
+		{
+			"name": "SnowyGlacierShuttle_2",
+			"speed": 1.55,
+			"pause_sec": 0.80,
+			"phase": 4.41,
+		}
+	))
+
+	# -------------------------------------------------------------------------
+	# 3. VOID GAP 2 (t = 0.54..0.5625, 13.5m crevasse) — Weight-Reactive Alpine Timber Seesaw Bridge!
+	# -------------------------------------------------------------------------
+	var vg2_z_start := Z_START - 0.54 * total_length
+	var vg2_z_end := Z_START - 0.5625 * total_length
+	var vg2_mid_z := (vg2_z_start + vg2_z_end) * 0.5
+	var vg2_y_start := float(sample_spine(vg2_z_start + 1.5)["y"])
+	var vg2_y_end := float(sample_spine(vg2_z_end - 1.5)["y"])
+	var vg2_mid_sp := sample_spine(vg2_mid_z)
+	var seesaw_size := Vector3(5.0, 0.55, 13.8)
+	place_plat_sign.call(vg2_z_start + 5.0, -1.0, "ALPINE SEESAW BRIDGE!\nKEEP MOVING AS THE TIMBER TIPS!")
+
+	register_moving_platform(MovingPlatformKit.spawn_seesaw(
+		_hazards_root,
+		Vector3(float(vg2_mid_sp["x"]), (vg2_y_start + vg2_y_end) * 0.5 - 0.10, vg2_mid_z),
+		seesaw_size,
+		PlatformThemeFactory.make_deck_visual("snowy", seesaw_size, Color(0.74, 0.50, 0.24)),
+		{
+			"name": "SnowyTimberSeesawBridge",
+			"tilt_axis": "x",
+			"max_tilt_deg": 14.0,
+			"stiffness": 4.5,
+			"damping": 3.8,
+			"torque_gain": 2.8,
+		}
+	))
+
+	# -------------------------------------------------------------------------
+	# 4. SHEER CLIFF STEP 2 (t = 0.62, +6.6m) — Twin Alpine Spring-Pads!
+	# -------------------------------------------------------------------------
+	var cs2_z := Z_START - 0.62 * total_length
+	var cs2_bot_z := cs2_z + 4.4
+	var cs2_bot_sp := sample_spine(cs2_bot_z)
+	var cs2_x := float(cs2_bot_sp["x"])
+	var cs2_bot_y := float(cs2_bot_sp["y"])
+	place_plat_sign.call(cs2_bot_z + 4.6, 1.0, "HIGH ICE CLIFF!\nHIT AN ALPINE SPRING-PAD TO LAUNCH UP!")
+
+	for s_i in range(2):
+		var sx := cs2_x + (-2.0 if s_i == 0 else 2.0)
+		register_moving_platform(MovingPlatformKit.spawn_spring_pad(
+			_hazards_root,
+			Vector3(sx, cs2_bot_y + 0.24, cs2_bot_z - 0.6),
+			2.2,
+			Vector3(0.0, 22.0, -11.5),
+			PlatformThemeFactory.make_spring_pad_visual("snowy", 2.2),
+			{
+				"name": "SnowyCliffSpringPad_%d" % (s_i + 1),
+				"callout": "ALPINE CLIFF LAUNCH!",
+				"cooldown": 0.55,
+			}
+		))
+
+	# -------------------------------------------------------------------------
+	# 5. VOID GAP 3 (t = 0.72..0.7475, 16.5m crevasse) — 2 Living Alpine Yeti/St. Bernard Carriers!
+	# -------------------------------------------------------------------------
+	var vg3_z_start := Z_START - 0.72 * total_length
+	var vg3_z_end := Z_START - 0.7475 * total_length
+	var vg3_y_start := float(sample_spine(vg3_z_start + 1.5)["y"])
+	var vg3_y_end := float(sample_spine(vg3_z_end - 1.5)["y"])
+	var carrier_deck := Vector3(5.4, 0.55, 4.8)
+	place_plat_sign.call(vg3_z_start + 5.2, -1.0, "DEEP AURORA CHASM!\nRIDE THE ST. BERNARD RESCUE CARRIERS!")
+
+	for c_i in range(2):
+		var frac := 0.32 if c_i == 0 else 0.68
+		var cz := lerpf(vg3_z_start, vg3_z_end, frac)
+		var csp := sample_spine(cz)
+		register_moving_platform(MovingPlatformKit.spawn_npc_carrier(
+			_hazards_root,
+			Vector3(float(csp["x"]), lerpf(vg3_y_start, vg3_y_end, frac) + 0.12, cz),
+			2.8,
+			carrier_deck,
+			PlatformThemeFactory.make_npc_carrier_visual("snowy", carrier_deck),
+			{
+				"name": "SnowyRescueCarrier_%d" % (c_i + 1),
+				"speed": 1.48,
+				"pause_sec": 0.75,
+				"phase": 0.0 if c_i == 0 else 4.53,
+				"bob_height": 0.16,
+				"bob_freq": 4.4,
+			}
+		))
+
+	# -------------------------------------------------------------------------
+	# 6. VOID GAP 4 (t = 0.79..0.8175, 16.5m crevasse) — 3-Tile Crumbling Ice-Slab Sprint!
+	# -------------------------------------------------------------------------
+	var vg4_z_start := Z_START - 0.79 * total_length
+	var vg4_z_end := Z_START - 0.8175 * total_length
+	var vg4_y_start := float(sample_spine(vg4_z_start + 1.5)["y"])
+	var vg4_y_end := float(sample_spine(vg4_z_end - 1.5)["y"])
+	var crumble_size := Vector3(5.0, 0.55, 4.6)
+	var crumble_fracs: Array[float] = [0.22, 0.50, 0.78]
+	var crumble_x_offs: Array[float] = [-0.7, 0.7, -0.3]
+	place_plat_sign.call(vg4_z_start + 5.2, 1.0, "CRACKED ICE-SLAB CHASM!\nSPRINT ACROSS BEFORE THEY SHATTER!")
+
+	for c_idx in range(crumble_fracs.size()):
+		var frac := crumble_fracs[c_idx]
+		var cz := lerpf(vg4_z_start, vg4_z_end, frac)
+		var csp := sample_spine(cz)
+		var cx := float(csp["x"]) + crumble_x_offs[c_idx]
+		var cy := lerpf(vg4_y_start, vg4_y_end, frac) + 0.12
+		register_moving_platform(MovingPlatformKit.spawn_crumbling_tile(
+			_hazards_root,
+			Vector3(cx, cy, cz),
+			crumble_size,
+			PlatformThemeFactory.make_deck_visual("snowy", crumble_size),
+			{
+				"name": "SnowyCrumblingIceSlab_%d" % (c_idx + 1),
+				"crumble_delay": 1.9,
+				"reform_delay": 3.4,
+			}
+		))
+
+	# -------------------------------------------------------------------------
+	# 7. SOLID-GROUND FINALE (t = 0.89) — Overhead Swinging Avalanche Pendulum!
+	# -------------------------------------------------------------------------
+	var pend_z := Z_START - 0.89 * total_length
+	var pend_sp := sample_spine(pend_z)
+	var pend_x := float(pend_sp["x"])
+	var pend_y := float(pend_sp["y"])
+	var pend_arm := 6.2
+	var pend_bob_r := 1.2
+	var pend_pivot_y := pend_y + pend_arm + 1.25
+	place_plat_sign.call(pend_z + 6.5, -1.0, "AVALANCHE PENDULUM!\nTIME YOUR DASH UNDER THE ICE BALL!")
+
+	# Grounded timber-and-glacier gantry supporting the overhead pendulum pivot
+	var gantry_wood := make_mat(Color(0.36, 0.24, 0.15), 0.86)
+	var gantry_ice := make_mat(Color(0.46, 0.88, 0.98), 0.18, 0.14, Color(0.18, 0.78, 0.96), 0.55)
+	var gantry_half_x := path_half_width + 2.0
+	for g_side: float in [-1.0, 1.0]:
+		var gx := pend_x + g_side * gantry_half_x
+		var g_bot := sample_surface_y(gx, pend_z) - 1.6
+		var g_h := maxf(4.0, (pend_pivot_y + 0.6) - g_bot)
+		add_fluted_column(parent, Vector3(gx, g_bot + g_h * 0.5, pend_z), 0.44, g_h, gantry_wood, 8, Vector3.ZERO, "wood")
+	add_beveled_box(parent, Vector3(pend_x, pend_pivot_y + 0.35, pend_z), Vector3(gantry_half_x * 2.0 + 1.2, 0.72, 0.95), gantry_ice, Vector3.ZERO, 0.12, "ice")
+
+	register_moving_platform(MovingPlatformKit.spawn_pendulum(
+		_hazards_root,
+		Vector3(pend_x, pend_pivot_y, pend_z),
+		pend_arm,
+		pend_bob_r,
+		PlatformThemeFactory.make_pendulum_visual("snowy", pend_arm, pend_bob_r),
+		{
+			"name": "SnowyAvalanchePendulum",
+			"swing_axis": "z",
+			"max_angle_deg": 48.0,
+			"speed": 1.85,
+			"knock_speed": 14.0,
+			"visual_at_pivot": true,
+		}
+	))
 
 
 func _build_frost_wolf_visual() -> Node3D:

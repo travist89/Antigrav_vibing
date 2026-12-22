@@ -115,8 +115,18 @@ func _build_level() -> void:
 		"summit_title": "COIT TOWER SUMMIT",
 		"summit_sign_text": "TOP OF SAN FRANCISCO!\n185m OF PURE GRIT!",
 		"summit_mascot_quote": "ARK ARK ARK! YOU CONQUERED THE STEEPEST STREET ON EARTH!",
-		"boulder_ts": [0.24, 0.41, 0.59, 0.77, 0.92],
-		"slip_ts": [0.20, 0.38, 0.56, 0.74, 0.89],
+		"boulder_ts": [0.18, 0.46, 0.70, 0.92],
+		"slip_ts": [],
+		"void_gaps": [
+			{"t_start": 0.370, "t_end": 0.3995},
+			{"t_start": 0.540, "t_end": 0.5695},
+			{"t_start": 0.720, "t_end": 0.7477},
+			{"t_start": 0.785, "t_end": 0.8145},
+		],
+		"cliff_steps": [
+			{"t": 0.22, "height": 6.2},
+			{"t": 0.62, "height": 6.5},
+		],
 	})
 
 
@@ -575,7 +585,7 @@ func _populate_level_scenery(parent: Node3D) -> void:
 
 	# 1. Main Scenic Loop along the 560m hillside (~30 dense SF neighborhood clusters)
 	var cluster_idx: int = 0
-	var z: float = -12.0
+	var z: float = -24.0
 	var z_end: float = -total_length + 10.0
 	while z >= z_end:
 		var sp: Dictionary = sample_spine(z)
@@ -593,12 +603,19 @@ func _populate_level_scenery(parent: Node3D) -> void:
 				near_milestone = true
 				break
 
-		# A. Embedded steel cable-car track rails along road edges (flat 0.03m, zero collision! Skip chasms!)
-		var in_chasm_rail := false
-		for ch in _planned_chasms:
-			if z <= float(ch["z_start"]) + 10.0 and z >= float(ch["z_end"]) - 10.0:
-				in_chasm_rail = true
+		var in_void_scenery := false
+		for vg in _void_gaps:
+			if z <= float(vg["z_start"]) + 3.5 and z >= float(vg["z_end"]) - 3.5:
+				in_void_scenery = true
 				break
+
+		# A. Embedded steel cable-car track rails along road edges (flat 0.03m, zero collision! Skip chasms & voids!)
+		var in_chasm_rail := in_void_scenery
+		if not in_chasm_rail:
+			for ch in _planned_chasms:
+				if z <= float(ch["z_start"]) + 10.0 and z >= float(ch["z_end"]) - 10.0:
+					in_chasm_rail = true
+					break
 		if not in_chasm_rail:
 			var rail_seg_len: float = 18.6
 			var rail_rot := Vector3(slope_deg, yaw_deg, 0.0)
@@ -609,34 +626,35 @@ func _populate_level_scenery(parent: Node3D) -> void:
 				add_box(parent, Vector3(inner_rx, sample_surface_y(inner_rx, z) + 0.02, z), Vector3(0.09, 0.03, rail_seg_len), rail_steel, rail_rot)
 
 		# B. Painted Lady Victorian Houses lining both flanks safely outside the road (grounded via sample_surface_y)
-		for side_i in [-1, 1]:
-			var side_f: float = float(side_i)
-			var house_ox: float = side_f * (path_half_width + 7.6 + float((cluster_idx + (1 if side_i > 0 else 0)) % 3) * 1.4)
-			var house_mat: StandardMaterial3D = house_mats[(cluster_idx * 2 + (0 if side_i < 0 else 3)) % house_mats.size()]
-			var h_width: float = 5.4 + float(posmod(cluster_idx + side_i, 2)) * 1.0
-			var h_height: float = 8.4 + float((cluster_idx * 3 + (1 if side_i > 0 else 0)) % 4) * 1.5
-			var h_depth: float = 7.4
-			var hx: float = cx + house_ox
-			var hz: float = z + side_f * 2.5
-			var hy: float = sample_surface_y(hx, hz) - 0.35
-			var house_pos := Vector3(hx, hy, hz)
-			_build_painted_lady(
-				parent,
-				house_pos,
-				side_f,
-				h_width,
-				h_height,
-				h_depth,
-				house_mat,
-				trim_cream,
-				roof_slate,
-				window_glow if ((cluster_idx + side_i) % 3 != 0) else window_glass,
-				concrete_mat,
-				brick_mat
-			)
+		if not in_void_scenery:
+			for side_i in [-1, 1]:
+				var side_f: float = float(side_i)
+				var house_ox: float = side_f * (path_half_width + 7.6 + float((cluster_idx + (1 if side_i > 0 else 0)) % 3) * 1.4)
+				var house_mat: StandardMaterial3D = house_mats[(cluster_idx * 2 + (0 if side_i < 0 else 3)) % house_mats.size()]
+				var h_width: float = 5.4 + float(posmod(cluster_idx + side_i, 2)) * 1.0
+				var h_height: float = 8.4 + float((cluster_idx * 3 + (1 if side_i > 0 else 0)) % 4) * 1.5
+				var h_depth: float = 7.4
+				var hx: float = cx + house_ox
+				var hz: float = z + side_f * 2.5
+				var hy: float = sample_surface_y(hx, hz) - 0.35
+				var house_pos := Vector3(hx, hy, hz)
+				_build_painted_lady(
+					parent,
+					house_pos,
+					side_f,
+					h_width,
+					h_height,
+					h_depth,
+					house_mat,
+					trim_cream,
+					roof_slate,
+					window_glow if ((cluster_idx + side_i) % 3 != 0) else window_glass,
+					concrete_mat,
+					brick_mat
+				)
 
 		# C. Sidewalk props safely outside road (offset >= path_half_width + 2.3m), grounded via sample_surface_y
-		if not near_milestone:
+		if not near_milestone and not in_void_scenery:
 			# Sculpted vintage SF Streetlights (fluted cast-iron posts + torus collars + curved lantern hoods)
 			var lamp_side: float = 1.0 if (cluster_idx % 2 == 0) else -1.0
 			var lamp_x: float = cx + lamp_side * (path_half_width + 2.35)
@@ -912,21 +930,22 @@ func _build_distant_skyline(
 		add_beveled_box(skyline, Vector3(t_vec.x, t_vec.y, t_vec.z), Vector3(18.0, t_vec.w, 18.0), haze_mat, Vector3.ZERO, 0.95, "concrete")
 
 
-func _populate_level_hazards(_parent: Node3D) -> void:
+func _populate_level_hazards(parent: Node3D) -> void:
 	_build_adult_set_pieces()
+	_build_sf_platformer_challenges(parent)
 
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1501
 	var max_x := maxf(1.5, path_half_width - 1.3)
 	var z_min := Z_START - 0.94 * total_length
-	var z_max := Z_START - 0.045 * total_length
+	var z_max := Z_START - 20.0
 	var used_obs_zs: Array[float] = []
 	var upper_obs_anchors: Array[Vector2] = []
 
 	var place_spaced_obs_z := func(raw_z: float) -> float:
-		var candidate := clampf(raw_z, z_min, z_max)
+		var candidate := _nudge_z_outside_chasms(clampf(raw_z, z_min, z_max), 6.0)
 		for shift in [0.0, -6.8, 6.8, -13.6, 13.6, -20.4, 20.4, -27.2, 27.2]:
-			var test_z := clampf(candidate + shift, z_min, z_max)
+			var test_z := _nudge_z_outside_chasms(clampf(candidate + shift, z_min, z_max), 6.0)
 			var clear := true
 			for prev_z in used_obs_zs:
 				if absf(test_z - prev_z) < 6.4:
@@ -942,7 +961,7 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 	var gull_ts: Array[float] = progressive_ts(18, 0.05, 0.94, 1.65, 1101)
 	for idx in range(gull_ts.size()):
 		var gt: float = gull_ts[idx]
-		var gz: float = clampf(Z_START - gt * total_length, z_min, z_max)
+		var gz: float = _nudge_z_outside_chasms(Z_START - gt * total_length, 6.0)
 		var side: float = -1.0 if (idx % 2 == 0) else 1.0
 		var x_off: float = side * rng.randf_range(0.28, 1.0) * max_x
 		spawn_themed_biter(gz, x_off, _build_bay_seagull_visual(), {
@@ -959,7 +978,7 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 	var lion_ts: Array[float] = progressive_ts(9, 0.16, 0.94, 1.85, 1201)
 	for idx in range(lion_ts.size()):
 		var lt: float = lion_ts[idx]
-		var lz: float = clampf(Z_START - lt * total_length, z_min, z_max)
+		var lz: float = _nudge_z_outside_chasms(Z_START - lt * total_length, 6.0)
 		var side: float = 1.0 if (idx % 2 == 0) else -1.0
 		var x_off: float = side * rng.randf_range(0.20, 0.72) * max_x
 		spawn_themed_patrol(lz, x_off, _build_rampaging_sea_lion_visual(), {
@@ -1007,7 +1026,7 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 		var anchor_idx := int((float(p_idx) + 0.5) * float(upper_obs_anchors.size()) / float(pair_count))
 		var anchor: Vector2 = upper_obs_anchors[clampi(anchor_idx, 0, upper_obs_anchors.size() - 1)]
 		var flank_side: float = (-signf(anchor.y) if absf(anchor.y) > 0.8 else (1.0 if p_idx % 2 == 0 else -1.0))
-		var bz: float = clampf(anchor.x + 3.4, z_min, z_max)
+		var bz: float = _nudge_z_outside_chasms(anchor.x + 3.4, 6.0)
 		var bx: float = flank_side * rng.randf_range(0.45, 0.95) * max_x
 		spawn_themed_biter(bz, bx, _build_bay_seagull_visual(), {
 			"name": "Rabid Bay Seagull",
@@ -1141,35 +1160,247 @@ func _build_steam_manhole_visual() -> Node3D:
 
 
 func _nudge_z_outside_chasms(z: float, margin: float = 6.0) -> float:
+	var cand := nudge_z_clear_of_chasms(z, margin)
 	var z_min := Z_START - 0.945 * total_length
-	var z_max := Z_START - 0.035 * total_length
-	var cand := clampf(z, z_min, z_max)
-	for _pass in range(4):
-		var nudged := false
-		for ch in _planned_chasms:
-			var lo := float(ch["z_end"]) - margin
-			var hi := float(ch["z_start"]) + margin
-			if cand >= lo and cand <= hi:
-				var dist_lo := absf(cand - lo)
-				var dist_hi := absf(hi - cand)
-				if dist_hi <= dist_lo and hi + 0.5 <= z_max:
-					cand = hi + 0.5
-				elif lo - 0.5 >= z_min:
-					cand = lo - 0.5
-				else:
-					cand = clampf(hi + 0.5, z_min, z_max)
-				nudged = true
-				break
-		if not nudged:
-			break
+	var z_max := Z_START - 20.0
+	cand = clampf(cand, z_min, z_max)
+	# Also keep obstacles/enemies cleanly off sheer cliff faces & elevator/spring terraces!
+	for cs in _cliff_steps:
+		var c_z := Z_START - float(cs["t"]) * total_length
+		var lo := c_z - 9.0
+		var hi := c_z + 9.0
+		if cand >= lo and cand <= hi:
+			cand = (hi + 1.0) if (absf(hi - cand) <= absf(cand - lo) and hi + 1.0 <= z_max) else maxf(z_min, lo - 1.0)
 	return cand
+
+
+func _build_sf_platformer_challenges(parent: Node3D) -> void:
+	## All 7 Adult-Early San Francisco platformer set-pieces are built directly into
+	## the 2 REAL sheer vertical cliff steps (t=0.22, t=0.62) and 4 TRUE carved void
+	## gaps (t=0.370..0.3995, 0.540..0.5695, 0.720..0.7477, 0.785..0.8145) plus an
+	## overhead swinging cable-car pendulum on solid ground (t=0.89).
+	var place_plat_sign := func(z_pos: float, side: float, text: String) -> void:
+		var sp := sample_spine(z_pos)
+		var hw := float(sp["half_width"])
+		var sx := float(sp["x"]) + side * (hw - 1.05)
+		spawn_sign(parent, Vector3(sx, sample_surface_y(sx, z_pos), z_pos), text, -side * 18.0)
+
+	# -------------------------------------------------------------------------
+	# 1. SHEER CLIFF STEP 1 (t = 0.22, +6.2m) — Cable-Car Street-Lift Elevator!
+	# -------------------------------------------------------------------------
+	var cs1_z := Z_START - 0.22 * total_length
+	var cs1_bot_z := cs1_z + 4.4
+	var cs1_top_z := cs1_z - 4.4
+	var cs1_bot_sp := sample_spine(cs1_bot_z)
+	var cs1_top_sp := sample_spine(cs1_top_z)
+	var cs1_x := float(cs1_bot_sp["x"])
+	var cs1_bot_y := float(cs1_bot_sp["y"])
+	var cs1_top_y := float(cs1_top_sp["y"])
+	var cs1_travel := maxf(5.0, (cs1_top_y - cs1_bot_y) + 0.35)
+	var elev_deck_size := Vector3(5.4, 0.55, 4.8)
+	place_plat_sign.call(cs1_bot_z + 4.5, -1.0, "SHEER NOB HILL CLIFF!\nRIDE THE CABLE-CAR STREET LIFT UP!")
+
+	register_moving_platform(MovingPlatformKit.spawn_elevator(
+		_hazards_root,
+		Vector3(cs1_x, cs1_bot_y + 0.30, cs1_bot_z - 0.6),
+		cs1_travel,
+		elev_deck_size,
+		PlatformThemeFactory.make_deck_visual("san_francisco", elev_deck_size),
+		{
+			"name": "SFStreetLiftElevator",
+			"speed": 2.0,
+			"pause_sec": 1.0,
+		}
+	))
+
+	# -------------------------------------------------------------------------
+	# 2. VOID GAP 1 (t = 0.370..0.3995, ~16.5m) — 2-Deck Lateral Cable-Car Shuttles!
+	# -------------------------------------------------------------------------
+	var vg1_z_start := Z_START - 0.370 * total_length
+	var vg1_z_end := Z_START - 0.3995 * total_length
+	var vg1_y_start := float(sample_spine(vg1_z_start + 1.5)["y"])
+	var vg1_y_end := float(sample_spine(vg1_z_end - 1.5)["y"])
+	var shut_size := Vector3(5.4, 0.55, 4.8)
+	place_plat_sign.call(vg1_z_start + 5.2, 1.0, "LOMBARD STREET CHASM!\nHOP THE OPPOSITE-PHASE CABLE-CAR SHUTTLES!")
+
+	var shut1_z := lerpf(vg1_z_start, vg1_z_end, 0.32)
+	var shut1_sp := sample_spine(shut1_z)
+	register_moving_platform(MovingPlatformKit.spawn_shuttle(
+		_hazards_root,
+		Vector3(float(shut1_sp["x"]), lerpf(vg1_y_start, vg1_y_end, 0.32) + 0.12, shut1_z),
+		2.8,
+		shut_size,
+		PlatformThemeFactory.make_deck_visual("san_francisco", shut_size),
+		{
+			"name": "SFCableCarShuttle_1",
+			"speed": 1.55,
+			"pause_sec": 0.80,
+			"phase": 0.0,
+		}
+	))
+
+	var shut2_z := lerpf(vg1_z_start, vg1_z_end, 0.68)
+	var shut2_sp := sample_spine(shut2_z)
+	register_moving_platform(MovingPlatformKit.spawn_shuttle(
+		_hazards_root,
+		Vector3(float(shut2_sp["x"]), lerpf(vg1_y_start, vg1_y_end, 0.68) + 0.12, shut2_z),
+		2.8,
+		shut_size,
+		PlatformThemeFactory.make_deck_visual("san_francisco", shut_size),
+		{
+			"name": "SFCableCarShuttle_2",
+			"speed": 1.55,
+			"pause_sec": 0.80,
+			"phase": 4.41,
+		}
+	))
+
+	# -------------------------------------------------------------------------
+	# 3. VOID GAP 2 (t = 0.540..0.5695, ~16.5m) — 2 Living Themed NPC-Carried Decks!
+	# -------------------------------------------------------------------------
+	var vg2_z_start := Z_START - 0.540 * total_length
+	var vg2_z_end := Z_START - 0.5695 * total_length
+	var vg2_y_start := float(sample_spine(vg2_z_start + 1.5)["y"])
+	var vg2_y_end := float(sample_spine(vg2_z_end - 1.5)["y"])
+	var carrier_deck := Vector3(5.4, 0.55, 4.8)
+	place_plat_sign.call(vg2_z_start + 5.2, -1.0, "BAY FOG ABYSS!\nRIDE THE LIVING BAY CARRIER DECKS!")
+
+	for c_i in range(2):
+		var frac := 0.32 if c_i == 0 else 0.68
+		var cz := lerpf(vg2_z_start, vg2_z_end, frac)
+		var csp := sample_spine(cz)
+		register_moving_platform(MovingPlatformKit.spawn_npc_carrier(
+			_hazards_root,
+			Vector3(float(csp["x"]), lerpf(vg2_y_start, vg2_y_end, frac) + 0.12, cz),
+			2.8,
+			carrier_deck,
+			PlatformThemeFactory.make_npc_carrier_visual("san_francisco", carrier_deck),
+			{
+				"name": "SFNpcCarrier_%d" % (c_i + 1),
+				"speed": 1.50,
+				"pause_sec": 0.78,
+				"phase": 0.0 if c_i == 0 else 4.5,
+				"bob_height": 0.16,
+				"bob_freq": 4.2,
+			}
+		))
+
+	# -------------------------------------------------------------------------
+	# 4. SHEER CLIFF STEP 2 (t = 0.62, +6.5m) — Twin Steam-Vent Spring-Pads!
+	# -------------------------------------------------------------------------
+	var cs2_z := Z_START - 0.62 * total_length
+	var cs2_bot_z := cs2_z + 4.4
+	var cs2_bot_sp := sample_spine(cs2_bot_z)
+	var cs2_x := float(cs2_bot_sp["x"])
+	var cs2_bot_y := float(cs2_bot_sp["y"])
+	place_plat_sign.call(cs2_bot_z + 4.6, 1.0, "HIGH TELEGRAPH LEDGE!\nSTEP ON A STEAM-VENT SPRING-PAD TO LAUNCH UP!")
+
+	for s_i in range(2):
+		var sx := cs2_x + (-2.0 if s_i == 0 else 2.0)
+		register_moving_platform(MovingPlatformKit.spawn_spring_pad(
+			_hazards_root,
+			Vector3(sx, cs2_bot_y + 0.24, cs2_bot_z - 0.6),
+			2.2,
+			Vector3(0.0, 22.0, -11.5),
+			PlatformThemeFactory.make_spring_pad_visual("san_francisco", 2.2),
+			{
+				"name": "SFSteamVentSpringPad_%d" % (s_i + 1),
+				"callout": "STEAM VENT LAUNCH!",
+				"cooldown": 0.55,
+			}
+		))
+
+	# -------------------------------------------------------------------------
+	# 5. VOID GAP 3 (t = 0.720..0.7477, ~15.5m) — Horizontal Carousel Orbiter!
+	# -------------------------------------------------------------------------
+	var vg3_z_start := Z_START - 0.720 * total_length
+	var vg3_z_end := Z_START - 0.7477 * total_length
+	var vg3_mid_z := (vg3_z_start + vg3_z_end) * 0.5
+	var vg3_y_start := float(sample_spine(vg3_z_start + 1.5)["y"])
+	var vg3_y_end := float(sample_spine(vg3_z_end - 1.5)["y"])
+	var vg3_mid_sp := sample_spine(vg3_mid_z)
+	var carousel_deck := Vector3(4.6, 0.55, 4.6)
+	place_plat_sign.call(vg3_z_start + 5.0, -1.0, "CABLE-CAR TURNTABLE VOID!\nRIDE THE SPINNING CAROUSEL ACROSS!")
+
+	register_moving_platform(MovingPlatformKit.spawn_orbiter(
+		_hazards_root,
+		Vector3(float(vg3_mid_sp["x"]), (vg3_y_start + vg3_y_end) * 0.5 + 0.12, vg3_mid_z),
+		5.4,
+		4,
+		carousel_deck,
+		func() -> Node3D: return PlatformThemeFactory.make_deck_visual("san_francisco", carousel_deck),
+		{
+			"name": "SFCarouselOrbiter",
+			"vertical_wheel": false,
+			"speed": 0.65,
+		}
+	))
+
+	# -------------------------------------------------------------------------
+	# 6. VOID GAP 4 (t = 0.785..0.8145, ~16.5m) — 4-Block Rhythm Phase-Block Bridge!
+	# -------------------------------------------------------------------------
+	var vg4_z_start := Z_START - 0.785 * total_length
+	var vg4_z_end := Z_START - 0.8145 * total_length
+	var vg4_y_start := float(sample_spine(vg4_z_start + 1.5)["y"])
+	var vg4_y_end := float(sample_spine(vg4_z_end - 1.5)["y"])
+	var phase_size := Vector3(5.0, 0.55, 4.4)
+	var phase_fracs: Array[float] = [0.20, 0.40, 0.60, 0.80]
+	var phase_x_offs: Array[float] = [-1.0, 1.0, -1.0, 1.0]
+	place_plat_sign.call(vg4_z_start + 5.2, 1.0, "RHYTHM PHASE BRIDGE!\nHOP TO THE BEAT — ALTERNATING BLOCKS!")
+
+	for p_idx in range(phase_fracs.size()):
+		var frac := phase_fracs[p_idx]
+		var pz := lerpf(vg4_z_start, vg4_z_end, frac)
+		var psp := sample_spine(pz)
+		var px := float(psp["x"]) + phase_x_offs[p_idx]
+		var py := lerpf(vg4_y_start, vg4_y_end, frac) + 0.12
+		var group_idx := p_idx % 2
+		var accent := Color(0.24, 0.82, 1.0) if group_idx == 0 else Color(1.0, 0.48, 0.18)
+		register_moving_platform(MovingPlatformKit.spawn_phase_block(
+			_hazards_root,
+			Vector3(px, py, pz),
+			phase_size,
+			PlatformThemeFactory.make_deck_visual("san_francisco", phase_size, accent),
+			{
+				"name": "SFPhaseBlock_%d" % (p_idx + 1),
+				"group_idx": group_idx,
+				"beat_period": 2.8,
+				"warn_window": 0.60,
+			}
+		))
+
+	# -------------------------------------------------------------------------
+	# 7. SOLID GROUND PENDULUM (t = 0.89) — Overhead Swinging Golden Gate Pendulum!
+	# -------------------------------------------------------------------------
+	var pend_z := _nudge_z_outside_chasms(Z_START - 0.89 * total_length, 6.0)
+	var pend_sp := sample_spine(pend_z)
+	var pend_x := float(pend_sp["x"])
+	var pend_y := float(pend_sp["y"])
+	var pend_arm := 4.9
+	var pend_bob_r := 1.05
+	place_plat_sign.call(pend_z + 5.8, -1.0, "SWINGING PENDULUM AHEAD!\nTIME YOUR DASH UNDER THE GOLDEN GATE BELL!")
+
+	register_moving_platform(MovingPlatformKit.spawn_pendulum(
+		_hazards_root,
+		Vector3(pend_x, pend_y + pend_arm + 1.45, pend_z),
+		pend_arm,
+		pend_bob_r,
+		PlatformThemeFactory.make_pendulum_visual("san_francisco", pend_arm, pend_bob_r),
+		{
+			"name": "SFOverheadPendulum",
+			"visual_at_pivot": true,
+			"max_angle_deg": 48.0,
+			"speed": 1.65,
+			"knock_speed": 13.0,
+		}
+	))
 
 
 func _build_adult_set_pieces() -> void:
 	# 1. Early Adult 3rd-Leg Tutorial Signs (Cast-Vault, LMB Swing, Q/E Roll)
 	var tut_signs: Array[Dictionary] = [
 		{
-			"t": 0.035,
+			"t": 0.042,
 			"side": -1.0,
 			"text": "ADULT 3RD LEG UNLOCKED!\nHOLD LMB + DRAG TO SWING & CAST-VAULT!",
 		},
@@ -1188,8 +1419,8 @@ func _build_adult_set_pieces() -> void:
 		var sy: float = sample_surface_y(sx, tz)
 		spawn_sign(_course_root, Vector3(sx, sy, tz), str(ts["text"]), -side_f * 18.0)
 
-	# 2. Bay Wind Express Lane (t = 0.21..0.275) — glowing Bay vortex launcher lane!
-	var exp_sign_z: float = _nudge_z_outside_chasms(Z_START - 0.205 * total_length, 6.0)
+	# 2. Bay Wind Express Lane (t = 0.255..0.295, cleanly after Cliff Step 1) — glowing Bay vortex launcher lane!
+	var exp_sign_z: float = _nudge_z_outside_chasms(Z_START - 0.250 * total_length, 6.0)
 	var exp_sign_sp: Dictionary = sample_spine(exp_sign_z)
 	var exp_sign_x: float = float(exp_sign_sp["x"]) + (float(exp_sign_sp["half_width"]) - 1.15)
 	spawn_sign(
@@ -1201,8 +1432,8 @@ func _build_adult_set_pieces() -> void:
 
 	var lane_gold := make_mat(Color(1.0, 0.80, 0.20), 0.30, 0.20, Color(1.0, 0.76, 0.16), 1.35)
 	var lane_cyan := make_mat(Color(0.32, 0.90, 1.0), 0.25, 0.10, Color(0.28, 0.88, 1.0), 1.45)
-	for step_i in range(7):
-		var lt: float = lerpf(0.212, 0.276, float(step_i) / 6.0)
+	for step_i in range(6):
+		var lt: float = lerpf(0.256, 0.294, float(step_i) / 5.0)
 		var lz: float = Z_START - lt * total_length
 		var over_chasm := false
 		for ch in _planned_chasms:
@@ -1227,7 +1458,7 @@ func _build_adult_set_pieces() -> void:
 		add_box(_course_root, Vector3(lcx + 0.55, cy_mid, lz), Vector3(0.22, 0.04, 1.55), lane_cyan, Vector3(slope_deg, yaw_deg - 32.0, 0.0), false)
 
 	var vortex_idx := 0
-	for boost_t: float in [0.220, 0.246, 0.270]:
+	for boost_t: float in [0.260, 0.276, 0.292]:
 		var bz: float = _nudge_z_outside_chasms(Z_START - boost_t * total_length, 6.0)
 		spawn_themed_obstacle(bz, 0.0, _build_bay_tailwind_visual(), {
 			"kind": ThemedObstacleScript.ObstacleKind.GEYSER_BOUNCE,
@@ -1256,11 +1487,11 @@ func _build_adult_set_pieces() -> void:
 	)
 	_build_cable_car_squeeze_alley(alley_z)
 
-	# 4. Cracked Brick Roadblock (t = 0.612..0.634) preceded by glowing ED Pill pickup + funny sign
-	var wall_z: float = _nudge_z_outside_chasms(Z_START - 0.634 * total_length, 6.0)
-	var pill_z: float = _nudge_z_outside_chasms(wall_z + 12.5, 6.0)
+	# 4. Cracked Brick Roadblock (t = 0.660, cleanly after Cliff Step 2) preceded by glowing ED Pill pickup + funny sign
+	var wall_z: float = _nudge_z_outside_chasms(Z_START - 0.660 * total_length, 6.0)
+	var pill_z: float = _nudge_z_outside_chasms(wall_z + 11.5, 6.0)
 	if pill_z <= wall_z + 4.0:
-		pill_z = _nudge_z_outside_chasms(wall_z + 24.0, 6.0)
+		pill_z = _nudge_z_outside_chasms(wall_z + 22.0, 6.0)
 	spawn_ed_pill(pill_z, 0.0)
 	var pill_sp: Dictionary = sample_spine(pill_z)
 	var pill_sign_x: float = float(pill_sp["x"]) + (float(pill_sp["half_width"]) - 1.15)

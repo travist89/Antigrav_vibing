@@ -118,8 +118,18 @@ func _build_level() -> void:
 		"summit_title": "THRONE OF OLYMPUS",
 		"summit_sign_text": "IMMORTAL SISYPHUS!\n200m TO MOUNT OLYMPUS!",
 		"summit_mascot_quote": "HOO-HOO-HOORAY! THE CURSE IS BROKEN — OLYMPUS IS YOURS!",
-		"boulder_ts": [0.24, 0.41, 0.59, 0.77, 0.91],
-		"slip_ts": [0.21, 0.39, 0.57, 0.75, 0.89],
+		"boulder_ts": [0.27, 0.46, 0.66, 0.925],
+		"slip_ts": [],
+		"void_gaps": [
+			{"t_start": 0.365, "t_end": 0.3935},
+			{"t_start": 0.530, "t_end": 0.5567},
+			{"t_start": 0.710, "t_end": 0.7385},
+			{"t_start": 0.795, "t_end": 0.8235},
+		],
+		"cliff_steps": [
+			{"t": 0.22, "height": 6.5},
+			{"t": 0.63, "height": 6.6},
+		],
 	})
 
 
@@ -597,7 +607,7 @@ func _populate_level_scenery(parent: Node3D) -> void:
 
 	var safe_margin := path_half_width + 2.5
 	var z_end := Z_START - total_length + 10.0
-	var z := -12.0
+	var z := -24.0
 	var cluster_idx := 0
 
 	while z >= z_end:
@@ -606,52 +616,59 @@ func _populate_level_scenery(parent: Node3D) -> void:
 		var cy := float(sp["y"])
 		var prog := float(sp["progress"])
 
-		# 1. Genuine fluted marble/obsidian Doric columns with torus base rings & beveled capitals
-		var col_mat := mat_obsidian if prog < 0.16 else mat_marble
-		var cap_mat := mat_bronze if prog < 0.16 else mat_marble_warm
-		var ring_mat := mat_bronze if prog < 0.16 else (mat_gold if prog > 0.55 else mat_marble_warm)
-		var col_h := lerpf(5.4, 7.2, prog)
-		for side_i in [-1, 1]:
-			var offset_x := float(side_i) * (safe_margin + 0.6 + float(absi(cluster_idx + side_i) % 2) * 0.5)
-			var col_wx := cx + offset_x
-			var col_wy := sample_surface_y(col_wx, z) - 0.35
-			var col_base := Vector3(col_wx, col_wy, z)
-			add_beveled_box(parent, col_base + Vector3(0.0, 0.05, 0.0), Vector3(1.50, 1.4, 1.50), cap_mat, Vector3.ZERO, 0.10, "marble")
-			add_torus(parent, col_base + Vector3(0.0, 0.78, 0.0), 0.52, 0.11, ring_mat, Vector3.ZERO, "metal" if prog > 0.55 else "marble")
-			add_fluted_column(parent, col_base + Vector3(0.0, 0.75 + col_h * 0.5, 0.0), 0.44, col_h, col_mat, 14, Vector3.ZERO, "marble")
-			add_torus(parent, col_base + Vector3(0.0, 0.68 + col_h, 0.0), 0.48, 0.09, mat_gold if prog > 0.55 else cap_mat, Vector3.ZERO, "metal" if prog > 0.55 else "marble")
-			add_beveled_box(parent, col_base + Vector3(0.0, 0.90 + col_h, 0.0), Vector3(1.30, 0.36, 1.30), mat_gold if prog > 0.65 else cap_mat, Vector3.ZERO, 0.07, "marble")
+		var in_void_scenery := false
+		for vg in _void_gaps:
+			if z <= float(vg["z_start"]) + 3.5 and z >= float(vg["z_end"]) - 3.5:
+				in_void_scenery = true
+				break
 
-		# 2. Glowing bronze fire braziers with fiery orange crystals every 2 clusters (grounded at exact Z)
-		if cluster_idx % 2 == 0:
-			var b_side := 1.0 if (cluster_idx % 4 == 0) else -1.0
-			var bx := cx + b_side * (safe_margin + 0.1)
-			var bz := z + 5.5
-			var by := sample_surface_y(bx, bz) - 0.14
-			_add_olympic_brazier(parent, Vector3(bx, by, bz), mat_bronze, mat_gold, mat_fire_outer, 0.92, mat_fire_core)
-
-		# 3. Sculpted terracotta amphora urn clusters tucked outside the curbs (each grounded individually)
-		if prog < 0.78 and cluster_idx % 2 == 1:
-			var a_side := -1.0 if (cluster_idx % 4 == 1) else 1.0
-			var ax1 := cx + a_side * (safe_margin + 0.4)
-			var az1 := z - 2.6
-			var ax2 := ax1 + a_side * 0.95
-			var az2 := z - 3.6
-			_add_amphora(parent, Vector3(ax1, sample_surface_y(ax1, az1) - 0.08, az1), mat_terracotta, mat_bronze, 1.0)
-			_add_amphora(parent, Vector3(ax2, sample_surface_y(ax2, az2) - 0.08, az2), mat_terracotta, mat_bronze, 0.78)
-
-		# 4. Mediterranean scalloped cypress & sculpted olive trees flanking the olive-stone slopes (0.14..0.76)
-		if prog >= 0.14 and prog <= 0.76:
+		if not in_void_scenery:
+			# 1. Genuine fluted marble/obsidian Doric columns with torus base rings & beveled capitals
+			var col_mat := mat_obsidian if prog < 0.16 else mat_marble
+			var cap_mat := mat_bronze if prog < 0.16 else mat_marble_warm
+			var ring_mat := mat_bronze if prog < 0.16 else (mat_gold if prog > 0.55 else mat_marble_warm)
+			var col_h := lerpf(5.4, 7.2, prog)
 			for side_i in [-1, 1]:
-				if absi(cluster_idx + side_i) % 2 == 0:
-					var tree_x := cx + float(side_i) * (safe_margin + 4.8 + float(cluster_idx % 3) * 2.2)
-					var tree_z := z + float(side_i) * 3.5
-					var tree_y := sample_surface_y(tree_x, tree_z) - 0.45
-					if (cluster_idx + (1 if side_i > 0 else 0)) % 3 == 0:
-						_add_olive_tree(parent, Vector3(tree_x, tree_y, tree_z), 0.95 + float(cluster_idx % 3) * 0.15, mat_trunk, mat_olive_leaf, mat_olive_silver, cluster_idx)
-					else:
-						var tree_h := 7.2 + float(absi(cluster_idx * 3 + side_i) % 4) * 1.4
-						_add_cypress_tree(parent, Vector3(tree_x, tree_y, tree_z), tree_h, mat_trunk, mat_cypress_dark, mat_cypress_mid)
+				var offset_x := float(side_i) * (safe_margin + 0.6 + float(absi(cluster_idx + side_i) % 2) * 0.5)
+				var col_wx := cx + offset_x
+				var col_wy := sample_surface_y(col_wx, z) - 0.35
+				var col_base := Vector3(col_wx, col_wy, z)
+				add_beveled_box(parent, col_base + Vector3(0.0, 0.05, 0.0), Vector3(1.50, 1.4, 1.50), cap_mat, Vector3.ZERO, 0.10, "marble")
+				add_torus(parent, col_base + Vector3(0.0, 0.78, 0.0), 0.52, 0.11, ring_mat, Vector3.ZERO, "metal" if prog > 0.55 else "marble")
+				add_fluted_column(parent, col_base + Vector3(0.0, 0.75 + col_h * 0.5, 0.0), 0.44, col_h, col_mat, 14, Vector3.ZERO, "marble")
+				add_torus(parent, col_base + Vector3(0.0, 0.68 + col_h, 0.0), 0.48, 0.09, mat_gold if prog > 0.55 else cap_mat, Vector3.ZERO, "metal" if prog > 0.55 else "marble")
+				add_beveled_box(parent, col_base + Vector3(0.0, 0.90 + col_h, 0.0), Vector3(1.30, 0.36, 1.30), mat_gold if prog > 0.65 else cap_mat, Vector3.ZERO, 0.07, "marble")
+
+			# 2. Glowing bronze fire braziers with fiery orange crystals every 2 clusters (grounded at exact Z)
+			if cluster_idx % 2 == 0:
+				var b_side := 1.0 if (cluster_idx % 4 == 0) else -1.0
+				var bx := cx + b_side * (safe_margin + 0.1)
+				var bz := z + 5.5
+				var by := sample_surface_y(bx, bz) - 0.14
+				_add_olympic_brazier(parent, Vector3(bx, by, bz), mat_bronze, mat_gold, mat_fire_outer, 0.92, mat_fire_core)
+
+			# 3. Sculpted terracotta amphora urn clusters tucked outside the curbs (each grounded individually)
+			if prog < 0.78 and cluster_idx % 2 == 1:
+				var a_side := -1.0 if (cluster_idx % 4 == 1) else 1.0
+				var ax1 := cx + a_side * (safe_margin + 0.4)
+				var az1 := z - 2.6
+				var ax2 := ax1 + a_side * 0.95
+				var az2 := z - 3.6
+				_add_amphora(parent, Vector3(ax1, sample_surface_y(ax1, az1) - 0.08, az1), mat_terracotta, mat_bronze, 1.0)
+				_add_amphora(parent, Vector3(ax2, sample_surface_y(ax2, az2) - 0.08, az2), mat_terracotta, mat_bronze, 0.78)
+
+			# 4. Mediterranean scalloped cypress & sculpted olive trees flanking the olive-stone slopes (0.14..0.76)
+			if prog >= 0.14 and prog <= 0.76:
+				for side_i in [-1, 1]:
+					if absi(cluster_idx + side_i) % 2 == 0:
+						var tree_x := cx + float(side_i) * (safe_margin + 4.8 + float(cluster_idx % 3) * 2.2)
+						var tree_z := z + float(side_i) * 3.5
+						var tree_y := sample_surface_y(tree_x, tree_z) - 0.45
+						if (cluster_idx + (1 if side_i > 0 else 0)) % 3 == 0:
+							_add_olive_tree(parent, Vector3(tree_x, tree_y, tree_z), 0.95 + float(cluster_idx % 3) * 0.15, mat_trunk, mat_olive_leaf, mat_olive_silver, cluster_idx)
+						else:
+							var tree_h := 7.2 + float(absi(cluster_idx * 3 + side_i) % 4) * 1.4
+							_add_cypress_tree(parent, Vector3(tree_x, tree_y, tree_z), tree_h, mat_trunk, mat_cypress_dark, mat_cypress_mid)
 
 		# 5. Floating white & golden-hour cumulus cloud banks flanking the upper half of the climb
 		if prog >= 0.46:
@@ -687,40 +704,34 @@ func _populate_level_scenery(parent: Node3D) -> void:
 	_build_summit_zeus_arch(parent, _summit_pos, mat_marble, mat_marble_warm, mat_gold, mat_bronze, mat_fire_outer, mat_fire_core, mat_lightning, mat_cloud_gold)
 
 
-func _nudge_z_outside_chasms(raw_z: float, pad: float = 6.0) -> float:
+func _nudge_z_outside_chasms(z: float, margin: float = 6.0) -> float:
+	var cand := nudge_z_clear_of_chasms(z, margin)
 	var z_min := Z_START - 0.945 * total_length
-	var z_max := Z_START - 0.045 * total_length
-	var res := clampf(raw_z, z_min, z_max)
-	for _pass in range(4):
-		var shifted := false
-		for ch in _planned_chasms:
-			var lo := float(ch["z_end"]) - pad
-			var hi := float(ch["z_start"]) + pad
-			if res >= lo and res <= hi:
-				var dist_lo := absf(res - lo)
-				var dist_hi := absf(hi - res)
-				res = (hi + 1.5) if (dist_hi <= dist_lo) else (lo - 1.5)
-				res = clampf(res, z_min, z_max)
-				shifted = true
-				break
-		if not shifted:
-			break
-	return res
+	var z_max := Z_START - 20.0
+	cand = clampf(cand, z_min, z_max)
+	# Also keep obstacles/enemies cleanly off sheer cliff faces & elevator/spring terraces!
+	for cs in _cliff_steps:
+		var c_z := Z_START - float(cs["t"]) * total_length
+		var lo := c_z - 9.0
+		var hi := c_z + 9.0
+		if cand >= lo and cand <= hi:
+			cand = (hi + 1.0) if (absf(hi - cand) <= absf(cand - lo) and hi + 1.0 <= z_max) else maxf(z_min, lo - 1.0)
+	return cand
 
 
-func _populate_level_hazards(_parent: Node3D) -> void:
+func _populate_level_hazards(parent: Node3D) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4501
 	var max_x := maxf(1.5, path_half_width - 1.3)
 	var z_min := Z_START - 0.94 * total_length
-	var z_max := Z_START - 0.045 * total_length
+	var z_max := Z_START - 20.0
 	var used_obs_zs: Array[float] = []
 	var upper_obs_anchors: Array[Vector2] = []
 
 	var place_spaced_obs_z := func(raw_z: float) -> float:
-		var candidate := clampf(raw_z, z_min, z_max)
+		var candidate := _nudge_z_outside_chasms(clampf(raw_z, z_min, z_max), 6.0)
 		for shift in [0.0, -6.8, 6.8, -13.6, 13.6, -20.4, 20.4, -27.2, 27.2]:
-			var test_z := clampf(candidate + shift, z_min, z_max)
+			var test_z := _nudge_z_outside_chasms(clampf(candidate + shift, z_min, z_max), 6.0)
 			var clear := true
 			for prev_z in used_obs_zs:
 				if absf(test_z - prev_z) < 6.4:
@@ -737,7 +748,7 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 	var barricade_specs: Array[Dictionary] = [
 		{"t": 0.09, "pill_ox": 0.0, "h": 3.8, "w_mult": 1.82, "sign": "OLD AGE = SMALL LEG!\nPOP AN ED PILL TO SMASH & VAULT!"},
 		{"t": 0.43, "pill_ox": -1.2, "h": 4.0, "w_mult": 1.85, "sign": "MARBLE TEMPLE BARRICADE!\nDOSE UP & SHATTER ZEUS'S WALL!"},
-		{"t": 0.78, "pill_ox": 1.2, "h": 4.2, "w_mult": 1.88, "sign": "FINAL MARBLE SEAL!\nED PILL POWER THROUGH!"},
+		{"t": 0.775, "pill_ox": 1.2, "h": 4.2, "w_mult": 1.88, "sign": "FINAL MARBLE SEAL!\nED PILL POWER THROUGH!"},
 	]
 	var marble_wall_col := Color(0.92, 0.89, 0.82)
 	var gold_crack_col := Color(1.0, 0.82, 0.24)
@@ -787,9 +798,9 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 	)
 	_build_oracle_column_squeeze(_hazards_root, squeeze_center_z, used_obs_zs)
 
-	# C. Zeus Storm-Updraft Geysers for epic high-altitude vaults (t = 0.64, 0.73, 0.89)
-	var updraft_ts: Array[float] = [0.64, 0.73, 0.89]
-	var updraft_sign_z := _nudge_z_outside_chasms(Z_START - 0.62 * total_length, 6.0)
+	# C. Zeus Storm-Updraft Geysers for epic high-altitude vaults (t = 0.47, 0.66, 0.92)
+	var updraft_ts: Array[float] = [0.47, 0.66, 0.92]
+	var updraft_sign_z := _nudge_z_outside_chasms(Z_START - 0.455 * total_length, 6.0)
 	var usp := sample_spine(updraft_sign_z)
 	var ux_sign := float(usp["x"]) + (float(usp["half_width"]) - 0.8)
 	spawn_sign(
@@ -799,9 +810,9 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 		-22.0
 	)
 	# Bonus ED Pill right before the final summit storm-vault push
-	spawn_ed_pill(_nudge_z_outside_chasms(Z_START - 0.875 * total_length, 6.0), 0.0, 1.80, 18.0)
+	spawn_ed_pill(_nudge_z_outside_chasms(Z_START - 0.87 * total_length, 6.0), 0.0, 1.80, 18.0)
 	for u_idx in range(updraft_ts.size()):
-		var uz := Z_START - updraft_ts[u_idx] * total_length
+		var uz := _nudge_z_outside_chasms(Z_START - updraft_ts[u_idx] * total_length, 6.0)
 		used_obs_zs.append(uz)
 		var u_ox := 0.0 if (u_idx == 2) else (1.1 if (u_idx % 2 == 0) else -1.1)
 		spawn_themed_obstacle(uz, u_ox, _create_zeus_updraft_visual(u_idx), {
@@ -815,7 +826,7 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 	# 1. 18 Bronze Harpies (custom winged biters that swoop, latch & spray red liquid)
 	var harpy_ts: Array[float] = progressive_ts(18, 0.05, 0.94, 1.65, 4101)
 	for i in range(harpy_ts.size()):
-		var hz := clampf(Z_START - harpy_ts[i] * total_length, z_min, z_max)
+		var hz := _nudge_z_outside_chasms(Z_START - harpy_ts[i] * total_length, 6.0)
 		var side: float = -1.0 if (i % 2 == 0) else 1.0
 		var x_off: float = side * rng.randf_range(0.28, 1.0) * max_x
 		spawn_themed_biter(hz, x_off, _create_bronze_harpy_visual(i), {
@@ -831,7 +842,7 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 	# 2. 9 Marble Minotaur Guardians (towering white-marble & bronze-horned patrollers)
 	var mino_ts: Array[float] = progressive_ts(9, 0.16, 0.94, 1.85, 4201)
 	for i in range(mino_ts.size()):
-		var mz := clampf(Z_START - mino_ts[i] * total_length, z_min, z_max)
+		var mz := _nudge_z_outside_chasms(Z_START - mino_ts[i] * total_length, 6.0)
 		var side: float = 1.0 if (i % 2 == 0) else -1.0
 		var x_off: float = side * rng.randf_range(0.18, 0.68) * max_x
 		spawn_themed_patrol(mz, x_off, _create_minotaur_visual(i), {
@@ -878,7 +889,7 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 		var anchor_idx := int((float(p_idx) + 0.5) * float(upper_obs_anchors.size()) / float(pair_count))
 		var anchor: Vector2 = upper_obs_anchors[clampi(anchor_idx, 0, upper_obs_anchors.size() - 1)]
 		var flank_side: float = (-signf(anchor.y) if absf(anchor.y) > 0.8 else (1.0 if p_idx % 2 == 0 else -1.0))
-		var bz := clampf(anchor.x + 3.4, z_min, z_max)
+		var bz := _nudge_z_outside_chasms(anchor.x + 3.4, 6.0)
 		var bx := flank_side * rng.randf_range(0.45, 0.95) * max_x
 		spawn_themed_biter(bz, bx, _create_bronze_harpy_visual(100 + p_idx), {
 			"name": "Bronze Harpy",
@@ -889,6 +900,246 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 			"tug_force": 38.0,
 			"cooldown": 2.5,
 		})
+
+	_build_olympus_platformer_challenges(parent)
+
+
+func _build_olympus_platformer_challenges(parent: Node3D) -> void:
+	## All 7 Act III (Old-Early) Mount Olympus platformer set-pieces built directly
+	## into 2 REAL sheer vertical cliff steps (t=0.22, t=0.63) and 4 TRUE carved void
+	## gaps (t=0.365..0.3935, 0.530..0.5567, 0.710..0.7385, 0.795..0.8235) plus an
+	## overhead swinging Zeus pendulum on a grounded marble gantry (t=0.89).
+	var place_plat_sign := func(z_pos: float, side: float, text: String) -> void:
+		var sp := sample_spine(z_pos)
+		var hw := float(sp["half_width"])
+		var sx := float(sp["x"]) + side * (hw - 1.05)
+		spawn_sign(parent, Vector3(sx, sample_surface_y(sx, z_pos), z_pos), text, -side * 18.0)
+
+	# -------------------------------------------------------------------------
+	# 1. SHEER CLIFF STEP 1 (t = 0.22, +6.5m) — Marble Temple Vertical Elevator!
+	# -------------------------------------------------------------------------
+	var cs1_z := Z_START - 0.22 * total_length
+	var cs1_bot_z := cs1_z + 4.4
+	var cs1_top_z := cs1_z - 4.4
+	var cs1_bot_sp := sample_spine(cs1_bot_z)
+	var cs1_top_sp := sample_spine(cs1_top_z)
+	var cs1_x := float(cs1_bot_sp["x"])
+	var cs1_bot_y := float(cs1_bot_sp["y"])
+	var cs1_top_y := float(cs1_top_sp["y"])
+	var cs1_travel := maxf(5.2, (cs1_top_y - cs1_bot_y) + 0.35)
+	var elev_deck_size := Vector3(5.4, 0.55, 4.8)
+	place_plat_sign.call(cs1_bot_z + 4.5, -1.0, "SHEER MARBLE CLIFF!\nRIDE THE TEMPLE ELEVATOR UP!")
+
+	register_moving_platform(MovingPlatformKit.spawn_elevator(
+		_hazards_root,
+		Vector3(cs1_x, cs1_bot_y + 0.30, cs1_bot_z - 0.6),
+		cs1_travel,
+		elev_deck_size,
+		PlatformThemeFactory.make_deck_visual("olympus", elev_deck_size),
+		{
+			"name": "OlympusMarbleElevator",
+			"speed": 2.0,
+			"pause_sec": 1.0,
+		}
+	))
+
+	# -------------------------------------------------------------------------
+	# 2. VOID GAP 1 (t = 0.365..0.3935, ~16.5m) — 2-Deck Opposite-Phase Marble-Cloud Shuttles!
+	# -------------------------------------------------------------------------
+	var vg1_z_start := Z_START - 0.365 * total_length
+	var vg1_z_end := Z_START - 0.3935 * total_length
+	var vg1_y_start := float(sample_spine(vg1_z_start + 1.5)["y"])
+	var vg1_y_end := float(sample_spine(vg1_z_end - 1.5)["y"])
+	var shut_size := Vector3(5.4, 0.55, 4.8)
+	place_plat_sign.call(vg1_z_start + 5.2, 1.0, "SACRED CHASM!\nHOP THE OPPOSITE-PHASE MARBLE-CLOUD SHUTTLES!")
+
+	var shut1_z := lerpf(vg1_z_start, vg1_z_end, 0.32)
+	var shut1_sp := sample_spine(shut1_z)
+	register_moving_platform(MovingPlatformKit.spawn_shuttle(
+		_hazards_root,
+		Vector3(float(shut1_sp["x"]), lerpf(vg1_y_start, vg1_y_end, 0.32) + 0.12, shut1_z),
+		2.8,
+		shut_size,
+		PlatformThemeFactory.make_deck_visual("olympus", shut_size),
+		{
+			"name": "OlympusCloudShuttle_1",
+			"speed": 1.55,
+			"pause_sec": 0.80,
+			"phase": 0.0,
+		}
+	))
+
+	var shut2_z := lerpf(vg1_z_start, vg1_z_end, 0.68)
+	var shut2_sp := sample_spine(shut2_z)
+	register_moving_platform(MovingPlatformKit.spawn_shuttle(
+		_hazards_root,
+		Vector3(float(shut2_sp["x"]), lerpf(vg1_y_start, vg1_y_end, 0.68) + 0.12, shut2_z),
+		2.8,
+		shut_size,
+		PlatformThemeFactory.make_deck_visual("olympus", shut_size),
+		{
+			"name": "OlympusCloudShuttle_2",
+			"speed": 1.55,
+			"pause_sec": 0.80,
+			"phase": 4.41,
+		}
+	))
+
+	# -------------------------------------------------------------------------
+	# 3. VOID GAP 2 (t = 0.530..0.5567, ~15.5m) — Horizontal Golden Zodiac Carousel Orbiter!
+	# -------------------------------------------------------------------------
+	var vg2_z_start := Z_START - 0.530 * total_length
+	var vg2_z_end := Z_START - 0.5567 * total_length
+	var vg2_mid_z := (vg2_z_start + vg2_z_end) * 0.5
+	var vg2_y_start := float(sample_spine(vg2_z_start + 1.5)["y"])
+	var vg2_y_end := float(sample_spine(vg2_z_end - 1.5)["y"])
+	var vg2_mid_sp := sample_spine(vg2_mid_z)
+	var carousel_deck := Vector3(4.6, 0.55, 4.6)
+	place_plat_sign.call(vg2_z_start + 5.0, -1.0, "ZODIAC CLOUD ABYSS!\nRIDE THE GOLDEN CAROUSEL ACROSS!")
+
+	register_moving_platform(MovingPlatformKit.spawn_orbiter(
+		_hazards_root,
+		Vector3(float(vg2_mid_sp["x"]), (vg2_y_start + vg2_y_end) * 0.5 + 0.12, vg2_mid_z),
+		5.4,
+		4,
+		carousel_deck,
+		func() -> Node3D: return PlatformThemeFactory.make_deck_visual("olympus", carousel_deck),
+		{
+			"name": "OlympusZodiacCarousel",
+			"vertical_wheel": false,
+			"speed": 0.72,
+			"individual_spin_speed": 0.50,
+		}
+	))
+
+	# -------------------------------------------------------------------------
+	# 4. SHEER CLIFF STEP 2 (t = 0.63, +6.6m) — Twin Lightning-Temple Spring-Pads!
+	# -------------------------------------------------------------------------
+	var cs2_z := Z_START - 0.63 * total_length
+	var cs2_bot_z := cs2_z + 4.4
+	var cs2_bot_sp := sample_spine(cs2_bot_z)
+	var cs2_x := float(cs2_bot_sp["x"])
+	var cs2_bot_y := float(cs2_bot_sp["y"])
+	place_plat_sign.call(cs2_bot_z + 4.6, 1.0, "LIGHTNING TEMPLE LEDGE!\nSTEP ON A SPRING-PAD TO VAULT UP!")
+
+	for s_i in range(2):
+		var sx := cs2_x + (-2.0 if s_i == 0 else 2.0)
+		register_moving_platform(MovingPlatformKit.spawn_spring_pad(
+			_hazards_root,
+			Vector3(sx, cs2_bot_y + 0.24, cs2_bot_z - 0.6),
+			2.2,
+			Vector3(0.0, 22.0, -11.5),
+			PlatformThemeFactory.make_spring_pad_visual("olympus", 2.2),
+			{
+				"name": "OlympusLightningSpringPad_%d" % (s_i + 1),
+				"callout": "ZEUS SPRING LAUNCH!",
+				"cooldown": 0.55,
+			}
+		))
+
+	# -------------------------------------------------------------------------
+	# 5. VOID GAP 3 (t = 0.710..0.7385, ~16.5m) — 2 Living Pegasus NPC-Carried Platforms!
+	# -------------------------------------------------------------------------
+	var vg3_z_start := Z_START - 0.710 * total_length
+	var vg3_z_end := Z_START - 0.7385 * total_length
+	var vg3_y_start := float(sample_spine(vg3_z_start + 1.5)["y"])
+	var vg3_y_end := float(sample_spine(vg3_z_end - 1.5)["y"])
+	var peg_deck := Vector3(5.4, 0.55, 4.8)
+	place_plat_sign.call(vg3_z_start + 5.2, -1.0, "PEGASUS SKY CHASM!\nRIDE THE WINGED STEEDS ACROSS!")
+
+	for c_i in range(2):
+		var frac := 0.32 if c_i == 0 else 0.68
+		var cz := lerpf(vg3_z_start, vg3_z_end, frac)
+		var csp := sample_spine(cz)
+		register_moving_platform(MovingPlatformKit.spawn_npc_carrier(
+			_hazards_root,
+			Vector3(float(csp["x"]), lerpf(vg3_y_start, vg3_y_end, frac) + 0.12, cz),
+			2.8,
+			peg_deck,
+			PlatformThemeFactory.make_npc_carrier_visual("olympus", peg_deck),
+			{
+				"name": "OlympusPegasusCarrier_%d" % (c_i + 1),
+				"speed": 1.50,
+				"pause_sec": 0.78,
+				"phase": 0.0 if c_i == 0 else 4.5,
+				"bob_height": 0.16,
+				"bob_freq": 4.2,
+			}
+		))
+
+	# -------------------------------------------------------------------------
+	# 6. VOID GAP 4 (t = 0.795..0.8235, ~16.5m) — 4-Block Olympian Rhythm Phase-Block Bridge!
+	# -------------------------------------------------------------------------
+	var vg4_z_start := Z_START - 0.795 * total_length
+	var vg4_z_end := Z_START - 0.8235 * total_length
+	var vg4_y_start := float(sample_spine(vg4_z_start + 1.5)["y"])
+	var vg4_y_end := float(sample_spine(vg4_z_end - 1.5)["y"])
+	var phase_size := Vector3(5.0, 0.55, 4.4)
+	var phase_fracs: Array[float] = [0.20, 0.40, 0.60, 0.80]
+	var phase_x_offs: Array[float] = [-0.9, 0.9, -0.9, 0.9]
+	place_plat_sign.call(vg4_z_start + 5.2, 1.0, "OLYMPIAN RHYTHM BRIDGE!\nHOP TO THE BEAT — ALTERNATING BLOCKS!")
+
+	for p_idx in range(phase_fracs.size()):
+		var frac := phase_fracs[p_idx]
+		var pz := lerpf(vg4_z_start, vg4_z_end, frac)
+		var psp := sample_spine(pz)
+		var px := float(psp["x"]) + phase_x_offs[p_idx]
+		var py := lerpf(vg4_y_start, vg4_y_end, frac) + 0.12
+		var group_idx := p_idx % 2
+		var accent := Color(0.28, 0.88, 1.0) if group_idx == 0 else Color(1.0, 0.78, 0.22)
+		register_moving_platform(MovingPlatformKit.spawn_phase_block(
+			_hazards_root,
+			Vector3(px, py, pz),
+			phase_size,
+			PlatformThemeFactory.make_deck_visual("olympus", phase_size, accent),
+			{
+				"name": "OlympusPhaseBlock_%d" % (p_idx + 1),
+				"group_idx": group_idx,
+				"beat_period": 2.5,
+				"warn_window": 0.55,
+			}
+		))
+
+	# -------------------------------------------------------------------------
+	# 7. SOLID GROUND FINALE (t = 0.89) — Overhead Swinging Zeus Pendulum on Grounded Marble Gantry!
+	# -------------------------------------------------------------------------
+	var pend_z := _nudge_z_outside_chasms(Z_START - 0.89 * total_length, 6.0)
+	var pend_sp := sample_spine(pend_z)
+	var pend_x := float(pend_sp["x"])
+	var pend_y := float(pend_sp["y"])
+	var pend_arm := 6.0
+	var pend_bob_r := 1.15
+	var pivot_y := pend_y + pend_arm + 1.45
+	place_plat_sign.call(pend_z + 5.8, -1.0, "ZEUS ASTROLABE PENDULUM!\nTIME YOUR DASH UNDER THE GOLDEN SWING!")
+
+	# Grounded marble gantry framing the overhead pendulum pivot
+	var mat_gantry_marble := make_mat(Color(0.94, 0.91, 0.85), 0.52, 0.08)
+	var mat_gantry_gold := make_mat(Color(0.98, 0.82, 0.26), 0.22, 0.88, Color(0.98, 0.78, 0.20), 0.35)
+	var gantry_half_x := path_half_width + 1.6
+	for side_i in [-1, 1]:
+		var gx := pend_x + float(side_i) * gantry_half_x
+		var g_bot := sample_surface_y(gx, pend_z) - 1.4
+		var g_h := maxf(4.0, (pivot_y + 0.6) - g_bot)
+		add_beveled_box(_props_root, Vector3(gx, g_bot + 0.9, pend_z), Vector3(1.8, 1.8, 1.8), mat_gantry_marble, Vector3.ZERO, 0.12, "marble")
+		add_fluted_column(_props_root, Vector3(gx, g_bot + g_h * 0.5, pend_z), 0.56, g_h, mat_gantry_marble, 14, Vector3.ZERO, "marble")
+		add_torus(_props_root, Vector3(gx, pivot_y + 0.1, pend_z), 0.68, 0.12, mat_gantry_gold, Vector3.ZERO, "metal")
+	add_beveled_box(_props_root, Vector3(pend_x, pivot_y + 0.45, pend_z), Vector3(gantry_half_x * 2.0 + 2.2, 0.82, 1.35), mat_gantry_marble, Vector3.ZERO, 0.10, "marble")
+	add_beveled_box(_props_root, Vector3(pend_x, pivot_y + 0.94, pend_z), Vector3(gantry_half_x * 2.0 + 2.4, 0.24, 1.50), mat_gantry_gold, Vector3.ZERO, 0.05, "metal")
+
+	register_moving_platform(MovingPlatformKit.spawn_pendulum(
+		_hazards_root,
+		Vector3(pend_x, pivot_y, pend_z),
+		pend_arm,
+		pend_bob_r,
+		PlatformThemeFactory.make_pendulum_visual("olympus", pend_arm, pend_bob_r),
+		{
+			"name": "OlympusZeusPendulum",
+			"visual_at_pivot": true,
+			"max_angle_deg": 48.0,
+			"speed": 1.65,
+			"knock_speed": 13.5,
+		}
+	))
 
 
 func _build_oracle_column_squeeze(parent: Node3D, center_z: float, used_obs_zs: Array[float]) -> void:

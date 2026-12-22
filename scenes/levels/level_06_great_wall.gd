@@ -114,8 +114,18 @@ func _build_level() -> void:
 		"summit_title": "SKY DRAGON TEMPLE",
 		"summit_sign_text": "GRANDMASTER OF THE WALL!\n620m DRAGON CONQUERED!",
 		"summit_mascot_quote": "BOW TO THE NEW GRANDMASTER! EVEN SISYPHUS WOULD STUDY UNDER YOU!",
-		"boulder_ts": [0.23, 0.41, 0.59, 0.76, 0.91],
-		"slip_ts": [0.20, 0.38, 0.56, 0.74, 0.89],
+		"boulder_ts": [0.18, 0.47, 0.70, 0.92],
+		"slip_ts": [],
+		"void_gaps": [
+			{"t_start": 0.365, "t_end": 0.3916},
+			{"t_start": 0.540, "t_end": 0.5666},
+			{"t_start": 0.635, "t_end": 0.6568},
+			{"t_start": 0.785, "t_end": 0.8116},
+		],
+		"cliff_steps": [
+			{"t": 0.21, "height": 6.4},
+			{"t": 0.73, "height": 6.6},
+		],
 	})
 
 
@@ -516,7 +526,7 @@ func _populate_level_scenery(parent: Node3D) -> void:
 	# 2. Main 620m scenic climb clusters (~33 evenly spaced clusters)
 	var milestone_ts_check: Array[float] = [0.15, 0.32, 0.50, 0.68, 0.85]
 	var cluster_idx: int = 0
-	var z_cur: float = -12.0
+	var z_cur: float = -24.0
 	var z_end: float = -total_length + 10.0
 
 	while z_cur >= z_end:
@@ -532,26 +542,33 @@ func _populate_level_scenery(parent: Node3D) -> void:
 				near_milestone = true
 				break
 
+		var in_void_scenery := false
+		for vg in _void_gaps:
+			if z_cur <= float(vg["z_start"]) + 3.5 and z_cur >= float(vg["z_end"]) - 3.5:
+				in_void_scenery = true
+				break
+
 		# A. Beveled ashlar crenelated stone parapet battlements along BOTH road edges (grounded via sample_surface_y!)
-		var wall_offset := path_half_width + 2.45
-		for side_i in [-1, 1]:
-			var wx := cx + float(side_i) * wall_offset
-			var wall_gy := sample_surface_y(wx, z_cur)
-			var wall_bot := minf(cy - 1.85, wall_gy - 1.5)
-			var wall_top := cy + 0.75
-			# Sloped beveled ashlar parapet wall anchored deep into the mountain shoulder
-			add_beveled_box(parent, Vector3(wx, (wall_bot + wall_top) * 0.5, z_cur), Vector3(1.18, wall_top - wall_bot, 17.6), stone_wall, Vector3(slope_deg, 0.0, 0.0), 0.10, "stone")
-			add_beveled_box(parent, Vector3(wx, cy + 0.80, z_cur), Vector3(1.34, 0.26, 17.7), stone_cap, Vector3(slope_deg, 0.0, 0.0), 0.06, "stone")
-			# Beveled ashlar merlons along the battlement top
-			for m_off: float in [-6.0, -2.0, 2.0, 6.0]:
-				var mz := z_cur + m_off
-				var msp := sample_spine(mz)
-				var mx := float(msp["x"]) + float(side_i) * wall_offset
-				var my := float(msp["y"]) + 1.24
-				add_beveled_box(parent, Vector3(mx, my, mz), Vector3(1.12, 0.74, 1.85), stone_wall, Vector3.ZERO, 0.09, "stone")
+		if not in_void_scenery:
+			var wall_offset := path_half_width + 2.45
+			for side_i in [-1, 1]:
+				var wx := cx + float(side_i) * wall_offset
+				var wall_gy := sample_surface_y(wx, z_cur)
+				var wall_bot := minf(cy - 1.85, wall_gy - 1.5)
+				var wall_top := cy + 0.75
+				# Sloped beveled ashlar parapet wall anchored deep into the mountain shoulder
+				add_beveled_box(parent, Vector3(wx, (wall_bot + wall_top) * 0.5, z_cur), Vector3(1.18, wall_top - wall_bot, 17.6), stone_wall, Vector3(slope_deg, 0.0, 0.0), 0.10, "stone")
+				add_beveled_box(parent, Vector3(wx, cy + 0.80, z_cur), Vector3(1.34, 0.26, 17.7), stone_cap, Vector3(slope_deg, 0.0, 0.0), 0.06, "stone")
+				# Beveled ashlar merlons along the battlement top
+				for m_off: float in [-6.0, -2.0, 2.0, 6.0]:
+					var mz := z_cur + m_off
+					var msp := sample_spine(mz)
+					var mx := float(msp["x"]) + float(side_i) * wall_offset
+					var my := float(msp["y"]) + 1.24
+					add_beveled_box(parent, Vector3(mx, my, mz), Vector3(1.12, 0.74, 1.85), stone_wall, Vector3.ZERO, 0.09, "stone")
 
 		# B. Ornate ribbed red hanging lanterns on fluted timber posts & curved brackets (grounded via sample_surface_y!)
-		if not near_milestone:
+		if not near_milestone and not in_void_scenery:
 			var lantern_sides: Array = [-1, 1] if (cluster_idx % 2 == 0) else [1 if (cluster_idx % 4 == 1) else -1]
 			for side_i in lantern_sides:
 				var s_f := float(side_i)
@@ -567,26 +584,27 @@ func _populate_level_scenery(parent: Node3D) -> void:
 				_add_imperial_lantern(parent, Vector3(lan_x, cy + 3.66, z_cur), 0.32, lantern_glow, gold_trim)
 
 		# C. Windswept mountain pines clinging to the jade ridges on both sides (grounded via sample_surface_y!)
-		for side_i in [-1, 1]:
-			var s_f := float(side_i)
-			var seed_v := float(cluster_idx * 7 + (11 if side_i > 0 else 3))
-			var pine_dist := path_half_width + 6.8 + fmod(absf(sin(seed_v) * 19.0), 10.5)
-			var pine_x := cx + s_f * pine_dist
-			var pine_z := z_cur + s_f * 3.2
-			var pine_y := sample_surface_y(pine_x, pine_z) - 0.35
-			var pine_scale := 0.85 + fmod(absf(cos(seed_v * 1.7)), 0.75)
-			var lean_deg := s_f * (8.0 + fmod(seed_v * 3.1, 11.0))
-			_add_mountain_pine(parent, Vector3(pine_x, pine_y, pine_z), pine_scale, lean_deg, pine_trunk, pine_foliage_a, pine_foliage_b)
+		if not in_void_scenery:
+			for side_i in [-1, 1]:
+				var s_f := float(side_i)
+				var seed_v := float(cluster_idx * 7 + (11 if side_i > 0 else 3))
+				var pine_dist := path_half_width + 6.8 + fmod(absf(sin(seed_v) * 19.0), 10.5)
+				var pine_x := cx + s_f * pine_dist
+				var pine_z := z_cur + s_f * 3.2
+				var pine_y := sample_surface_y(pine_x, pine_z) - 0.35
+				var pine_scale := 0.85 + fmod(absf(cos(seed_v * 1.7)), 0.75)
+				var lean_deg := s_f * (8.0 + fmod(seed_v * 3.1, 11.0))
+				_add_mountain_pine(parent, Vector3(pine_x, pine_y, pine_z), pine_scale, lean_deg, pine_trunk, pine_foliage_a, pine_foliage_b)
 
 		# D. Terraced pagoda guard-towers perched on alternating flanks (grounded via sample_surface_y!)
-		if not near_milestone and cluster_idx % 3 == 1:
+		if not near_milestone and not in_void_scenery and cluster_idx % 3 == 1:
 			var tower_side := 1.0 if (cluster_idx % 6 < 3) else -1.0
 			var gt_x := cx + tower_side * (path_half_width + 12.0)
 			var gt_y := sample_surface_y(gt_x, z_cur) - 0.5
 			_add_flanking_pagoda_tower(parent, Vector3(gt_x, gt_y, z_cur), stone_wall, crimson_wood, roof_jade, gold_trim, lantern_glow)
 
 		# E. Overhead ceremonial crimson paifang arches between milestones (clearance >= 7.8m!)
-		if not near_milestone and cluster_idx > 1 and cluster_idx % 6 == 0:
+		if not near_milestone and not in_void_scenery and cluster_idx > 1 and cluster_idx % 6 == 0:
 			_add_ceremonial_paifang(parent, Vector3(cx, cy, z_cur), stone_cap, crimson_wood, roof_jade, gold_trim, lantern_glow)
 
 		# F. Soaring misty karst mountain peaks rising dramatically from the valleys
@@ -825,8 +843,8 @@ func _build_summit_jade_temple(
 
 func _resolve_spaced_z(target_z: float, placed_zs: Array[float], min_gap: float) -> float:
 	var z_min := Z_START - 0.945 * total_length
-	var z_max := Z_START - 0.045 * total_length
-	var cand := clampf(target_z, z_min, z_max)
+	var z_max := Z_START - 20.0
+	var cand := _nudge_z_outside_chasms(clampf(target_z, z_min, z_max), 6.0)
 	for step in range(28):
 		var ok := true
 		for ez in placed_zs:
@@ -837,11 +855,11 @@ func _resolve_spaced_z(target_z: float, placed_zs: Array[float], min_gap: float)
 			return cand
 		var dir := 1.0 if (step % 2 == 0) else -1.0
 		var mag := float((step >> 1) + 1) * 2.2
-		cand = clampf(target_z + dir * mag, z_min, z_max)
+		cand = _nudge_z_outside_chasms(clampf(target_z + dir * mag, z_min, z_max), 6.0)
 	return cand
 
 
-func _populate_level_hazards(_parent: Node3D) -> void:
+func _populate_level_hazards(parent: Node3D) -> void:
 	# Shared materials for Great Wall monsters & imperial obstacles
 	var jade_mat := make_mat(Color(0.14, 0.62, 0.40), 0.34, 0.16, Color(0.10, 0.45, 0.28), 0.25)
 	var amber_eye_mat := make_mat(Color(1.0, 0.72, 0.12), 0.20, 0.0, Color(1.0, 0.66, 0.08), 2.4)
@@ -858,13 +876,14 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 6006
 
-	# 0. Fortress rampart set pieces: 2 Cracked Fortress Gates (+ ED Pills), Battlement Squeeze (+ Wank It), & Upper Gauntlet
+	# 0. Fortress rampart set pieces + Adult-Early carved void/cliff platformer challenges!
 	_build_fortress_set_pieces(stone_mat, crimson_mat, gold_mat, jade_mat, clay_mat, armor_mat, bronze_mat, wood_dark_mat)
+	_build_great_wall_platformer_challenges(parent)
 
 	# 1. 18 Jade Foo-Pups (biters progressively denser toward the summit)
 	var foo_ts := progressive_ts(18, 0.05, 0.94, 1.65, 6011)
 	for i in range(foo_ts.size()):
-		var tz := Z_START - foo_ts[i] * total_length
+		var tz := _nudge_z_outside_chasms(Z_START - foo_ts[i] * total_length, 6.0)
 		var side := -1.0 if (i % 2 == 0) else 1.0
 		var x_off := side * rng.randf_range(x_max * 0.35, x_max)
 		spawn_themed_biter(tz, x_off, _create_jade_foo_pup_visual(jade_mat, gold_mat, amber_eye_mat), {
@@ -881,7 +900,7 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 	# 2. 9 Terracotta Warrior Guards (patrols progressively denser toward the summit)
 	var warrior_ts := progressive_ts(9, 0.16, 0.94, 1.85, 6022)
 	for i in range(warrior_ts.size()):
-		var tz := Z_START - warrior_ts[i] * total_length
+		var tz := _nudge_z_outside_chasms(Z_START - warrior_ts[i] * total_length, 6.0)
 		var side := 1.0 if (i % 2 == 0) else -1.0
 		var x_off := side * rng.randf_range(x_max * 0.25, x_max * 0.85)
 		spawn_themed_patrol(tz, x_off, _create_terracotta_warrior_visual(clay_mat, armor_mat, crimson_mat, bronze_mat, wood_dark_mat), {
@@ -935,7 +954,7 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 		if idx % 3 != 0 or guard_count >= 4:
 			continue
 		var anchor: Dictionary = upper_obstacle_anchors[idx]
-		var gz := float(anchor["z"]) + (2.6 if (guard_count % 2 == 0) else -2.6)
+		var gz := _nudge_z_outside_chasms(float(anchor["z"]) + (2.6 if (guard_count % 2 == 0) else -2.6), 6.0)
 		var gx := -signf(float(anchor["x"]) if absf(float(anchor["x"])) > 0.1 else 1.0) * rng.randf_range(x_max * 0.55, x_max)
 		spawn_themed_biter(gz, gx, _create_jade_foo_pup_visual(jade_mat, gold_mat, amber_eye_mat), {
 			"name": "Jade Foo-Pup",
@@ -1038,28 +1057,257 @@ func _create_war_drum_crosser_visual(
 
 
 func _nudge_z_outside_chasms(z: float, margin: float = 6.0) -> float:
+	var cand := nudge_z_clear_of_chasms(z, margin)
 	var z_min := Z_START - 0.945 * total_length
-	var z_max := Z_START - 0.035 * total_length
-	var cand := clampf(z, z_min, z_max)
-	for _pass in range(4):
-		var nudged := false
-		for ch in _planned_chasms:
-			var lo := float(ch["z_end"]) - margin
-			var hi := float(ch["z_start"]) + margin
-			if cand >= lo and cand <= hi:
-				var dist_lo := absf(cand - lo)
-				var dist_hi := absf(hi - cand)
-				if dist_hi <= dist_lo and hi + 0.5 <= z_max:
-					cand = hi + 0.5
-				elif lo - 0.5 >= z_min:
-					cand = lo - 0.5
-				else:
-					cand = clampf(hi + 0.5, z_min, z_max)
-				nudged = true
-				break
-		if not nudged:
-			break
+	var z_max := Z_START - 20.0
+	cand = clampf(cand, z_min, z_max)
+	# Also keep obstacles/enemies cleanly off sheer cliff faces & elevator/wheel terraces!
+	for cs in _cliff_steps:
+		var c_z := Z_START - float(cs["t"]) * total_length
+		var lo := c_z - 9.0
+		var hi := c_z + 9.0
+		if cand >= lo and cand <= hi:
+			cand = (hi + 1.0) if (absf(hi - cand) <= absf(cand - lo) and hi + 1.0 <= z_max) else maxf(z_min, lo - 1.0)
 	return cand
+
+
+func _build_great_wall_platformer_challenges(parent: Node3D) -> void:
+	## All 7 Adult-Early Great Wall platformer set-pieces are built directly into
+	## the 2 REAL sheer vertical cliff steps (t=0.21, t=0.73) and 4 TRUE carved void
+	## gaps (t=0.365..0.3916, 0.540..0.5666, 0.635..0.6568, 0.785..0.8116) plus an
+	## overhead swinging temple pendulum on solid ground (t=0.895).
+	var place_plat_sign := func(z_pos: float, side: float, text: String) -> void:
+		var sp := sample_spine(z_pos)
+		var hw := float(sp["half_width"])
+		var sx := float(sp["x"]) + side * (hw - 1.05)
+		spawn_sign(parent, Vector3(sx, sample_surface_y(sx, z_pos), z_pos), text, -side * 18.0)
+
+	# -------------------------------------------------------------------------
+	# 1. SHEER CLIFF STEP 1 (t = 0.21, +6.4m) — Jade-Banner Vertical Elevator!
+	# -------------------------------------------------------------------------
+	var cs1_z := Z_START - 0.21 * total_length
+	var cs1_bot_z := cs1_z + 4.4
+	var cs1_top_z := cs1_z - 4.4
+	var cs1_bot_sp := sample_spine(cs1_bot_z)
+	var cs1_top_sp := sample_spine(cs1_top_z)
+	var cs1_x := float(cs1_bot_sp["x"])
+	var cs1_bot_y := float(cs1_bot_sp["y"])
+	var cs1_top_y := float(cs1_top_sp["y"])
+	var cs1_travel := maxf(5.2, (cs1_top_y - cs1_bot_y) + 0.35)
+	var elev_deck_size := Vector3(5.4, 0.55, 4.8)
+	place_plat_sign.call(cs1_bot_z + 4.5, -1.0, "SHEER FORTRESS WALL!\nRIDE THE JADE-BANNER ELEVATOR UP!")
+
+	register_moving_platform(MovingPlatformKit.spawn_elevator(
+		_hazards_root,
+		Vector3(cs1_x, cs1_bot_y + 0.30, cs1_bot_z - 0.6),
+		cs1_travel,
+		elev_deck_size,
+		PlatformThemeFactory.make_deck_visual("great_wall", elev_deck_size),
+		{
+			"name": "GreatWallJadeElevator",
+			"speed": 2.0,
+			"pause_sec": 1.0,
+		}
+	))
+
+	# -------------------------------------------------------------------------
+	# 2. VOID GAP 1 (t = 0.365..0.3916, ~16.5m) — 2-Deck Lateral Stone-Battlement Shuttles!
+	# -------------------------------------------------------------------------
+	var vg1_z_start := Z_START - 0.365 * total_length
+	var vg1_z_end := Z_START - 0.3916 * total_length
+	var vg1_y_start := float(sample_spine(vg1_z_start + 1.5)["y"])
+	var vg1_y_end := float(sample_spine(vg1_z_end - 1.5)["y"])
+	var shut_size := Vector3(5.4, 0.55, 4.8)
+	place_plat_sign.call(vg1_z_start + 5.2, 1.0, "BROKEN BATTLEMENT CHASM!\nLEAP ACROSS THE STONE SHUTTLES!")
+
+	var shut1_z := lerpf(vg1_z_start, vg1_z_end, 0.32)
+	var shut1_sp := sample_spine(shut1_z)
+	register_moving_platform(MovingPlatformKit.spawn_shuttle(
+		_hazards_root,
+		Vector3(float(shut1_sp["x"]), lerpf(vg1_y_start, vg1_y_end, 0.32) + 0.12, shut1_z),
+		2.8,
+		shut_size,
+		PlatformThemeFactory.make_deck_visual("great_wall", shut_size),
+		{
+			"name": "GreatWallBattlementShuttle_1",
+			"speed": 1.55,
+			"pause_sec": 0.80,
+			"phase": 0.0,
+		}
+	))
+
+	var shut2_z := lerpf(vg1_z_start, vg1_z_end, 0.68)
+	var shut2_sp := sample_spine(shut2_z)
+	register_moving_platform(MovingPlatformKit.spawn_shuttle(
+		_hazards_root,
+		Vector3(float(shut2_sp["x"]), lerpf(vg1_y_start, vg1_y_end, 0.68) + 0.12, shut2_z),
+		2.8,
+		shut_size,
+		PlatformThemeFactory.make_deck_visual("great_wall", shut_size),
+		{
+			"name": "GreatWallBattlementShuttle_2",
+			"speed": 1.55,
+			"pause_sec": 0.80,
+			"phase": 4.41,
+		}
+	))
+
+	# -------------------------------------------------------------------------
+	# 3. VOID GAP 2 (t = 0.540..0.5666, ~16.5m) — 2 Living Imperial Dragon NPC Carriers!
+	# -------------------------------------------------------------------------
+	var vg2_z_start := Z_START - 0.540 * total_length
+	var vg2_z_end := Z_START - 0.5666 * total_length
+	var vg2_y_start := float(sample_spine(vg2_z_start + 1.5)["y"])
+	var vg2_y_end := float(sample_spine(vg2_z_end - 1.5)["y"])
+	var carrier_deck := Vector3(5.4, 0.55, 4.8)
+	place_plat_sign.call(vg2_z_start + 5.2, -1.0, "DRAGON GORGE ABYSS!\nRIDE THE IMPERIAL CARRIER DECKS ACROSS!")
+
+	for c_i in range(2):
+		var frac := 0.32 if c_i == 0 else 0.68
+		var cz := lerpf(vg2_z_start, vg2_z_end, frac)
+		var csp := sample_spine(cz)
+		register_moving_platform(MovingPlatformKit.spawn_npc_carrier(
+			_hazards_root,
+			Vector3(float(csp["x"]), lerpf(vg2_y_start, vg2_y_end, frac) + 0.12, cz),
+			2.8,
+			carrier_deck,
+			PlatformThemeFactory.make_npc_carrier_visual("great_wall", carrier_deck),
+			{
+				"name": "GreatWallDragonCarrier_%d" % (c_i + 1),
+				"speed": 1.50,
+				"pause_sec": 0.78,
+				"phase": 0.0 if c_i == 0 else 4.5,
+				"bob_height": 0.16,
+				"bob_freq": 4.2,
+			}
+		))
+
+	# -------------------------------------------------------------------------
+	# 4. VOID GAP 3 (t = 0.635..0.6568, ~13.5m) — Spinning Lacquer-Log Roller!
+	# -------------------------------------------------------------------------
+	var vg3_z_start := Z_START - 0.635 * total_length
+	var vg3_z_end := Z_START - 0.6568 * total_length
+	var vg3_mid_z := (vg3_z_start + vg3_z_end) * 0.5
+	var vg3_y_start := float(sample_spine(vg3_z_start + 1.5)["y"])
+	var vg3_y_end := float(sample_spine(vg3_z_end - 1.5)["y"])
+	var vg3_mid_sp := sample_spine(vg3_mid_z)
+	var rol_r := 1.40
+	var rol_len := maxf(13.8, (vg3_z_start - vg3_z_end) + 0.8)
+	var rol_y := (vg3_y_start + vg3_y_end) * 0.5 - rol_r * 0.45
+	place_plat_sign.call(vg3_z_start + 5.0, 1.0, "SPINNING LACQUER-LOG BRIDGE!\nCOUNTER-STEER THE SPIN OVER THE CHASM!")
+
+	register_moving_platform(MovingPlatformKit.spawn_roller(
+		_hazards_root,
+		Vector3(float(vg3_mid_sp["x"]), rol_y, vg3_mid_z),
+		rol_r,
+		rol_len,
+		PlatformThemeFactory.make_roller_visual("great_wall", rol_r, rol_len, true),
+		{
+			"name": "GreatWallLacquerLogRoller",
+			"spin_speed": 1.25,
+			"along_z": true,
+			"push_strength": 0.64,
+		}
+	))
+
+	# -------------------------------------------------------------------------
+	# 5. SHEER CLIFF STEP 2 (t = 0.73, +6.6m) — Vertical Ferris-Wheel Orbiter + Backup Spring-Pad!
+	# -------------------------------------------------------------------------
+	var cs2_z := Z_START - 0.73 * total_length
+	var cs2_bot_z := cs2_z + 4.4
+	var cs2_top_z := cs2_z - 4.4
+	var cs2_bot_sp := sample_spine(cs2_bot_z)
+	var cs2_top_sp := sample_spine(cs2_top_z)
+	var cs2_x := float(cs2_bot_sp["x"])
+	var cs2_bot_y := float(cs2_bot_sp["y"])
+	var cs2_top_y := float(cs2_top_sp["y"])
+	var wheel_deck := Vector3(4.8, 0.55, 4.4)
+	var wheel_center_y := (cs2_bot_y + cs2_top_y) * 0.5 + 0.35
+	place_plat_sign.call(cs2_bot_z + 4.8, -1.0, "TOWERING CLOUD WALL!\nRIDE THE FERRIS WHEEL UP (OR SPRING RIGHT)!")
+
+	register_moving_platform(MovingPlatformKit.spawn_orbiter(
+		_hazards_root,
+		Vector3(cs2_x - 1.1, wheel_center_y, cs2_z + 1.2),
+		4.2,
+		4,
+		wheel_deck,
+		func() -> Node3D: return PlatformThemeFactory.make_deck_visual("great_wall", wheel_deck),
+		{
+			"name": "GreatWallFerrisWheel",
+			"vertical_wheel": true,
+			"wheel_plane_yz": true,
+			"speed": 0.62,
+		}
+	))
+
+	register_moving_platform(MovingPlatformKit.spawn_spring_pad(
+		_hazards_root,
+		Vector3(cs2_x + 3.4, cs2_bot_y + 0.24, cs2_bot_z - 0.4),
+		2.1,
+		Vector3(0.0, 22.0, -11.5),
+		PlatformThemeFactory.make_spring_pad_visual("great_wall", 2.1),
+		{
+			"name": "GreatWallBackupSpringPad",
+			"callout": "DRAGON SPRING LAUNCH!",
+			"cooldown": 0.55,
+		}
+	))
+
+	# -------------------------------------------------------------------------
+	# 6. VOID GAP 4 (t = 0.785..0.8116, ~16.5m) — 3-Tile Crumbling Battlement Sprint!
+	# -------------------------------------------------------------------------
+	var vg4_z_start := Z_START - 0.785 * total_length
+	var vg4_z_end := Z_START - 0.8116 * total_length
+	var vg4_y_start := float(sample_spine(vg4_z_start + 1.5)["y"])
+	var vg4_y_end := float(sample_spine(vg4_z_end - 1.5)["y"])
+	var crumble_size := Vector3(5.0, 0.55, 4.6)
+	var crumble_fracs: Array[float] = [0.22, 0.50, 0.78]
+	var crumble_x_offs: Array[float] = [-0.8, 0.8, -0.3]
+	place_plat_sign.call(vg4_z_start + 5.2, 1.0, "CRUMBLING BATTLEMENT CHASM!\nSPRINT ACROSS BEFORE THE STONES DROP!")
+
+	for c_idx in range(crumble_fracs.size()):
+		var frac := crumble_fracs[c_idx]
+		var cz := lerpf(vg4_z_start, vg4_z_end, frac)
+		var csp := sample_spine(cz)
+		var cx := float(csp["x"]) + crumble_x_offs[c_idx]
+		var cy := lerpf(vg4_y_start, vg4_y_end, frac) + 0.12
+		register_moving_platform(MovingPlatformKit.spawn_crumbling_tile(
+			_hazards_root,
+			Vector3(cx, cy, cz),
+			crumble_size,
+			PlatformThemeFactory.make_deck_visual("great_wall", crumble_size),
+			{
+				"name": "GreatWallCrumblingTile_%d" % (c_idx + 1),
+				"crumble_delay": 2.0,
+				"reform_delay": 3.5,
+			}
+		))
+
+	# -------------------------------------------------------------------------
+	# 7. SOLID GROUND PENDULUM (t = 0.895) — Overhead Swinging Temple Pendulum!
+	# -------------------------------------------------------------------------
+	var pend_z := _nudge_z_outside_chasms(Z_START - 0.895 * total_length, 6.0)
+	var pend_sp := sample_spine(pend_z)
+	var pend_x := float(pend_sp["x"])
+	var pend_y := float(pend_sp["y"])
+	var pend_arm := 4.9
+	var pend_bob_r := 1.05
+	place_plat_sign.call(pend_z + 5.8, -1.0, "IMPERIAL TEMPLE PENDULUM!\nTIME YOUR DASH PAST THE SWINGING CENSER!")
+
+	register_moving_platform(MovingPlatformKit.spawn_pendulum(
+		_hazards_root,
+		Vector3(pend_x, pend_y + pend_arm + 1.45, pend_z),
+		pend_arm,
+		pend_bob_r,
+		PlatformThemeFactory.make_pendulum_visual("great_wall", pend_arm, pend_bob_r),
+		{
+			"name": "GreatWallTemplePendulum",
+			"visual_at_pivot": true,
+			"max_angle_deg": 48.0,
+			"speed": 1.65,
+			"knock_speed": 13.5,
+		}
+	))
 
 
 func _build_fortress_set_pieces(
@@ -1075,8 +1323,8 @@ func _build_fortress_set_pieces(
 	# 1. Two Themed Cracked Fortress Gates preceded by glowing ED Pill pickups + signs
 	var fortress_gates: Array[Dictionary] = [
 		{
-			"pill_t": 0.225,
-			"wall_t": 0.246,
+			"pill_t": 0.255,
+			"wall_t": 0.276,
 			"sign_side": 1.0,
 			"sign_text": "CRACKED FORTRESS GATE AHEAD!\nPOP THE ED PILL & SMASH THE WALL!",
 			"wall_col": Color(0.50, 0.47, 0.42),
@@ -1084,8 +1332,8 @@ func _build_fortress_set_pieces(
 			"height": 4.1,
 		},
 		{
-			"pill_t": 0.578,
-			"wall_t": 0.598,
+			"pill_t": 0.586,
+			"wall_t": 0.605,
 			"sign_side": -1.0,
 			"sign_text": "IMPERIAL GATE ROADBLOCK!\nPOP THE ED PILL & BREACH THE RAMPART!",
 			"wall_col": Color(0.68, 0.20, 0.16),
@@ -1095,7 +1343,7 @@ func _build_fortress_set_pieces(
 	]
 	for gate_cfg in fortress_gates:
 		var wall_z: float = _nudge_z_outside_chasms(Z_START - float(gate_cfg["wall_t"]) * total_length, 6.0)
-		var pill_z: float = _nudge_z_outside_chasms(wall_z + 13.0, 6.0)
+		var pill_z: float = _nudge_z_outside_chasms(wall_z + 12.0, 6.0)
 		if pill_z <= wall_z + 4.0:
 			pill_z = _nudge_z_outside_chasms(wall_z + 24.0, 6.0)
 		spawn_ed_pill(pill_z, 0.0)
@@ -1126,9 +1374,9 @@ func _build_fortress_set_pieces(
 		if is_instance_valid(gate_wall):
 			_terrain_toys.append(gate_wall)
 
-	# 2. Tight Battlement Squeeze (t = 0.398..0.422) preceded by glowing Wank It pickup + funny sign
-	var squeeze_z: float = _nudge_z_outside_chasms(Z_START - 0.422 * total_length, 6.0)
-	var wank_z: float = _nudge_z_outside_chasms(squeeze_z + 14.5, 6.0)
+	# 2. Tight Battlement Squeeze (t = 0.452, cleanly after Void Gap 1) preceded by glowing Wank It pickup + funny sign
+	var squeeze_z: float = _nudge_z_outside_chasms(Z_START - 0.452 * total_length, 6.0)
+	var wank_z: float = _nudge_z_outside_chasms(squeeze_z + 14.0, 6.0)
 	if wank_z <= squeeze_z + 4.0:
 		wank_z = _nudge_z_outside_chasms(squeeze_z + 25.0, 6.0)
 	spawn_wank_it(wank_z, 0.0)
@@ -1143,8 +1391,8 @@ func _build_fortress_set_pieces(
 	)
 	_build_battlement_squeeze(squeeze_z, stone_mat, crimson_mat, gold_mat, jade_mat)
 
-	# 3. Escalating Upper Watchtower Sweeper + Terracotta Patrol Gauntlets (t = 0.71..0.90)
-	var g_sign_z: float = _nudge_z_outside_chasms(Z_START - 0.710 * total_length, 6.0)
+	# 3. Escalating Upper Watchtower Sweeper + Terracotta Patrol Gauntlets (routed cleanly outside voids & cliffs)
+	var g_sign_z: float = _nudge_z_outside_chasms(Z_START - 0.695 * total_length, 6.0)
 	var g_sign_sp: Dictionary = sample_spine(g_sign_z)
 	var g_sign_x: float = float(g_sign_sp["x"]) - (float(g_sign_sp["half_width"]) - 1.15)
 	spawn_sign(
@@ -1155,12 +1403,12 @@ func _build_fortress_set_pieces(
 	)
 
 	var gauntlet_tiers: Array[Dictionary] = [
-		{"t": 0.735, "side": 1.0, "sweeper_spd": 1.75, "patrol_spd": 2.85, "knock": 19.0},
-		{"t": 0.805, "side": -1.0, "sweeper_spd": 1.95, "patrol_spd": 3.05, "knock": 20.5},
-		{"t": 0.895, "side": 1.0, "sweeper_spd": 2.15, "patrol_spd": 3.25, "knock": 22.0},
+		{"t": 0.705, "side": 1.0, "sweeper_spd": 1.75, "patrol_spd": 2.85, "knock": 19.0},
+		{"t": 0.872, "side": -1.0, "sweeper_spd": 1.95, "patrol_spd": 3.05, "knock": 20.5},
+		{"t": 0.928, "side": 1.0, "sweeper_spd": 2.15, "patrol_spd": 3.25, "knock": 22.0},
 	]
 	for tier in gauntlet_tiers:
-		var gz: float = Z_START - float(tier["t"]) * total_length
+		var gz: float = _nudge_z_outside_chasms(Z_START - float(tier["t"]) * total_length, 6.0)
 		var s_f: float = float(tier["side"])
 		spawn_themed_obstacle(gz, s_f * 0.65, _create_lacquer_gate_bar_visual(stone_mat, crimson_mat, gold_mat), {
 			"kind": 0,
@@ -1168,7 +1416,8 @@ func _build_fortress_set_pieces(
 			"knock_impulse": float(tier["knock"]),
 			"zone_radius": 3.1,
 		})
-		spawn_themed_patrol(gz - 5.2, -s_f * 2.1, _create_terracotta_warrior_visual(clay_mat, armor_mat, crimson_mat, bronze_mat, wood_dark_mat), {
+		var pz: float = _nudge_z_outside_chasms(gz - 5.2, 6.0)
+		spawn_themed_patrol(pz, -s_f * 2.1, _create_terracotta_warrior_visual(clay_mat, armor_mat, crimson_mat, bronze_mat, wood_dark_mat), {
 			"name": "Watchtower Guard",
 			"patrol_radius": 4.2,
 			"move_speed": float(tier["patrol_spd"]),

@@ -111,8 +111,18 @@ func _build_level() -> void:
 		"summit_title": "CLOUD CASTLE SUMMIT",
 		"summit_sign_text": "KING OF THE CLOUDS!\n215m MAGIC BEANSTALK CONQUERED!",
 		"summit_mascot_quote": "HONK HONK HOORAY! YOU OUT-CLIMBED THE GIANT AND WON THE GOLDEN CROWN!",
-		"boulder_ts": [0.23, 0.41, 0.59, 0.77, 0.92],
-		"slip_ts": [0.20, 0.39, 0.57, 0.75, 0.90],
+		"boulder_ts": [0.18, 0.47, 0.70, 0.92],
+		"slip_ts": [],
+		"void_gaps": [
+			{"t_start": 0.37, "t_end": 0.398},
+			{"t_start": 0.54, "t_end": 0.568},
+			{"t_start": 0.73, "t_end": 0.752},
+			{"t_start": 0.79, "t_end": 0.818},
+		],
+		"cliff_steps": [
+			{"t": 0.24, "height": 6.2},
+			{"t": 0.63, "height": 6.5},
+		],
 	})
 
 
@@ -446,7 +456,7 @@ func _populate_level_scenery(parent: Node3D) -> void:
 	]
 
 	var safe_min_x := path_half_width + 2.5
-	var z := -12.0
+	var z := -24.0
 	var cluster_idx := 0
 
 	while z > -total_length + 10.0:
@@ -455,90 +465,97 @@ func _populate_level_scenery(parent: Node3D) -> void:
 		var cy := float(sp["y"])
 		var prog := float(sp["progress"])
 
+		var in_void_scenery := false
+		for vg in _void_gaps:
+			if z <= float(vg["z_start"]) + 3.5 and z >= float(vg["z_end"]) - 3.5:
+				in_void_scenery = true
+				break
+
 		# 1. Enormous sculpted multi-lobed vine foliage leaves with curved petiole tendrils anchored into both flanks!
-		for side: float in [-1.0, 1.0]:
-			var leaf_mat := mat_leaf_a if ((cluster_idx % 2 == 0) == (side > 0.0)) else mat_leaf_b
-			var stem_x := cx + side * (safe_min_x + 0.2)
-			var stem_y := sample_surface_y(stem_x, z)
-			var leaf_x := cx + side * (safe_min_x + 2.9 + float(cluster_idx % 3) * 0.9)
-			var leaf_y := stem_y + 0.45 + sin(float(cluster_idx) * 1.1 + side) * 0.55
-			var yaw := side * (16.0 + float((cluster_idx * 7) % 24))
-			# Curved petiole stalk anchored directly into the terrain flank
-			add_horn(
-				parent,
-				Vector3(stem_x, stem_y - 0.3, z),
-				0.34,
-				3.9,
-				mat_vine,
-				0.36,
-				Vector3(0.0, yaw, -side * 76.0),
-				"organic"
-			)
-			# Organic multi-lobed giant foliage blade + sun-dappled lime center vein
-			add_sculpted_canopy(
-				parent,
-				Vector3(leaf_x, leaf_y, z),
-				2.35,
-				leaf_mat,
-				cluster_idx + (1 if side > 0.0 else 4),
-				Vector3(1.52, 0.24, 1.02),
-				"foliage"
-			)
-			add_horn(
-				parent,
-				Vector3(stem_x + side * 0.6, leaf_y + 0.16, z),
-				0.18,
-				4.8,
-				mat_rib,
-				0.18,
-				Vector3(0.0, yaw, -side * 86.0),
-				"foliage"
-			)
+		if not in_void_scenery:
+			for side: float in [-1.0, 1.0]:
+				var leaf_mat := mat_leaf_a if ((cluster_idx % 2 == 0) == (side > 0.0)) else mat_leaf_b
+				var stem_x := cx + side * (safe_min_x + 0.2)
+				var stem_y := sample_surface_y(stem_x, z)
+				var leaf_x := cx + side * (safe_min_x + 2.9 + float(cluster_idx % 3) * 0.9)
+				var leaf_y := stem_y + 0.45 + sin(float(cluster_idx) * 1.1 + side) * 0.55
+				var yaw := side * (16.0 + float((cluster_idx * 7) % 24))
+				# Curved petiole stalk anchored directly into the terrain flank
+				add_horn(
+					parent,
+					Vector3(stem_x, stem_y - 0.3, z),
+					0.34,
+					3.9,
+					mat_vine,
+					0.36,
+					Vector3(0.0, yaw, -side * 76.0),
+					"organic"
+				)
+				# Organic multi-lobed giant foliage blade + sun-dappled lime center vein
+				add_sculpted_canopy(
+					parent,
+					Vector3(leaf_x, leaf_y, z),
+					2.35,
+					leaf_mat,
+					cluster_idx + (1 if side > 0.0 else 4),
+					Vector3(1.52, 0.24, 1.02),
+					"foliage"
+				)
+				add_horn(
+					parent,
+					Vector3(stem_x + side * 0.6, leaf_y + 0.16, z),
+					0.18,
+					4.8,
+					mat_rib,
+					0.18,
+					Vector3(0.0, yaw, -side * 86.0),
+					"foliage"
+				)
 
-		# 2. Twisting curved secondary vine tendrils grounded cleanly on alternating flanks
-		var tendril_side := 1.0 if (cluster_idx % 2 == 0) else -1.0
-		var tx := cx + tendril_side * (safe_min_x + 1.8)
-		var ty := sample_surface_y(tx, z - 2.0)
-		var th := 8.0 + float(cluster_idx % 4) * 2.2
-		add_horn(parent, Vector3(tx, ty - 0.8, z - 2.0), 0.78, th, mat_vine, 0.44, Vector3(10.0, tendril_side * 28.0, tendril_side * 12.0), "organic")
-		add_horn(parent, Vector3(tx + tendril_side * 0.8, ty + th * 0.36, z - 2.8), 0.48, th * 0.65, mat_bark, 0.52, Vector3(-16.0, -tendril_side * 40.0, -tendril_side * 20.0), "wood")
-		add_sculpted_canopy(parent, Vector3(tx + tendril_side * 0.4, ty + th * 0.86, z - 4.2), 1.75, mat_leaf_b, cluster_idx + 2, Vector3(1.45, 0.48, 1.15), "foliage")
+			# 2. Twisting curved secondary vine tendrils grounded cleanly on alternating flanks
+			var tendril_side := 1.0 if (cluster_idx % 2 == 0) else -1.0
+			var tx := cx + tendril_side * (safe_min_x + 1.8)
+			var ty := sample_surface_y(tx, z - 2.0)
+			var th := 8.0 + float(cluster_idx % 4) * 2.2
+			add_horn(parent, Vector3(tx, ty - 0.8, z - 2.0), 0.78, th, mat_vine, 0.44, Vector3(10.0, tendril_side * 28.0, tendril_side * 12.0), "organic")
+			add_horn(parent, Vector3(tx + tendril_side * 0.8, ty + th * 0.36, z - 2.8), 0.48, th * 0.65, mat_bark, 0.52, Vector3(-16.0, -tendril_side * 40.0, -tendril_side * 20.0), "wood")
+			add_sculpted_canopy(parent, Vector3(tx + tendril_side * 0.4, ty + th * 0.86, z - 4.2), 1.75, mat_leaf_b, cluster_idx + 2, Vector3(1.45, 0.48, 1.15), "foliage")
 
-		# 2b. Periodic sweeping curved living-vine arches overhead (high clearance >= 8.2m)
-		if cluster_idx % 4 == 2 and cluster_idx > 0:
-			var arch_span_half := safe_min_x + 0.3
-			var arch_spring_y := cy + 7.6
-			for a_side: float in [-1.0, 1.0]:
-				var ax := cx + a_side * arch_span_half
-				var a_bot := sample_surface_y(ax, z - 4.0) - 1.6
-				var a_h := maxf(4.0, arch_spring_y - a_bot)
-				add_fluted_column(parent, Vector3(ax, (a_bot + arch_spring_y) * 0.5, z - 4.0), 0.58, a_h, mat_vine, 8, Vector3.ZERO, "organic")
-				add_horn(parent, Vector3(ax, arch_spring_y - 0.6, z - 4.0), 0.28, 3.8, mat_rib, 0.48, Vector3(0.0, a_side * 25.0, -a_side * 48.0), "foliage")
-			add_curved_arch(parent, Vector3(cx, arch_spring_y, z - 4.0), arch_span_half * 2.0, 2.9, 0.72, 0.95, mat_vine, Vector3.ZERO, "organic")
-			add_sculpted_canopy(parent, Vector3(cx, arch_spring_y + 3.1, z - 4.0), 1.95, mat_leaf_a, cluster_idx + 5, Vector3(1.6, 0.42, 1.0), "foliage")
+			# 2b. Periodic sweeping curved living-vine arches overhead (high clearance >= 8.2m)
+			if cluster_idx % 4 == 2 and cluster_idx > 0:
+				var arch_span_half := safe_min_x + 0.3
+				var arch_spring_y := cy + 7.6
+				for a_side: float in [-1.0, 1.0]:
+					var ax := cx + a_side * arch_span_half
+					var a_bot := sample_surface_y(ax, z - 4.0) - 1.6
+					var a_h := maxf(4.0, arch_spring_y - a_bot)
+					add_fluted_column(parent, Vector3(ax, (a_bot + arch_spring_y) * 0.5, z - 4.0), 0.58, a_h, mat_vine, 8, Vector3.ZERO, "organic")
+					add_horn(parent, Vector3(ax, arch_spring_y - 0.6, z - 4.0), 0.28, 3.8, mat_rib, 0.48, Vector3(0.0, a_side * 25.0, -a_side * 48.0), "foliage")
+				add_curved_arch(parent, Vector3(cx, arch_spring_y, z - 4.0), arch_span_half * 2.0, 2.9, 0.72, 0.95, mat_vine, Vector3.ZERO, "organic")
+				add_sculpted_canopy(parent, Vector3(cx, arch_spring_y + 3.1, z - 4.0), 1.95, mat_leaf_a, cluster_idx + 5, Vector3(1.6, 0.42, 1.0), "foliage")
 
-		# 3. Lower-to-mid altitude props: giant colorful magic beans & ribbed fairy-mushrooms grounded on flank
-		if prog < 0.72:
-			var prop_side := -tendril_side
-			var px := cx + prop_side * (safe_min_x + 1.1)
-			if cluster_idx % 2 == 0:
-				var bm := bean_mats[cluster_idx % bean_mats.size()]
-				var bm2 := bean_mats[(cluster_idx + 1) % bean_mats.size()]
-				var by1 := sample_surface_y(px, z + 2.2)
-				var px2 := px + prop_side * 1.3
-				var by2 := sample_surface_y(px2, z + 0.6)
-				add_capsule(parent, Vector3(px, by1 + 0.85, z + 2.2), 0.72, 2.2, bm, Vector3(24.0, float(cluster_idx * 37), 32.0 * prop_side))
-				add_capsule(parent, Vector3(px2, by2 + 0.65, z + 0.6), 0.56, 1.75, bm2, Vector3(-18.0, float(cluster_idx * 53), -26.0 * prop_side))
-				add_horn(parent, Vector3(px, by1 + 1.3, z + 2.2), 0.14, 1.9, mat_rib, 0.50, Vector3(8.0, prop_side * 35.0, -prop_side * 15.0), "foliage")
-			else:
-				# Oversized ribbed fairy-mushroom grounded cleanly into terrain
-				var my := sample_surface_y(px, z + 2.0)
-				var sh_h := 2.4 + float(cluster_idx % 3) * 0.65
-				add_fluted_column(parent, Vector3(px, my - 0.3 + sh_h * 0.5, z + 2.0), 0.56, sh_h + 0.4, mat_shroom_stem, 10, Vector3.ZERO, "organic")
-				add_ornate_dome(parent, Vector3(px, my + sh_h * 0.78, z + 2.0), 1.85, 1.45, mat_shroom_cap, 14, "organic")
-				add_torus(parent, Vector3(px, my + sh_h * 0.80, z + 2.0), 1.72, 0.16, mat_shroom_stem, Vector3.ZERO, "organic")
-				add_sphere(parent, Vector3(px + 0.72, my + sh_h * 1.24, z + 2.55), 0.32, mat_cloud)
-				add_sphere(parent, Vector3(px - 0.76, my + sh_h * 1.18, z + 1.55), 0.28, mat_cloud)
+			# 3. Lower-to-mid altitude props: giant colorful magic beans & ribbed fairy-mushrooms grounded on flank
+			if prog < 0.72:
+				var prop_side := -tendril_side
+				var px := cx + prop_side * (safe_min_x + 1.1)
+				if cluster_idx % 2 == 0:
+					var bm := bean_mats[cluster_idx % bean_mats.size()]
+					var bm2 := bean_mats[(cluster_idx + 1) % bean_mats.size()]
+					var by1 := sample_surface_y(px, z + 2.2)
+					var px2 := px + prop_side * 1.3
+					var by2 := sample_surface_y(px2, z + 0.6)
+					add_capsule(parent, Vector3(px, by1 + 0.85, z + 2.2), 0.72, 2.2, bm, Vector3(24.0, float(cluster_idx * 37), 32.0 * prop_side))
+					add_capsule(parent, Vector3(px2, by2 + 0.65, z + 0.6), 0.56, 1.75, bm2, Vector3(-18.0, float(cluster_idx * 53), -26.0 * prop_side))
+					add_horn(parent, Vector3(px, by1 + 1.3, z + 2.2), 0.14, 1.9, mat_rib, 0.50, Vector3(8.0, prop_side * 35.0, -prop_side * 15.0), "foliage")
+				else:
+					# Oversized ribbed fairy-mushroom grounded cleanly into terrain
+					var my := sample_surface_y(px, z + 2.0)
+					var sh_h := 2.4 + float(cluster_idx % 3) * 0.65
+					add_fluted_column(parent, Vector3(px, my - 0.3 + sh_h * 0.5, z + 2.0), 0.56, sh_h + 0.4, mat_shroom_stem, 10, Vector3.ZERO, "organic")
+					add_ornate_dome(parent, Vector3(px, my + sh_h * 0.78, z + 2.0), 1.85, 1.45, mat_shroom_cap, 14, "organic")
+					add_torus(parent, Vector3(px, my + sh_h * 0.80, z + 2.0), 1.72, 0.16, mat_shroom_stem, Vector3.ZERO, "organic")
+					add_sphere(parent, Vector3(px + 0.72, my + sh_h * 1.24, z + 2.55), 0.32, mat_cloud)
+					add_sphere(parent, Vector3(px - 0.76, my + sh_h * 1.18, z + 1.55), 0.28, mat_cloud)
 
 		# 4. Sculpted multi-lobed cumulus clouds beside & below the vine (much richer as you climb!)
 		if prog >= 0.22 or cluster_idx % 2 == 0:
@@ -788,8 +805,8 @@ func _populate_level_ambiance(ambiance: Node3D) -> void:
 
 func _resolve_spaced_z(target_z: float, placed_zs: Array[float], min_gap: float) -> float:
 	var z_min := Z_START - 0.945 * total_length
-	var z_max := Z_START - 0.045 * total_length
-	var cand := clampf(target_z, z_min, z_max)
+	var z_max := Z_START - 20.0
+	var cand := _nudge_z_outside_chasms(clampf(target_z, z_min, z_max), 6.0)
 	for step in range(28):
 		var ok := true
 		for ez in placed_zs:
@@ -799,33 +816,23 @@ func _resolve_spaced_z(target_z: float, placed_zs: Array[float], min_gap: float)
 		if ok:
 			return cand
 		var dir := 1.0 if (step % 2 == 0) else -1.0
-		var mag := float((step >> 1) + 1) * 2.2
-		cand = clampf(target_z + dir * mag, z_min, z_max)
+		var mag := float((step >> 1) + 1) * 2.4
+		cand = _nudge_z_outside_chasms(clampf(target_z + dir * mag, z_min, z_max), 6.0)
 	return cand
 
 
 func _nudge_z_outside_chasms(z: float, margin: float = 6.0) -> float:
+	var cand := nudge_z_clear_of_chasms(z, margin)
 	var z_min := Z_START - 0.945 * total_length
-	var z_max := Z_START - 0.035 * total_length
-	var cand := clampf(z, z_min, z_max)
-	for _pass in range(4):
-		var nudged := false
-		for ch in _planned_chasms:
-			var lo := float(ch["z_end"]) - margin
-			var hi := float(ch["z_start"]) + margin
-			if cand >= lo and cand <= hi:
-				var dist_lo := absf(cand - lo)
-				var dist_hi := absf(hi - cand)
-				if dist_hi <= dist_lo and hi + 0.5 <= z_max:
-					cand = hi + 0.5
-				elif lo - 0.5 >= z_min:
-					cand = lo - 0.5
-				else:
-					cand = clampf(hi + 0.5, z_min, z_max)
-				nudged = true
-				break
-		if not nudged:
-			break
+	var z_max := Z_START - 20.0
+	cand = clampf(cand, z_min, z_max)
+	# Also keep obstacles/enemies cleanly off sheer cliff faces & elevator/spring terraces!
+	for cs in _cliff_steps:
+		var c_z := Z_START - float(cs["t"]) * total_length
+		var lo := c_z - 9.0
+		var hi := c_z + 9.0
+		if cand >= lo and cand <= hi:
+			cand = (hi + 1.0) if (absf(hi - cand) <= absf(cand - lo) and hi + 1.0 <= z_max) else maxf(z_min, lo - 1.0)
 	return cand
 
 
@@ -864,10 +871,10 @@ func _populate_level_hazards(parent: Node3D) -> void:
 
 	# =========================================================================
 	# ACT I (YOUNG) SET-PIECE 2: Steep Vine Gecko-Crawl Corridor
-	# Teaches Gecko Crawl (Hold SHIFT / LMB) through rhythmic sweeping vines!
+	# Teaches Gecko Crawl (Hold RMB) through rhythmic sweeping vines!
 	# =========================================================================
-	place_tutorial_sign.call(0.205, -1.0, "HOLD [SHIFT] TO GECKO CRAWL STEEP VINES!\nDUCK LOW UNDER SWEEPING THORNS!")
-	var crawl_sweeper_ts: Array[float] = [0.224, 0.254]
+	place_tutorial_sign.call(0.175, -1.0, "HOLD [RMB] TO GECKO CRAWL STEEP VINES!\nDUCK LOW UNDER SWEEPING THORNS!")
+	var crawl_sweeper_ts: Array[float] = [0.188, 0.208]
 	for c_idx in range(crawl_sweeper_ts.size()):
 		var cz := _resolve_spaced_z(Z_START - crawl_sweeper_ts[c_idx] * total_length, placed_obstacle_zs, 6.5)
 		placed_obstacle_zs.append(cz)
@@ -883,10 +890,10 @@ func _populate_level_hazards(parent: Node3D) -> void:
 	# ACT I (YOUNG) SET-PIECE 3: Barrel-Roll Beetle Slalom + Cloud Tailwind Strip
 	# Teaches Q / E Barrel Roll dodging, then rewards with breezy -Z Cloud Tailwinds!
 	# =========================================================================
-	place_tutorial_sign.call(0.382, 1.0, "TAP [Q] / [E] TO BARREL ROLL!\nDODGE CHARGING BEETLES & VINES!")
-	var slalom_beetle_ts: Array[float] = [0.402, 0.432]
+	place_tutorial_sign.call(0.422, 1.0, "TAP [Q] / [E] TO BARREL ROLL!\nDODGE CHARGING BEETLES & VINES!")
+	var slalom_beetle_ts: Array[float] = [0.440, 0.468]
 	for b_idx in range(slalom_beetle_ts.size()):
-		var bz := Z_START - slalom_beetle_ts[b_idx] * total_length
+		var bz := _nudge_z_outside_chasms(Z_START - slalom_beetle_ts[b_idx] * total_length, 6.0)
 		var bx := (-1.0 if b_idx % 2 == 0 else 1.0) * (x_max * 0.42)
 		spawn_themed_patrol(bz, bx, _create_rhino_beetle_visual(200 + b_idx), {
 			"name": "Armored Rhinoceros Beetle",
@@ -896,8 +903,8 @@ func _populate_level_hazards(parent: Node3D) -> void:
 			"hit_radius": 1.45,
 		})
 
-	place_tutorial_sign.call(0.548, -1.0, "SKY VORTEX LAUNCHERS AHEAD!\nDODGE OR RIDE THE UPWARD BLAST!")
-	var tailwind_ts: Array[float] = [0.566, 0.592, 0.618]
+	place_tutorial_sign.call(0.585, -1.0, "SKY VORTEX LAUNCHERS AHEAD!\nDODGE OR RIDE THE UPWARD BLAST!")
+	var tailwind_ts: Array[float] = [0.595, 0.608]
 	for w_idx in range(tailwind_ts.size()):
 		var wz := _resolve_spaced_z(Z_START - tailwind_ts[w_idx] * total_length, placed_obstacle_zs, 6.5)
 		placed_obstacle_zs.append(wz)
@@ -939,7 +946,7 @@ func _populate_level_hazards(parent: Node3D) -> void:
 	# 1. 14 Giant Hornets / Snapping Vine-Pods (BITER, progressively denser toward the summit)
 	var biter_ts := progressive_ts(14, 0.09, 0.93, 1.65, 8011)
 	for i in range(biter_ts.size()):
-		var z := Z_START - biter_ts[i] * total_length
+		var z := _nudge_z_outside_chasms(Z_START - biter_ts[i] * total_length, 6.0)
 		var side := -1.0 if (i % 2 == 0) else 1.0
 		var x_off := side * rng.randf_range(x_max * 0.35, x_max)
 		var is_hornet := (i % 2 == 0)
@@ -957,7 +964,7 @@ func _populate_level_hazards(parent: Node3D) -> void:
 	# 2. 7 Armored Rhinoceros Beetles (PATROL_KNOCKBACK)
 	var patrol_ts := progressive_ts(7, 0.18, 0.93, 1.85, 8022)
 	for i in range(patrol_ts.size()):
-		var z := Z_START - patrol_ts[i] * total_length
+		var z := _nudge_z_outside_chasms(Z_START - patrol_ts[i] * total_length, 6.0)
 		var side := -1.0 if (i % 2 == 0) else 1.0
 		var x_off := side * rng.randf_range(x_max * 0.25, x_max * 0.85)
 		spawn_themed_patrol(z, x_off, _create_rhino_beetle_visual(i), {
@@ -1033,6 +1040,212 @@ func _populate_level_hazards(parent: Node3D) -> void:
 		var wid: String = weapon_ids[w_i % weapon_ids.size()]
 		var pickup: Node3D = YoungMeleePickupScript.spawn_pickup(parent, Vector3(wx, wy, wz), wid, _player_node)
 		_terrain_toys.append(pickup)
+
+	# 7. Act I (Young) Moving Platformer Challenges — 6 distinct beanstalk set-pieces!
+	_build_beanstalk_platformer_challenges(parent)
+
+
+func _build_beanstalk_platformer_challenges(parent: Node3D) -> void:
+	## All 6 Act I (Young) Beanstalk platformer set-pieces are built directly into
+	## the 2 REAL sheer vertical cliff steps (t=0.24, t=0.63) and 4 TRUE carved void
+	## gaps (t=0.37..0.405, 0.54..0.575, 0.73..0.755, 0.79..0.825) so every single
+	## platform has genuine purpose and falling into a void gap means instant death!
+	var place_plat_sign := func(z_pos: float, side: float, text: String) -> void:
+		var sp := sample_spine(z_pos)
+		var hw := float(sp["half_width"])
+		var sx := float(sp["x"]) + side * (hw - 1.05)
+		spawn_sign(parent, Vector3(sx, sample_surface_y(sx, z_pos), z_pos), text, -side * 18.0)
+
+	# -------------------------------------------------------------------------
+	# 1. SHEER CLIFF STEP 1 (t = 0.24, +6.2m) — Giant Leaf Vertical Elevator!
+	#    You MUST ride the Giant Leaf Elevator up the sheer vine cliff face to
+	#    reach the upper canopy terrace!
+	# -------------------------------------------------------------------------
+	var cs1_z := Z_START - 0.24 * total_length
+	var cs1_bot_z := cs1_z + 4.4
+	var cs1_top_z := cs1_z - 4.4
+	var cs1_bot_sp := sample_spine(cs1_bot_z)
+	var cs1_top_sp := sample_spine(cs1_top_z)
+	var cs1_x := float(cs1_bot_sp["x"])
+	var cs1_bot_y := float(cs1_bot_sp["y"])
+	var cs1_top_y := float(cs1_top_sp["y"])
+	var cs1_travel := maxf(5.0, (cs1_top_y - cs1_bot_y) + 0.35)
+	var elev_deck_size := Vector3(5.4, 0.55, 4.8)
+	place_plat_sign.call(cs1_bot_z + 4.5, -1.0, "SHEER VINE CLIFF AHEAD!\nRIDE THE GIANT LEAF ELEVATOR UP!")
+
+	register_moving_platform(MovingPlatformKit.spawn_elevator(
+		_hazards_root,
+		Vector3(cs1_x, cs1_bot_y + 0.30, cs1_bot_z - 0.6),
+		cs1_travel,
+		elev_deck_size,
+		PlatformThemeFactory.make_deck_visual("beanstalk", elev_deck_size),
+		{
+			"name": "BeanstalkLeafElevator",
+			"speed": 2.0,
+			"pause_sec": 1.05,
+		}
+	))
+
+	# -------------------------------------------------------------------------
+	# 2. VOID GAP 1 (t = 0.37..0.398, 16.5m open sky abyss) — 2-Deck Leaf Shuttles!
+	#    Road cuts off completely — comfortable ~2.8m hops across gliding leaves!
+	# -------------------------------------------------------------------------
+	var vg1_z_start := Z_START - 0.37 * total_length
+	var vg1_z_end := Z_START - 0.398 * total_length
+	var vg1_y_start := float(sample_spine(vg1_z_start + 1.5)["y"])
+	var vg1_y_end := float(sample_spine(vg1_z_end - 1.5)["y"])
+	var shut_size := Vector3(5.4, 0.55, 4.8)
+	place_plat_sign.call(vg1_z_start + 5.2, 1.0, "OPEN SKY CHASM!\nTIME YOUR LEAP ACROSS THE LEAF SHUTTLES!")
+
+	var shut1_z := lerpf(vg1_z_start, vg1_z_end, 0.32)
+	var shut1_sp := sample_spine(shut1_z)
+	register_moving_platform(MovingPlatformKit.spawn_shuttle(
+		_hazards_root,
+		Vector3(float(shut1_sp["x"]), lerpf(vg1_y_start, vg1_y_end, 0.32) + 0.12, shut1_z),
+		2.6,
+		shut_size,
+		PlatformThemeFactory.make_deck_visual("beanstalk", shut_size),
+		{
+			"name": "BeanstalkLeafShuttle_1",
+			"speed": 1.45,
+			"pause_sec": 0.85,
+			"phase": 0.0,
+		}
+	))
+
+	var shut2_z := lerpf(vg1_z_start, vg1_z_end, 0.68)
+	var shut2_sp := sample_spine(shut2_z)
+	register_moving_platform(MovingPlatformKit.spawn_shuttle(
+		_hazards_root,
+		Vector3(float(shut2_sp["x"]), lerpf(vg1_y_start, vg1_y_end, 0.68) + 0.12, shut2_z),
+		2.6,
+		shut_size,
+		PlatformThemeFactory.make_deck_visual("beanstalk", shut_size),
+		{
+			"name": "BeanstalkLeafShuttle_2",
+			"speed": 1.45,
+			"pause_sec": 0.85,
+			"phase": 4.45,
+		}
+	))
+
+	# -------------------------------------------------------------------------
+	# 3. VOID GAP 2 (t = 0.54..0.568, 16.5m open sky abyss) — Twin Bumblebee Taxis!
+	#    Hop aboard two giant patrolling bumblebees carrying leaf decks over the void!
+	# -------------------------------------------------------------------------
+	var vg2_z_start := Z_START - 0.54 * total_length
+	var vg2_z_end := Z_START - 0.568 * total_length
+	var vg2_y_start := float(sample_spine(vg2_z_start + 1.5)["y"])
+	var vg2_y_end := float(sample_spine(vg2_z_end - 1.5)["y"])
+	var bee_deck := Vector3(5.4, 0.55, 4.8)
+	place_plat_sign.call(vg2_z_start + 5.2, -1.0, "CLOUD ABYSS!\nHOP ABOARD THE GIANT BUMBLEBEE TAXIS!")
+
+	for b_i in range(2):
+		var frac := 0.32 if b_i == 0 else 0.68
+		var bz := lerpf(vg2_z_start, vg2_z_end, frac)
+		var bsp := sample_spine(bz)
+		register_moving_platform(MovingPlatformKit.spawn_npc_carrier(
+			_hazards_root,
+			Vector3(float(bsp["x"]), lerpf(vg2_y_start, vg2_y_end, frac) + 0.12, bz),
+			2.6,
+			bee_deck,
+			PlatformThemeFactory.make_npc_carrier_visual("beanstalk", bee_deck),
+			{
+				"name": "BeanstalkBumblebeeCarrier_%d" % (b_i + 1),
+				"speed": 1.40,
+				"pause_sec": 0.80,
+				"phase": 0.0 if b_i == 0 else 4.3,
+				"bob_height": 0.16,
+				"bob_freq": 4.2,
+			}
+		))
+
+	# -------------------------------------------------------------------------
+	# 4. SHEER CLIFF STEP 2 (t = 0.63, +6.5m) — Twin Fairy-Shroom Spring-Pads!
+	#    Step on either glowing mushroom cap at the cliff base to rocket straight
+	#    up onto the upper sky-vine tier!
+	# -------------------------------------------------------------------------
+	var cs2_z := Z_START - 0.63 * total_length
+	var cs2_bot_z := cs2_z + 4.4
+	var cs2_bot_sp := sample_spine(cs2_bot_z)
+	var cs2_x := float(cs2_bot_sp["x"])
+	var cs2_bot_y := float(cs2_bot_sp["y"])
+	place_plat_sign.call(cs2_bot_z + 4.6, 1.0, "HIGH VINE LEDGE!\nSTEP ON A FAIRY-SHROOM TO SPRING UP!")
+
+	for s_i in range(2):
+		var sx := cs2_x + (-2.0 if s_i == 0 else 2.0)
+		register_moving_platform(MovingPlatformKit.spawn_spring_pad(
+			_hazards_root,
+			Vector3(sx, cs2_bot_y + 0.24, cs2_bot_z - 0.6),
+			2.2,
+			Vector3(0.0, 21.5, -11.5),
+			PlatformThemeFactory.make_spring_pad_visual("beanstalk", 2.2),
+			{
+				"name": "BeanstalkCliffSpringPad_%d" % (s_i + 1),
+				"callout": "FAIRY CLIFF LAUNCH!",
+				"cooldown": 0.55,
+			}
+		))
+
+	# -------------------------------------------------------------------------
+	# 5. VOID GAP 3 (t = 0.73..0.752, 13.0m open sky abyss) — Mossy Log Roller Bridge!
+	#    A single giant spinning mossy log bridges lip-to-lip over the open void!
+	# -------------------------------------------------------------------------
+	var vg3_z_start := Z_START - 0.73 * total_length
+	var vg3_z_end := Z_START - 0.752 * total_length
+	var vg3_mid_z := (vg3_z_start + vg3_z_end) * 0.5
+	var vg3_y_start := float(sample_spine(vg3_z_start + 1.5)["y"])
+	var vg3_y_end := float(sample_spine(vg3_z_end - 1.5)["y"])
+	var vg3_mid_sp := sample_spine(vg3_mid_z)
+	var rol_r := 1.40
+	var rol_len := maxf(13.2, (vg3_z_start - vg3_z_end) + 0.8)
+	var rol_y := (vg3_y_start + vg3_y_end) * 0.5 - rol_r * 0.45
+	place_plat_sign.call(vg3_z_start + 5.0, 1.0, "MOSSY LOG BRIDGE!\nCOUNTER-STEER THE SPIN OVER THE VOID!")
+
+	register_moving_platform(MovingPlatformKit.spawn_roller(
+		_hazards_root,
+		Vector3(float(vg3_mid_sp["x"]), rol_y, vg3_mid_z),
+		rol_r,
+		rol_len,
+		PlatformThemeFactory.make_roller_visual("beanstalk", rol_r, rol_len, true),
+		{
+			"name": "BeanstalkMossyLogRoller",
+			"spin_speed": 1.05,
+			"along_z": true,
+			"push_strength": 0.62,
+		}
+	))
+
+	# -------------------------------------------------------------------------
+	# 6. VOID GAP 4 (t = 0.79..0.818, 16.5m open sky abyss) — 3-Tile Crumbling Leaf Sprint!
+	#    Sprint & hop across 3 giant crumbling leaves suspended over the abyss!
+	# -------------------------------------------------------------------------
+	var vg4_z_start := Z_START - 0.79 * total_length
+	var vg4_z_end := Z_START - 0.818 * total_length
+	var vg4_y_start := float(sample_spine(vg4_z_start + 1.5)["y"])
+	var vg4_y_end := float(sample_spine(vg4_z_end - 1.5)["y"])
+	var crumble_size := Vector3(5.0, 0.55, 4.6)
+	var crumble_fracs: Array[float] = [0.22, 0.50, 0.78]
+	var crumble_x_offs: Array[float] = [-0.8, 0.8, -0.3]
+	place_plat_sign.call(vg4_z_start + 5.2, -1.0, "CRUMBLING LEAF CHASM!\nDON'T STOP — HOP BEFORE THEY DROP!")
+
+	for c_idx in range(crumble_fracs.size()):
+		var frac := crumble_fracs[c_idx]
+		var cz := lerpf(vg4_z_start, vg4_z_end, frac)
+		var csp := sample_spine(cz)
+		var cx := float(csp["x"]) + crumble_x_offs[c_idx]
+		var cy := lerpf(vg4_y_start, vg4_y_end, frac) + 0.12
+		register_moving_platform(MovingPlatformKit.spawn_crumbling_tile(
+			_hazards_root,
+			Vector3(cx, cy, cz),
+			crumble_size,
+			PlatformThemeFactory.make_deck_visual("beanstalk", crumble_size),
+			{
+				"name": "BeanstalkCrumblingLeaf_%d" % (c_idx + 1),
+				"crumble_delay": 2.2,
+				"reform_delay": 3.4,
+			}
+		))
 
 
 func _create_giant_hornet_visual(idx: int) -> Node3D:

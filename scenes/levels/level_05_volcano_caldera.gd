@@ -111,8 +111,18 @@ func _build_level() -> void:
 		"summit_title": "CALDERA CROWN SUMMIT",
 		"summit_sign_text": "MASTER OF THE VOLCANO!\n195m OVER THE MAGMA!",
 		"summit_mascot_quote": "BOOYAH! YOU CONQUERED MOUNT DOOM WITHOUT SINGEING A SINGLE TOE!",
-		"boulder_ts": [0.24, 0.41, 0.59, 0.77, 0.91],
-		"slip_ts": [0.21, 0.38, 0.56, 0.74, 0.89],
+		"boulder_ts": [0.16, 0.46, 0.68, 0.93],
+		"slip_ts": [],
+		"void_gaps": [
+			{"t_start": 0.370, "t_end": 0.399},
+			{"t_start": 0.540, "t_end": 0.5637},
+			{"t_start": 0.715, "t_end": 0.744},
+			{"t_start": 0.785, "t_end": 0.814},
+		],
+		"cliff_steps": [
+			{"t": 0.22, "height": 6.6},
+			{"t": 0.625, "height": 6.8},
+		],
 	})
 
 
@@ -581,7 +591,7 @@ func _populate_level_scenery(parent: Node3D) -> void:
 	var vista_mat := make_mat(Color(0.14, 0.09, 0.10), 0.92, 0.04)
 
 	var step_z := 18.0
-	var z := -12.0
+	var z := -24.0
 	var cluster_idx := 0
 
 	while z >= -total_length + 10.0:
@@ -592,6 +602,16 @@ func _populate_level_scenery(parent: Node3D) -> void:
 		var hw := float(sp["half_width"])
 		var h_seed := sin(float(cluster_idx) * 2.37 + 0.5)
 		var h_seed2 := cos(float(cluster_idx) * 1.71 + 1.1)
+
+		var in_void_scenery := false
+		var prev_in_void := false
+		for vg in _void_gaps:
+			var vg_hi := float(vg["z_start"]) + 3.5
+			var vg_lo := float(vg["z_end"]) - 3.5
+			if z <= vg_hi and z >= vg_lo:
+				in_void_scenery = true
+			if (z + step_z) <= vg_hi and (z + step_z) >= vg_lo:
+				prev_in_void = true
 
 		# 1. Glowing emissive molten lava rivers flowing down BOTH flanking gullies (grounded to terrain!)
 		for side: float in [-1.0, 1.0]:
@@ -614,74 +634,75 @@ func _populate_level_scenery(parent: Node3D) -> void:
 			)
 
 		# 2. Forged iron chain posts safely outside playable curb, grounded via sample_surface_y()
-		for side: float in [-1.0, 1.0]:
-			var post_x := cx + side * (hw + 2.45)
-			var post_gy := sample_surface_y(post_x, z)
-			add_beveled_box(parent, Vector3(post_x, post_gy + 0.12, z), Vector3(0.76, 0.76, 0.76), iron_mat, Vector3.ZERO, 0.09, "metal")
-			add_fluted_column(parent, Vector3(post_x, post_gy + 1.25, z), 0.24, 2.2, iron_mat, 8, Vector3.ZERO, "metal")
-			add_torus(parent, Vector3(post_x, post_gy + 2.32, z), 0.34, 0.075, iron_mat, Vector3.ZERO, "metal")
-			# Forge-brazier ember finial on alternating posts
-			if (cluster_idx + (0 if side < 0.0 else 1)) % 2 == 0:
-				add_sphere(parent, Vector3(post_x, post_gy + 2.52, z), 0.25, lava_core_mat)
-			# Sloped iron chain rail with torus chain links linking backward along the outer ridge
-			if cluster_idx > 0:
-				var prev_sp := sample_spine(z + step_z)
-				var prev_x := float(prev_sp["x"]) + side * (hw + 2.45)
-				var prev_gy := sample_surface_y(prev_x, z + step_z)
-				var prev_pos := Vector3(prev_x, prev_gy + 1.75, z + step_z)
-				var curr_pos := Vector3(post_x, post_gy + 1.75, z)
-				var mid := (prev_pos + curr_pos) * 0.5
-				var diff := curr_pos - prev_pos
-				var seg_len := diff.length()
-				if seg_len > 1.0 and seg_len < 30.0:
-					var yaw_deg := rad_to_deg(atan2(diff.x, diff.z))
-					var pitch_deg := rad_to_deg(asin(clampf(-diff.y / seg_len, -0.95, 0.95)))
-					add_beveled_box(
-						parent,
-						mid,
-						Vector3(0.14, 0.14, seg_len),
-						iron_mat,
-						Vector3(pitch_deg, yaw_deg, 0.0),
-						0.04,
-						"metal"
-					)
-					# Accent forged chain rings at quarter points
-					for frac_c: float in [0.25, 0.5, 0.75]:
-						add_torus(parent, prev_pos.lerp(curr_pos, frac_c), 0.22, 0.06, iron_mat, Vector3(pitch_deg, yaw_deg, 90.0), "metal")
+		if not in_void_scenery:
+			for side: float in [-1.0, 1.0]:
+				var post_x := cx + side * (hw + 2.45)
+				var post_gy := sample_surface_y(post_x, z)
+				add_beveled_box(parent, Vector3(post_x, post_gy + 0.12, z), Vector3(0.76, 0.76, 0.76), iron_mat, Vector3.ZERO, 0.09, "metal")
+				add_fluted_column(parent, Vector3(post_x, post_gy + 1.25, z), 0.24, 2.2, iron_mat, 8, Vector3.ZERO, "metal")
+				add_torus(parent, Vector3(post_x, post_gy + 2.32, z), 0.34, 0.075, iron_mat, Vector3.ZERO, "metal")
+				# Forge-brazier ember finial on alternating posts
+				if (cluster_idx + (0 if side < 0.0 else 1)) % 2 == 0:
+					add_sphere(parent, Vector3(post_x, post_gy + 2.52, z), 0.25, lava_core_mat)
+				# Sloped iron chain rail with torus chain links linking backward along the outer ridge
+				if cluster_idx > 0 and not prev_in_void:
+					var prev_sp := sample_spine(z + step_z)
+					var prev_x := float(prev_sp["x"]) + side * (hw + 2.45)
+					var prev_gy := sample_surface_y(prev_x, z + step_z)
+					var prev_pos := Vector3(prev_x, prev_gy + 1.75, z + step_z)
+					var curr_pos := Vector3(post_x, post_gy + 1.75, z)
+					var mid := (prev_pos + curr_pos) * 0.5
+					var diff := curr_pos - prev_pos
+					var seg_len := diff.length()
+					if seg_len > 1.0 and seg_len < 30.0:
+						var yaw_deg := rad_to_deg(atan2(diff.x, diff.z))
+						var pitch_deg := rad_to_deg(asin(clampf(-diff.y / seg_len, -0.95, 0.95)))
+						add_beveled_box(
+							parent,
+							mid,
+							Vector3(0.14, 0.14, seg_len),
+							iron_mat,
+							Vector3(pitch_deg, yaw_deg, 0.0),
+							0.04,
+							"metal"
+						)
+						# Accent forged chain rings at quarter points
+						for frac_c: float in [0.25, 0.5, 0.75]:
+							add_torus(parent, prev_pos.lerp(curr_pos, frac_c), 0.22, 0.06, iron_mat, Vector3(pitch_deg, yaw_deg, 90.0), "metal")
 
-		# 3. Sharp tilted fluted basalt columns grounded individually via sample_surface_y()
-		var basalt_side := 1.0 if (cluster_idx % 2 == 0) else -1.0
-		var col_base_x := cx + basalt_side * (hw + 4.4 + absf(h_seed) * 2.2)
-		for k in range(3):
-			var col_h := 4.8 + float(k) * 2.1 + absf(h_seed2) * 2.4
-			var col_r := 0.72 + float(2 - k) * 0.18
-			var wx := col_base_x + basalt_side * float(k) * 1.15
-			var wz := z + (float(k) - 1.0) * 1.45
-			var col_gy := sample_surface_y(wx, wz)
-			var lean := Vector3(h_seed * 8.0, float(k) * 28.0, -basalt_side * (10.0 + float(k) * 5.0))
-			add_fluted_column(
-				parent,
-				Vector3(wx, col_gy + col_h * 0.36 - 0.65, wz),
-				col_r,
-				col_h,
-				obsidian_mat if k == 1 else basalt_mat,
-				6,
-				lean,
-				"rock"
-			)
+			# 3. Sharp tilted fluted basalt columns grounded individually via sample_surface_y()
+			var basalt_side := 1.0 if (cluster_idx % 2 == 0) else -1.0
+			var col_base_x := cx + basalt_side * (hw + 4.4 + absf(h_seed) * 2.2)
+			for k in range(3):
+				var col_h := 4.8 + float(k) * 2.1 + absf(h_seed2) * 2.4
+				var col_r := 0.72 + float(2 - k) * 0.18
+				var wx := col_base_x + basalt_side * float(k) * 1.15
+				var wz := z + (float(k) - 1.0) * 1.45
+				var col_gy := sample_surface_y(wx, wz)
+				var lean := Vector3(h_seed * 8.0, float(k) * 28.0, -basalt_side * (10.0 + float(k) * 5.0))
+				add_fluted_column(
+					parent,
+					Vector3(wx, col_gy + col_h * 0.36 - 0.65, wz),
+					col_r,
+					col_h,
+					obsidian_mat if k == 1 else basalt_mat,
+					6,
+					lean,
+					"rock"
+				)
 
-		# 4. Steaming magma vents with sculpted crag rims & curved crystal plumes grounded via sample_surface_y()
-		var vent_side := -basalt_side
-		var vent_x := cx + vent_side * (hw + 5.2 + absf(h_seed2) * 2.6)
-		var vent_y := sample_surface_y(vent_x, z) - 0.45
-		add_sculpted_rock(parent, Vector3(vent_x, vent_y + 1.05, z), 1.85, crag_mat, 40 + cluster_idx, Vector3(1.1, 0.72, 1.1), Vector3.ZERO, "rock")
-		add_torus(parent, Vector3(vent_x, vent_y + 2.15, z), 0.78, 0.22, lava_core_mat, Vector3.ZERO, "emissive")
-		# Curved glowing orange crystal plume horns bursting from vent
-		add_horn(parent, Vector3(vent_x, vent_y + 2.25, z), 0.42, 2.5, crystal_mat, 0.26, Vector3(6.0, float(cluster_idx) * 25.0, vent_side * 10.0), "emissive")
-		add_horn(parent, Vector3(vent_x + vent_side * 0.48, vent_y + 2.15, z + 0.32), 0.30, 1.85, lava_core_mat, 0.32, Vector3(-14.0, 35.0, -vent_side * 24.0), "emissive")
-		# Rising translucent ember-steam puffs
-		add_sphere(parent, Vector3(vent_x, vent_y + 5.3, z), 1.05, steam_mat, Vector3(1.1, 0.85, 1.1))
-		add_sphere(parent, Vector3(vent_x + vent_side * 0.6, vent_y + 7.1, z - 0.5), 1.45, steam_mat, Vector3(1.25, 0.9, 1.2))
+			# 4. Steaming magma vents with sculpted crag rims & curved crystal plumes grounded via sample_surface_y()
+			var vent_side := -basalt_side
+			var vent_x := cx + vent_side * (hw + 5.2 + absf(h_seed2) * 2.6)
+			var vent_y := sample_surface_y(vent_x, z) - 0.45
+			add_sculpted_rock(parent, Vector3(vent_x, vent_y + 1.05, z), 1.85, crag_mat, 40 + cluster_idx, Vector3(1.1, 0.72, 1.1), Vector3.ZERO, "rock")
+			add_torus(parent, Vector3(vent_x, vent_y + 2.15, z), 0.78, 0.22, lava_core_mat, Vector3.ZERO, "emissive")
+			# Curved glowing orange crystal plume horns bursting from vent
+			add_horn(parent, Vector3(vent_x, vent_y + 2.25, z), 0.42, 2.5, crystal_mat, 0.26, Vector3(6.0, float(cluster_idx) * 25.0, vent_side * 10.0), "emissive")
+			add_horn(parent, Vector3(vent_x + vent_side * 0.48, vent_y + 2.15, z + 0.32), 0.30, 1.85, lava_core_mat, 0.32, Vector3(-14.0, 35.0, -vent_side * 24.0), "emissive")
+			# Rising translucent ember-steam puffs
+			add_sphere(parent, Vector3(vent_x, vent_y + 5.3, z), 1.05, steam_mat, Vector3(1.1, 0.85, 1.1))
+			add_sphere(parent, Vector3(vent_x + vent_side * 0.6, vent_y + 7.1, z - 0.5), 1.45, steam_mat, Vector3(1.25, 0.9, 1.2))
 
 		# 5. Jagged sculpted volcanic crags & curved obsidian horns jutting out of outer chasm walls
 		for side: float in [-1.0, 1.0]:
@@ -714,7 +735,7 @@ func _populate_level_scenery(parent: Node3D) -> void:
 					)
 
 		# 6. Occasional dramatic high curved obsidian lava-arch spanning far overhead (clearance >= 9.0m)
-		if cluster_idx == 7 or cluster_idx == 16 or cluster_idx == 24:
+		if not in_void_scenery and (cluster_idx == 7 or cluster_idx == 16 or cluster_idx == 24):
 			var arch_x := hw + 3.6
 			var left_gy := sample_surface_y(cx - arch_x, z)
 			var right_gy := sample_surface_y(cx + arch_x, z)
@@ -764,7 +785,22 @@ func _populate_level_scenery(parent: Node3D) -> void:
 	_build_caldera_crown_monument(crown_root, obsidian_mat, basalt_mat, lava_river_mat, lava_core_mat)
 
 
-func _populate_level_hazards(_parent: Node3D) -> void:
+func _nudge_z_outside_chasms(z: float, margin: float = 6.0) -> float:
+	var cand := nudge_z_clear_of_chasms(z, margin)
+	var z_min := Z_START - 0.945 * total_length
+	var z_max := Z_START - 20.0
+	cand = clampf(cand, z_min, z_max)
+	# Also keep obstacles/enemies cleanly off sheer cliff faces & elevator/spring terraces!
+	for cs in _cliff_steps:
+		var c_z := Z_START - float(cs["t"]) * total_length
+		var lo := c_z - 9.0
+		var hi := c_z + 9.0
+		if cand >= lo and cand <= hi:
+			cand = (hi + 1.0) if (absf(hi - cand) <= absf(cand - lo) and hi + 1.0 <= z_max) else maxf(z_min, lo - 1.0)
+	return cand
+
+
+func _populate_level_hazards(parent: Node3D) -> void:
 	# Shared hazard materials
 	var obsidian_mat := make_mat(Color(0.09, 0.08, 0.11), 0.38, 0.25)
 	var basalt_mat := make_mat(Color(0.20, 0.16, 0.17), 0.86, 0.06)
@@ -772,18 +808,20 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 	var magma_mat := make_mat(Color(1.0, 0.36, 0.05), 0.26, 0.05, Color(1.0, 0.34, 0.04), 2.2)
 	var ember_mat := make_mat(Color(1.0, 0.78, 0.16), 0.20, 0.0, Color(1.0, 0.68, 0.10), 2.8)
 
+	_build_volcano_platformer_challenges(parent, basalt_mat, iron_mat, magma_mat)
+
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5501
 	var max_x := maxf(1.5, path_half_width - 1.3)
-	var z_min := Z_START - 0.94 * total_length
-	var z_max := Z_START - 0.045 * total_length
+	var z_min := Z_START - 0.945 * total_length
+	var z_max := Z_START - 20.0
 	var used_obs_zs: Array[float] = []
 	var upper_obs_anchors: Array[Vector2] = []
 
 	var place_spaced_obs_z := func(raw_z: float) -> float:
-		var candidate := clampf(raw_z, z_min, z_max)
+		var candidate := _nudge_z_outside_chasms(clampf(raw_z, z_min, z_max), 6.0)
 		for shift in [0.0, -6.8, 6.8, -13.6, 13.6, -20.4, 20.4, -27.2, 27.2]:
-			var test_z := clampf(candidate + shift, z_min, z_max)
+			var test_z := _nudge_z_outside_chasms(clampf(candidate + shift, z_min, z_max), 6.0)
 			var clear := true
 			for prev_z in used_obs_zs:
 				if absf(test_z - prev_z) < 6.4:
@@ -798,7 +836,7 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 	# 1. 18 Magma Imps / Fire Crabs (biters that chase, latch & spray red liquid)
 	var imp_ts: Array[float] = progressive_ts(18, 0.05, 0.94, 1.65, 5101)
 	for i in range(imp_ts.size()):
-		var tz := clampf(Z_START - imp_ts[i] * total_length, z_min, z_max)
+		var tz := _nudge_z_outside_chasms(Z_START - imp_ts[i] * total_length, 6.0)
 		var side: float = -1.0 if (i % 2 == 0) else 1.0
 		var x_off: float = side * rng.randf_range(0.28, 1.0) * max_x
 		spawn_themed_biter(tz, x_off, _create_magma_imp_visual(obsidian_mat, magma_mat, ember_mat), {
@@ -815,7 +853,7 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 	# 2. 9 Obsidian Lava Golems (heavy glowing-cracked rock golems stomping across the bridge)
 	var golem_ts: Array[float] = progressive_ts(9, 0.16, 0.94, 1.85, 5201)
 	for i in range(golem_ts.size()):
-		var tz := clampf(Z_START - golem_ts[i] * total_length, z_min, z_max)
+		var tz := _nudge_z_outside_chasms(Z_START - golem_ts[i] * total_length, 6.0)
 		var side: float = 1.0 if (i % 2 == 0) else -1.0
 		var x_off: float = side * rng.randf_range(0.18, 0.68) * max_x
 		spawn_themed_patrol(tz, x_off, _create_lava_golem_visual(obsidian_mat, basalt_mat, magma_mat, ember_mat), {
@@ -862,7 +900,7 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 		var anchor_idx := int((float(p_idx) + 0.5) * float(upper_obs_anchors.size()) / float(pair_count))
 		var anchor: Vector2 = upper_obs_anchors[clampi(anchor_idx, 0, upper_obs_anchors.size() - 1)]
 		var flank_side: float = (-signf(anchor.y) if absf(anchor.y) > 0.8 else (1.0 if p_idx % 2 == 0 else -1.0))
-		var bz := clampf(anchor.x + 3.4, z_min, z_max)
+		var bz := _nudge_z_outside_chasms(anchor.x + 3.4, 6.0)
 		var bx := flank_side * rng.randf_range(0.45, 0.95) * max_x
 		spawn_themed_biter(bz, bx, _create_magma_imp_visual(obsidian_mat, magma_mat, ember_mat), {
 			"name": "Magma Imp",
@@ -879,8 +917,250 @@ func _populate_level_hazards(_parent: Node3D) -> void:
 	_build_volcano_endgame_trials(obsidian_mat, basalt_mat, magma_mat, ember_mat, upper_obs_anchors, z_min, z_max)
 
 
+func _build_volcano_platformer_challenges(
+	parent: Node3D,
+	basalt_mat: Material,
+	iron_mat: Material,
+	magma_mat: Material
+) -> void:
+	## All 7 Act III (Old Endgame) Volcano Caldera platformer set-pieces are built
+	## directly into the 2 REAL sheer vertical cliff steps (t=0.22, t=0.625) and
+	## 4 TRUE carved void gaps (t=0.370..0.399, 0.540..0.5637, 0.715..0.744,
+	## 0.785..0.814) plus the grounded forged-iron caldera pendulum at t=0.89!
+	var place_plat_sign := func(z_pos: float, side: float, text: String) -> void:
+		var sz := _nudge_z_outside_chasms(z_pos, 6.0)
+		var sp := sample_spine(sz)
+		var hw := float(sp["half_width"])
+		var sx := float(sp["x"]) + side * (hw - 1.05)
+		spawn_sign(parent, Vector3(sx, sample_surface_y(sx, sz), sz), text, -side * 18.0)
+
+	# -------------------------------------------------------------------------
+	# 1. SHEER CLIFF STEP 1 (t = 0.22, +6.6m) — Obsidian Magma Vertical Elevator!
+	# -------------------------------------------------------------------------
+	var cs1_z := Z_START - 0.22 * total_length
+	var cs1_bot_z := cs1_z + 4.4
+	var cs1_top_z := cs1_z - 4.4
+	var cs1_bot_sp := sample_spine(cs1_bot_z)
+	var cs1_top_sp := sample_spine(cs1_top_z)
+	var cs1_x := float(cs1_bot_sp["x"])
+	var cs1_bot_y := float(cs1_bot_sp["y"])
+	var cs1_top_y := float(cs1_top_sp["y"])
+	var cs1_travel := maxf(5.4, (cs1_top_y - cs1_bot_y) + 0.35)
+	var elev_deck_size := Vector3(5.4, 0.55, 4.8)
+	place_plat_sign.call(cs1_bot_z + 4.8, -1.0, "SHEER OBSIDIAN CLIFF!\nRIDE THE MAGMA ELEVATOR UP!")
+
+	register_moving_platform(MovingPlatformKit.spawn_elevator(
+		_hazards_root,
+		Vector3(cs1_x, cs1_bot_y + 0.30, cs1_bot_z - 0.6),
+		cs1_travel,
+		elev_deck_size,
+		PlatformThemeFactory.make_deck_visual("volcano", elev_deck_size),
+		{
+			"name": "VolcanoObsidianElevator",
+			"speed": 2.05,
+			"pause_sec": 0.95,
+		}
+	))
+
+	# -------------------------------------------------------------------------
+	# 2. VOID GAP 1 (t = 0.370..0.399, ~16.5m) — 2-Deck Opposite-Phase Shuttles!
+	# -------------------------------------------------------------------------
+	var vg1_z_start := Z_START - 0.370 * total_length
+	var vg1_z_end := Z_START - 0.399 * total_length
+	var vg1_y_start := float(sample_spine(vg1_z_start + 1.5)["y"])
+	var vg1_y_end := float(sample_spine(vg1_z_end - 1.5)["y"])
+	var shut_size := Vector3(5.4, 0.55, 4.8)
+	place_plat_sign.call(vg1_z_start + 5.6, 1.0, "MOLTEN CALDERA CHASM!\nTIME THE OPPOSITE-PHASE OBSIDIAN SHUTTLES!")
+
+	var shut1_z := lerpf(vg1_z_start, vg1_z_end, 0.32)
+	var shut1_sp := sample_spine(shut1_z)
+	register_moving_platform(MovingPlatformKit.spawn_shuttle(
+		_hazards_root,
+		Vector3(float(shut1_sp["x"]), lerpf(vg1_y_start, vg1_y_end, 0.32) + 0.12, shut1_z),
+		2.8,
+		shut_size,
+		PlatformThemeFactory.make_deck_visual("volcano", shut_size),
+		{
+			"name": "VolcanoObsidianShuttle_1",
+			"speed": 1.60,
+			"pause_sec": 0.78,
+			"phase": 0.0,
+		}
+	))
+
+	var shut2_z := lerpf(vg1_z_start, vg1_z_end, 0.68)
+	var shut2_sp := sample_spine(shut2_z)
+	register_moving_platform(MovingPlatformKit.spawn_shuttle(
+		_hazards_root,
+		Vector3(float(shut2_sp["x"]), lerpf(vg1_y_start, vg1_y_end, 0.68) + 0.12, shut2_z),
+		2.8,
+		shut_size,
+		PlatformThemeFactory.make_deck_visual("volcano", shut_size),
+		{
+			"name": "VolcanoObsidianShuttle_2",
+			"speed": 1.60,
+			"pause_sec": 0.78,
+			"phase": 4.28,
+		}
+	))
+
+	# -------------------------------------------------------------------------
+	# 3. VOID GAP 2 (t = 0.540..0.5637, ~13.5m) — Spinning Magma-Basalt Log Roller!
+	# -------------------------------------------------------------------------
+	var vg2_z_start := Z_START - 0.540 * total_length
+	var vg2_z_end := Z_START - 0.5637 * total_length
+	var vg2_mid_z := (vg2_z_start + vg2_z_end) * 0.5
+	var vg2_y_start := float(sample_spine(vg2_z_start + 1.5)["y"])
+	var vg2_y_end := float(sample_spine(vg2_z_end - 1.5)["y"])
+	var vg2_mid_sp := sample_spine(vg2_mid_z)
+	var rol_r := 1.40
+	var rol_len := (vg2_z_start - vg2_z_end) + 0.8
+	var rol_y := (vg2_y_start + vg2_y_end) * 0.5 - rol_r * 0.45
+	place_plat_sign.call(vg2_z_start + 5.6, -1.0, "SPINNING MAGMA-BASALT LOG!\nCOUNTER-STEER ACROSS THE LAVA CHASM!")
+
+	register_moving_platform(MovingPlatformKit.spawn_roller(
+		_hazards_root,
+		Vector3(float(vg2_mid_sp["x"]), rol_y, vg2_mid_z),
+		rol_r,
+		rol_len,
+		PlatformThemeFactory.make_roller_visual("volcano", rol_r, rol_len, true),
+		{
+			"name": "VolcanoMagmaBasaltRoller",
+			"spin_speed": 1.35,
+			"along_z": true,
+			"push_strength": 0.72,
+		}
+	))
+
+	# -------------------------------------------------------------------------
+	# 4. SHEER CLIFF STEP 2 (t = 0.625, +6.8m) — Twin Lava-Vent Spring-Pads!
+	# -------------------------------------------------------------------------
+	var cs2_z := Z_START - 0.625 * total_length
+	var cs2_bot_z := cs2_z + 4.4
+	var cs2_bot_sp := sample_spine(cs2_bot_z)
+	var cs2_x := float(cs2_bot_sp["x"])
+	var cs2_bot_y := float(cs2_bot_sp["y"])
+	place_plat_sign.call(cs2_bot_z + 5.0, 1.0, "SHEER BASALT WALL!\nSTEP ON A LAVA-VENT SPRING-PAD TO LAUNCH UP!")
+
+	for s_i in range(2):
+		var sx := cs2_x + (-2.0 if s_i == 0 else 2.0)
+		register_moving_platform(MovingPlatformKit.spawn_spring_pad(
+			_hazards_root,
+			Vector3(sx, cs2_bot_y + 0.24, cs2_bot_z - 0.6),
+			2.2,
+			Vector3(0.0, 22.5, -11.5),
+			PlatformThemeFactory.make_spring_pad_visual("volcano", 2.2),
+			{
+				"name": "VolcanoLavaVentSpringPad_%d" % (s_i + 1),
+				"callout": "MAGMA VENT LAUNCH!",
+				"cooldown": 0.55,
+			}
+		))
+
+	# -------------------------------------------------------------------------
+	# 5. VOID GAP 3 (t = 0.715..0.744, ~16.5m) — 2 Living Lava-Golem NPC Carriers!
+	# -------------------------------------------------------------------------
+	var vg3_z_start := Z_START - 0.715 * total_length
+	var vg3_z_end := Z_START - 0.744 * total_length
+	var vg3_y_start := float(sample_spine(vg3_z_start + 1.5)["y"])
+	var vg3_y_end := float(sample_spine(vg3_z_end - 1.5)["y"])
+	var carrier_deck := Vector3(5.4, 0.55, 4.8)
+	place_plat_sign.call(vg3_z_start + 5.6, -1.0, "CALDERA ABYSS!\nRIDE THE LIVING MAGMA-IMP CARRIERS ACROSS!")
+
+	for c_i in range(2):
+		var frac := 0.32 if c_i == 0 else 0.68
+		var cz := lerpf(vg3_z_start, vg3_z_end, frac)
+		var csp := sample_spine(cz)
+		register_moving_platform(MovingPlatformKit.spawn_npc_carrier(
+			_hazards_root,
+			Vector3(float(csp["x"]), lerpf(vg3_y_start, vg3_y_end, frac) + 0.12, cz),
+			2.8,
+			carrier_deck,
+			PlatformThemeFactory.make_npc_carrier_visual("volcano", carrier_deck),
+			{
+				"name": "VolcanoLavaGolemCarrier_%d" % (c_i + 1),
+				"speed": 1.55,
+				"pause_sec": 0.75,
+				"phase": 0.0 if c_i == 0 else 4.36,
+				"bob_height": 0.16,
+				"bob_freq": 4.2,
+			}
+		))
+
+	# -------------------------------------------------------------------------
+	# 6. VOID GAP 4 (t = 0.785..0.814, ~16.5m) — 3-Tile Crumbling Obsidian Sprint!
+	# -------------------------------------------------------------------------
+	var vg4_z_start := Z_START - 0.785 * total_length
+	var vg4_z_end := Z_START - 0.814 * total_length
+	var vg4_y_start := float(sample_spine(vg4_z_start + 1.5)["y"])
+	var vg4_y_end := float(sample_spine(vg4_z_end - 1.5)["y"])
+	var crumble_size := Vector3(5.0, 0.55, 4.6)
+	var crumble_fracs: Array[float] = [0.22, 0.50, 0.78]
+	var crumble_x_offs: Array[float] = [-0.75, 0.75, -0.35]
+	place_plat_sign.call(vg4_z_start + 5.6, 1.0, "SCORCHED OBSIDIAN BRIDGE!\nSPRINT — TILES CRUMBLE UNDERFOOT!")
+
+	for c_idx in range(crumble_fracs.size()):
+		var frac := crumble_fracs[c_idx]
+		var cz := lerpf(vg4_z_start, vg4_z_end, frac)
+		var csp := sample_spine(cz)
+		var cx := float(csp["x"]) + crumble_x_offs[c_idx]
+		var cy := lerpf(vg4_y_start, vg4_y_end, frac) + 0.12
+		register_moving_platform(MovingPlatformKit.spawn_crumbling_tile(
+			_hazards_root,
+			Vector3(cx, cy, cz),
+			crumble_size,
+			PlatformThemeFactory.make_deck_visual("volcano", crumble_size),
+			{
+				"name": "VolcanoCrumblingObsidian_%d" % (c_idx + 1),
+				"crumble_delay": 1.75,
+				"reform_delay": 3.2,
+			}
+		))
+
+	# -------------------------------------------------------------------------
+	# 7. SOLID GROUND FINALE (t = 0.89) — Overhead Swinging Caldera Pendulum!
+	# -------------------------------------------------------------------------
+	var pend_z := _nudge_z_outside_chasms(Z_START - 0.89 * total_length, 6.0)
+	var pend_sp := sample_spine(pend_z)
+	var pend_x := float(pend_sp["x"])
+	var pend_y := float(pend_sp["y"])
+	var pend_hw := float(pend_sp["half_width"])
+	var pend_arm := 6.0
+	var pend_bob_r := 1.2
+	var pivot_y := pend_y + pend_arm + 1.50
+	place_plat_sign.call(pend_z + 6.2, -1.0, "CALDERA PENDULUM GANTRY!\nTIME YOUR DASH UNDER THE FLAMING WRECKING BALL!")
+
+	# Grounded basalt & forged-iron overhead gantry supporting the pendulum pivot
+	var gantry_half := pend_hw + 2.2
+	for side: float in [-1.0, 1.0]:
+		var gx := pend_x + side * gantry_half
+		var g_bot := sample_surface_y(gx, pend_z) - 1.4
+		var g_top := pivot_y + 0.65
+		var g_h := maxf(4.0, g_top - g_bot)
+		add_beveled_box(_props_root, Vector3(gx, g_bot + 0.8, pend_z), Vector3(2.0, 1.6, 2.0), basalt_mat, Vector3.ZERO, 0.14, "rock")
+		add_fluted_column(_props_root, Vector3(gx, (g_bot + g_top) * 0.5, pend_z), 0.72, g_h, basalt_mat, 8, Vector3.ZERO, "rock")
+		add_torus(_props_root, Vector3(gx, g_top - 0.35, pend_z), 0.88, 0.16, iron_mat, Vector3.ZERO, "metal")
+	add_beveled_box(_props_root, Vector3(pend_x, pivot_y + 0.42, pend_z), Vector3(gantry_half * 2.0 + 1.8, 0.85, 1.15), iron_mat, Vector3.ZERO, 0.12, "metal")
+	add_beveled_box(_props_root, Vector3(pend_x, pivot_y + 0.42, pend_z + 0.58), Vector3(gantry_half * 1.85, 0.24, 0.16), magma_mat, Vector3.ZERO, 0.04, "emissive")
+
+	register_moving_platform(MovingPlatformKit.spawn_pendulum(
+		_hazards_root,
+		Vector3(pend_x, pivot_y, pend_z),
+		pend_arm,
+		pend_bob_r,
+		PlatformThemeFactory.make_pendulum_visual("volcano", pend_arm, pend_bob_r),
+		{
+			"name": "VolcanoCalderaPendulum",
+			"visual_at_pivot": true,
+			"max_angle_deg": 48.0,
+			"speed": 1.80,
+			"knock_speed": 14.5,
+		}
+	))
+
+
 func _nudge_volcano_z_clear_of_chasms(raw_z: float, approach_span: float, z_min: float, z_max: float) -> float:
-	var z := clampf(raw_z, z_min, z_max)
+	var z := _nudge_z_outside_chasms(clampf(raw_z, z_min, z_max), 6.0)
 	for _attempt in range(10):
 		var blocked := false
 		for ch in _planned_chasms:
@@ -893,13 +1173,13 @@ func _nudge_volcano_z_clear_of_chasms(raw_z: float, approach_span: float, z_min:
 				blocked = true
 				var cand_up := ch_lo - approach_span - 2.0
 				if cand_up >= z_min:
-					z = cand_up
+					z = _nudge_z_outside_chasms(cand_up, 6.0)
 				else:
-					z = clampf(ch_hi + 2.0, z_min, z_max)
+					z = _nudge_z_outside_chasms(clampf(ch_hi + 2.0, z_min, z_max), 6.0)
 				break
 		if not blocked:
 			break
-	return z
+	return _nudge_z_outside_chasms(z, 6.0)
 
 
 func _build_volcano_endgame_trials(
