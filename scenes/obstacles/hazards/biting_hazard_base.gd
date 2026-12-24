@@ -679,6 +679,9 @@ func simulate_bite_on_body(target_body: RigidBody3D) -> bool:
 	_set_hit_area_monitoring(false)
 
 	# Initial bite spray right at contact point + deal health damage to player!
+	var am := get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_biter_latch"):
+		am.play_biter_latch()
 	var player_node := _resolve_player_node(target_body)
 	if player_node != null and player_node.has_method("spawn_red_burst"):
 		var bite_pos := global_position if global_position.is_finite() else target_body.global_position

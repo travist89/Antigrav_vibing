@@ -8,8 +8,8 @@ friction = 0.72
 bounce = 0.05
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_torso"]
-radius = 0.34
-height = 0.76
+radius = 0.29
+height = 1.02
 
 [sub_resource type="StandardMaterial3D" id="Mat_shirt"]
 albedo_color = Color(0.92, 0.38, 0.2, 1)
@@ -132,10 +132,12 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.12, 0)
 collision_layer = 2
 collision_mask = 5
 mass = 2.6
+continuous_cd = true
 linear_damp = 0.9
 angular_damp = 3.2
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Torso"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.14, 0)
 shape = SubResource("CapsuleShape3D_torso")
 
 [node name="BodyMesh" type="MeshInstance3D" parent="Torso"]
@@ -183,6 +185,7 @@ collision_layer = 2
 collision_mask = 5
 mass = 5.0
 physics_material_override = SubResource("PhysicsMaterial_leg")
+continuous_cd = true
 linear_damp = 0.35
 angular_damp = 1.2
 
@@ -198,6 +201,7 @@ collision_layer = 2
 collision_mask = 5
 mass = 6.4
 physics_material_override = SubResource("PhysicsMaterial_leg")
+continuous_cd = true
 linear_damp = 0.3
 angular_damp = 1.1
 
@@ -225,6 +229,7 @@ collision_layer = 2
 collision_mask = 5
 mass = 4.0
 physics_material_override = SubResource("PhysicsMaterial_leg")
+continuous_cd = true
 linear_damp = 0.3
 angular_damp = 1.1
 

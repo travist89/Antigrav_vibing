@@ -183,12 +183,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey:
 		var ke: InputEventKey = event as InputEventKey
 		if ke.pressed and not ke.echo and not ke.ctrl_pressed and not ke.alt_pressed:
-			if (
-				ke.keycode == KEY_ESCAPE
-				or ke.keycode == KEY_P
-				or ke.keycode == KEY_QUOTELEFT
-				or ke.keycode == KEY_F12
-			):
+			if ke.keycode == KEY_QUOTELEFT or ke.keycode == KEY_F12:
 				_toggle_drawer()
 				get_viewport().set_input_as_handled()
 
@@ -234,12 +229,36 @@ func _process(delta: float) -> void:
 				_lightning_timer = randf_range(2.2, 5.5)
 
 
-func _toggle_drawer() -> void:
-	_is_open = not _is_open
-	_drawer_panel.visible = _is_open
-	_refresh_toggle_btn()
+func open_drawer() -> void:
 	if _is_open:
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		return
+	_is_open = true
+	if _drawer_panel != null:
+		_drawer_panel.visible = true
+	_refresh_toggle_btn()
+	_play_ui("open")
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func close_drawer() -> void:
+	if not _is_open:
+		return
+	_is_open = false
+	if _drawer_panel != null:
+		_drawer_panel.visible = false
+	_refresh_toggle_btn()
+	_play_ui("close")
+
+
+func is_drawer_open() -> bool:
+	return _is_open
+
+
+func _toggle_drawer() -> void:
+	if _is_open:
+		close_drawer()
+	else:
+		open_drawer()
 
 
 func _build_styles() -> void:
@@ -413,8 +432,8 @@ func _build_ui() -> void:
 	pill_hbox.add_child(pill_sep)
 
 	_toggle_btn = Button.new()
-	_toggle_btn.text = "Menu [ESC]"
-	_toggle_btn.tooltip_text = "Toggle Debug & Tuning Console (ESC, P, ~, or F12)"
+	_toggle_btn.text = "Debug [~]"
+	_toggle_btn.tooltip_text = "Toggle Debug & Tuning Console (~ or F12)"
 	_toggle_btn.focus_mode = Control.FOCUS_NONE
 	_toggle_btn.add_theme_font_size_override("font_size", 13)
 	_toggle_btn.pressed.connect(_toggle_drawer)
@@ -448,7 +467,7 @@ func _build_ui() -> void:
 	header.add_child(title_lbl)
 
 	var keys_lbl := Label.new()
-	keys_lbl.text = "Toggle: [ESC] / [P]  (Fallback: ~ / F12)"
+	keys_lbl.text = "Toggle: [~] / [F12]  •  Pause: [ESC]"
 	keys_lbl.add_theme_font_size_override("font_size", 11)
 	keys_lbl.add_theme_color_override("font_color", COL_TEXT_MUTED)
 	header.add_child(keys_lbl)
@@ -467,6 +486,7 @@ func _build_ui() -> void:
 	var tab_bar: TabBar = tabs.get_tab_bar()
 	if tab_bar != null:
 		tab_bar.focus_mode = Control.FOCUS_NONE
+	tabs.tab_changed.connect(func(_tab_idx: int) -> void: _play_ui("switch"))
 	main_vbox.add_child(tabs)
 
 	tabs.add_child(_build_levels_tab())
@@ -482,14 +502,14 @@ func _build_ui() -> void:
 	main_vbox.add_child(footer)
 
 	_status_label = Label.new()
-	_status_label.text = "Tune live! Press [ESC] or [P] to close."
+	_status_label.text = "Tune live! Press [~] or [F12] to close."
 	_status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_status_label.add_theme_font_size_override("font_size", 12)
 	_status_label.add_theme_color_override("font_color", COL_TEXT_MUTED)
 	footer.add_child(_status_label)
 
 	var close_btn := Button.new()
-	close_btn.text = "Close [ESC]"
+	close_btn.text = "Close [~]"
 	close_btn.focus_mode = Control.FOCUS_NONE
 	_style_action_button(close_btn)
 	close_btn.pressed.connect(_toggle_drawer)
@@ -598,6 +618,7 @@ func set_level_catalog(level_labels: Array[String]) -> void:
 		btn.add_theme_font_size_override("font_size", 12)
 		var idx: int = i
 		btn.pressed.connect(func() -> void:
+			_play_ui("select")
 			_active_level = idx
 			level_requested.emit(idx)
 			_refresh_highlights()
@@ -637,6 +658,7 @@ func sync_level_selection(level_idx: int, milestones: Array[Dictionary]) -> void
 		btn.add_theme_font_size_override("font_size", 12)
 		_style_action_button(btn)
 		btn.pressed.connect(func() -> void:
+			_play_ui("click")
 			milestone_warp_requested.emit(m_pos, m_title)
 			_set_status("Warped to %s!" % m_title)
 		)
@@ -671,6 +693,7 @@ func _build_character_tab() -> ScrollContainer:
 	young_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	young_btn.add_theme_font_size_override("font_size", 12)
 	young_btn.pressed.connect(func() -> void:
+		_play_ui("select")
 		_active_age_stage = 0
 		age_model_requested.emit(0, _active_model)
 		_refresh_highlights()
@@ -686,6 +709,7 @@ func _build_character_tab() -> ScrollContainer:
 	middle_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	middle_btn.add_theme_font_size_override("font_size", 12)
 	middle_btn.pressed.connect(func() -> void:
+		_play_ui("select")
 		_active_age_stage = 1
 		age_model_requested.emit(1, _active_model)
 		_refresh_highlights()
@@ -726,6 +750,7 @@ func _build_character_tab() -> ScrollContainer:
 		btn.add_theme_font_size_override("font_size", 12)
 		var idx: int = i
 		btn.pressed.connect(func() -> void:
+			_play_ui("select")
 			_active_model = idx
 			age_model_requested.emit(_active_age_stage, idx)
 			_refresh_highlights()
@@ -773,6 +798,7 @@ func _build_controls_tab() -> ScrollContainer:
 		btn.add_theme_font_size_override("font_size", 12)
 		var idx: int = i
 		btn.pressed.connect(func() -> void:
+			_play_ui("select")
 			_active_control = idx
 			control_scheme_requested.emit(idx)
 			_refresh_highlights()
@@ -846,6 +872,7 @@ func _build_visuals_tab() -> ScrollContainer:
 	_tod_enable_check.button_pressed = false
 	_tod_enable_check.focus_mode = Control.FOCUS_NONE
 	_tod_enable_check.toggled.connect(func(on: bool) -> void:
+		_play_ui("toggle_on" if on else "toggle_off")
 		_day_night_enabled = on
 		if on:
 			_apply_time_of_day()
@@ -881,6 +908,7 @@ func _build_visuals_tab() -> ScrollContainer:
 	_auto_cycle_check.text = "Auto Cycle"
 	_auto_cycle_check.focus_mode = Control.FOCUS_NONE
 	_auto_cycle_check.toggled.connect(func(on: bool) -> void:
+		_play_ui("toggle_on" if on else "toggle_off")
 		_auto_cycle = on
 		if on:
 			_day_night_enabled = true
@@ -936,7 +964,10 @@ func _build_visuals_tab() -> ScrollContainer:
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.add_theme_font_size_override("font_size", 12)
 		var idx: int = i
-		btn.pressed.connect(func() -> void: _set_weather(idx))
+		btn.pressed.connect(func() -> void:
+			_play_ui("select")
+			_set_weather(idx)
+		)
 		w_grid.add_child(btn)
 		_weather_buttons.append(btn)
 
@@ -958,6 +989,7 @@ func _populate_art_buttons(art_names: Array[String]) -> void:
 		btn.add_theme_font_size_override("font_size", 12)
 		var idx: int = i
 		btn.pressed.connect(func() -> void:
+			_play_ui("select")
 			_active_art = idx
 			art_style_requested.emit(idx)
 			_refresh_highlights()
@@ -1056,23 +1088,106 @@ func _build_physics_tab() -> ScrollContainer:
 # --- Tab 6: Audio & UI ---
 
 func _build_audio_ui_tab() -> ScrollContainer:
-	var tab: Dictionary = _create_tab_scroll("UI & Config")
+	var tab: Dictionary = _create_tab_scroll("Audio & UI")
 	var scroll: ScrollContainer = tab["scroll"] as ScrollContainer
 	var content: VBoxContainer = tab["content"] as VBoxContainer
 
 	var audio_card: Dictionary = _create_section_card(
 		content,
-		"Audio (Reset for Overhaul)",
-		"All legacy audio has been removed while we record fresh sounds. See AUDIO_PLAN.md for the recording checklist."
+		"Kenney CC0 Audio Mixer",
+		"Multi-bus audio (Master / SFX / Voice / UI) with surface-aware dragging & zero constant wind noise."
 	)
 	var audio_body: VBoxContainer = audio_card["body"] as VBoxContainer
 
-	var audio_note := Label.new()
-	audio_note.text = "Status: Silent build — ready for fresh recorded SFX, dragging loops, NPCs, weather & voice lines."
-	audio_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	audio_note.add_theme_font_size_override("font_size", 12)
-	audio_note.add_theme_color_override("font_color", COL_TEXT_NORMAL)
-	audio_body.add_child(audio_note)
+	var bus_defs: Array = [
+		{"bus": "Master", "label": "Master Volume", "default": 0.0},
+		{"bus": "SFX", "label": "SFX & Dragging", "default": -1.5},
+		{"bus": "Voice", "label": "Announcer & Squad Voice", "default": -2.0},
+		{"bus": "UI", "label": "UI & Checkpoints", "default": -4.0},
+	]
+	for bdef_var in bus_defs:
+		var bdef: Dictionary = bdef_var as Dictionary
+		var bus_name: String = str(bdef["bus"])
+		var init_db: float = float(bdef["default"])
+		var lbl := Label.new()
+		lbl.text = "%s: %+.0f dB" % [str(bdef["label"]), init_db]
+		lbl.add_theme_font_size_override("font_size", 12)
+		lbl.add_theme_color_override("font_color", COL_TEXT_NORMAL)
+		audio_body.add_child(lbl)
+
+		var sl := HSlider.new()
+		sl.min_value = -36.0
+		sl.max_value = 6.0
+		sl.step = 1.0
+		sl.value = init_db
+		sl.focus_mode = Control.FOCUS_NONE
+		var captured_bus: String = bus_name
+		var captured_title: String = str(bdef["label"])
+		var captured_lbl: Label = lbl
+		sl.value_changed.connect(func(db: float) -> void:
+			var am: Node = get_node_or_null("/root/AudioManager")
+			if am != null and am.has_method("set_bus_volume_db"):
+				am.set_bus_volume_db(captured_bus, db)
+			captured_lbl.text = "%s: %+.0f dB" % [captured_title, db]
+		)
+		audio_body.add_child(sl)
+
+	var mute_btn := CheckButton.new()
+	mute_btn.text = "Mute All Audio [V]"
+	mute_btn.focus_mode = Control.FOCUS_NONE
+	mute_btn.toggled.connect(func(on: bool) -> void:
+		var am: Node = get_node_or_null("/root/AudioManager")
+		if am != null and am.has_method("is_muted") and am.has_method("toggle_mute"):
+			if bool(am.is_muted()) != on:
+				am.toggle_mute()
+		_set_status("Audio muted" if on else "Audio unmuted")
+	)
+	audio_body.add_child(mute_btn)
+
+	var test_row := HBoxContainer.new()
+	test_row.add_theme_constant_override("separation", 6)
+	audio_body.add_child(test_row)
+
+	var test_chk := Button.new()
+	test_chk.text = "Test Checkpoint"
+	test_chk.focus_mode = Control.FOCUS_NONE
+	test_chk.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_action_button(test_chk)
+	test_chk.pressed.connect(func() -> void:
+		var am: Node = get_node_or_null("/root/AudioManager")
+		if am != null and am.has_method("play_checkpoint"):
+			am.play_checkpoint(false)
+	)
+	test_row.add_child(test_chk)
+
+	var test_smash := Button.new()
+	test_smash.text = "Test Biter Smash"
+	test_smash.focus_mode = Control.FOCUS_NONE
+	test_smash.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_action_button(test_smash)
+	test_smash.pressed.connect(func() -> void:
+		var am: Node = get_node_or_null("/root/AudioManager")
+		if am != null and am.has_method("play_biter_smash"):
+			am.play_biter_smash()
+	)
+	test_row.add_child(test_smash)
+
+	var test_voice := Button.new()
+	test_voice.text = "Reload Voice [Shift+V]"
+	test_voice.focus_mode = Control.FOCUS_NONE
+	test_voice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_action_button(test_voice)
+	test_voice.pressed.connect(func() -> void:
+		var am: Node = get_node_or_null("/root/AudioManager")
+		if am != null and am.has_method("reload_voice_packs"):
+			var cnt: int = int(am.reload_voice_packs())
+			_set_status("Loaded %d custom squad voice clip(s) from assets/audio/voice/" % cnt)
+			if cnt > 0 and am.has_method("play_custom_voice"):
+				am.play_custom_voice("grunts", 1.0)
+			elif am.has_method("play_summit"):
+				am.play_summit()
+	)
+	test_row.add_child(test_voice)
 
 	var ui_card: Dictionary = _create_section_card(
 		content,
@@ -1086,6 +1201,7 @@ func _build_audio_ui_tab() -> ScrollContainer:
 	_floating_check.button_pressed = _show_floating_switchers
 	_floating_check.focus_mode = Control.FOCUS_NONE
 	_floating_check.toggled.connect(func(show_panels: bool) -> void:
+		_play_ui("toggle_on" if show_panels else "toggle_off")
 		_show_floating_switchers = show_panels
 		floating_switchers_toggled.emit(show_panels)
 		_set_status("Legacy Side Panels: %s" % ("ON" if show_panels else "OFF"))
@@ -1143,6 +1259,7 @@ func _on_weight_changed(val: float) -> void:
 
 
 func _on_vsync_toggled(enabled: bool) -> void:
+	_play_ui("toggle_on" if enabled else "toggle_off")
 	DisplayServer.window_set_vsync_mode(
 		DisplayServer.VSYNC_ENABLED if enabled else DisplayServer.VSYNC_DISABLED
 	)
@@ -1150,12 +1267,14 @@ func _on_vsync_toggled(enabled: bool) -> void:
 
 
 func _on_respawn_pressed() -> void:
+	_play_ui("click")
 	if _player != null and _player.has_method("respawn"):
 		_player.respawn()
 		_set_status("Respawned at start pad!")
 
 
 func _on_warp_up_pressed() -> void:
+	_play_ui("click")
 	if _player == null:
 		return
 	var shift: Vector3 = Vector3(0.0, 15.0, -32.0)
@@ -1169,6 +1288,7 @@ func _on_warp_up_pressed() -> void:
 
 
 func _reset_knobs() -> void:
+	_play_ui("click")
 	_gravity_slider.value = 18.0
 	_timescale_slider.value = 1.0
 	_weight_slider.value = 1.0
@@ -1287,6 +1407,7 @@ func _spawn_weather_particles(color: Color, vel: Vector3, box_size: Vector3, amo
 
 
 func _on_copy_config() -> void:
+	_play_ui("confirm")
 	var model_idx: int = clampi(_active_model, 0, MODEL_LABELS.size() - 1)
 	var stage_idx: int = clampi(_active_age_stage, 0, STAGE_NAMES.size() - 1)
 	var model_name: String = YOUNG_MODEL_LABELS[model_idx] if stage_idx == 0 else MODEL_LABELS[model_idx]
@@ -1313,10 +1434,10 @@ func _refresh_toggle_btn() -> void:
 	if _toggle_btn == null:
 		return
 	if _is_open:
-		_toggle_btn.text = "Close [ESC]"
+		_toggle_btn.text = "Close [~]"
 		_style_selectable_button(_toggle_btn, true)
 	else:
-		_toggle_btn.text = "Menu [ESC]"
+		_toggle_btn.text = "Debug [~]"
 		_style_action_button(_toggle_btn)
 
 
@@ -1385,6 +1506,12 @@ func _style_disabled_button(btn: Button) -> void:
 	btn.add_theme_stylebox_override("normal", _disabled_style)
 	btn.add_theme_stylebox_override("disabled", _disabled_style)
 	btn.add_theme_color_override("font_disabled_color", COL_TEXT_DISABLED)
+
+
+func _play_ui(kind: String = "click") -> void:
+	var am: Node = get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_ui"):
+		am.play_ui(kind)
 
 
 func _set_status(msg: String) -> void:

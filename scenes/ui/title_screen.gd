@@ -375,7 +375,10 @@ func _build_character_selector_view(parent: VBoxContainer) -> void:
 	_char_select_box.add_child(_char_tagline_label)
 
 	var back_btn := _make_menu_button("BACK", false)
-	back_btn.pressed.connect(_show_main_menu_view)
+	back_btn.pressed.connect(func() -> void:
+		_play_ui_sfx("back")
+		_show_main_menu_view()
+	)
 	_char_select_box.add_child(back_btn)
 
 
@@ -453,7 +456,10 @@ func _build_settings_view(parent: VBoxContainer) -> void:
 	_settings_box.add_child(_vsync_check)
 
 	var back_btn := _make_menu_button("BACK", false)
-	back_btn.pressed.connect(_show_main_menu_view)
+	back_btn.pressed.connect(func() -> void:
+		_play_ui_sfx("back")
+		_show_main_menu_view()
+	)
 	_settings_box.add_child(back_btn)
 
 
@@ -546,7 +552,14 @@ func _show_main_menu_view() -> void:
 		_stage.call("set_manual_preview", _selected_model_index, current_age, true)
 
 
+func _play_ui_sfx(kind: String) -> void:
+	var am := get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_ui"):
+		am.play_ui(kind)
+
+
 func _show_character_selector_view() -> void:
+	_play_ui_sfx("click")
 	_in_character_selector = true
 	_main_menu_box.visible = false
 	_char_select_box.visible = true
@@ -559,6 +572,7 @@ func _show_character_selector_view() -> void:
 
 
 func _show_settings_view() -> void:
+	_play_ui_sfx("click")
 	_in_character_selector = false
 	_main_menu_box.visible = false
 	_char_select_box.visible = false
@@ -567,14 +581,17 @@ func _show_settings_view() -> void:
 
 
 func _on_start_game_pressed() -> void:
+	_play_ui_sfx("confirm")
 	start_game_requested.emit(_selected_model_index)
 
 
 func _on_exit_game_pressed() -> void:
+	_play_ui_sfx("click")
 	get_tree().quit()
 
 
 func _on_model_selected(index: int) -> void:
+	_play_ui_sfx("select")
 	_selected_model_index = clampi(index, 0, MODEL_LABELS.size() - 1)
 	if is_instance_valid(_stage) and _stage.has_method("set_manual_preview"):
 		_stage.call("set_manual_preview", _selected_model_index, _inspect_age_stage, false)
@@ -582,6 +599,7 @@ func _on_model_selected(index: int) -> void:
 
 
 func _on_inspect_age_pressed(age_stage: int) -> void:
+	_play_ui_sfx("select")
 	_inspect_age_stage = clampi(age_stage, 0, 2)
 	if is_instance_valid(_stage) and _stage.has_method("set_manual_preview"):
 		_stage.call("set_manual_preview", _selected_model_index, _inspect_age_stage, false)
@@ -688,6 +706,7 @@ func _on_mouse_sensitivity_changed(value: float) -> void:
 
 
 func _on_fullscreen_toggled(toggled_on: bool) -> void:
+	_play_ui_sfx("toggle_on" if toggled_on else "toggle_off")
 	if toggled_on:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	else:
@@ -695,6 +714,7 @@ func _on_fullscreen_toggled(toggled_on: bool) -> void:
 
 
 func _on_vsync_toggled(toggled_on: bool) -> void:
+	_play_ui_sfx("toggle_on" if toggled_on else "toggle_off")
 	if toggled_on:
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
 	else:

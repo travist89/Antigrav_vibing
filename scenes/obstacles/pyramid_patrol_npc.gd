@@ -255,6 +255,9 @@ func _slam_player(player: Node3D, hit_rb: RigidBody3D, is_enraged: bool) -> void
 			player.spawn_red_burst(hit_rb.global_position, 14 if is_enraged else 10, 3.8 if is_enraged else 3.2)
 		if player.has_method("take_hazard_damage"):
 			player.take_hazard_damage("moving_obstacle")
+		var am := get_node_or_null("/root/AudioManager")
+		if am != null and am.has_method("play_patrol_bonk"):
+			am.play_patrol_bonk()
 		if is_enraged and player.has_method("trigger_trick_callout"):
 			player.trigger_trick_callout("PATROL ENRAGED!", 1.8)
 

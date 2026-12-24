@@ -35,6 +35,9 @@ func _on_body_entered(body: Node) -> void:
 	var player := _resolve_player(body)
 	if is_instance_valid(player) and player.has_method("take_hazard_damage"):
 		_hit_cooldown = player_hit_cooldown
+		var am := get_node_or_null("/root/AudioManager")
+		if am != null and am.has_method("play_boulder_hit"):
+			am.play_boulder_hit()
 		player.take_hazard_damage("moving_obstacle")
 
 

@@ -110,6 +110,9 @@ func _fire_charged_leap(player: Node3D) -> void:
 	torso.apply_central_impulse(leap_vec)
 	_coyote_timer = 0.0
 	_jump_cooldown = JUMP_COOLDOWN
+	var am := player.get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_jump"):
+		am.play_jump(ratio >= 0.45)
 	if ratio >= 0.72 and player.has_method("trigger_trick_callout"):
 		player.trigger_trick_callout("FULL-CHARGE LEAP!", 1.35)
 
@@ -133,6 +136,9 @@ func _trigger_young_roll(player: Node3D, dir_sign: float) -> void:
 	torso.apply_torque_impulse(cam_fwd * (-dir_sign * 15.0 * torso.mass))
 	_roll_cooldown = 0.42
 	_roll_timer = 0.45
+	var am := player.get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_roll"):
+		am.play_roll()
 
 
 func step_physics(player: Node3D, delta: float) -> Dictionary:
@@ -279,7 +285,7 @@ func _animate_young_limbs(player: Node3D, delta: float, is_moving: bool, is_craw
 
 	var swing := sin(_stride_phase) * (0.92 if is_crawling else 0.72) if is_moving else 0.0
 	var reach_forward := lerpf(0.0, 1.25, _crawl_blend)
-	anim_root.position.y = lerpf(anim_root.position.y, lerpf(0.0, -0.18, _crawl_blend), clampf(delta * 12.0, 0.0, 1.0))
+	anim_root.position.y = lerpf(anim_root.position.y, lerpf(-0.025, 0.08, _crawl_blend), clampf(delta * 12.0, 0.0, 1.0))
 
 	var l_arm := anim_root.get_node_or_null("LeftArmPivot") as Node3D
 	var r_arm := anim_root.get_node_or_null("RightArmPivot") as Node3D
@@ -303,7 +309,7 @@ func _reset_anim_pose(player: Node3D) -> void:
 	var anim_root := torso.get_node_or_null("VisualSkin/YoungAnimRoot") as Node3D
 	if anim_root == null:
 		return
-	anim_root.position.y = 0.0
+	anim_root.position.y = -0.025
 	for n in ["LeftArmPivot", "RightArmPivot", "LeftLegPivot", "RightLegPivot"]:
 		var p := anim_root.get_node_or_null(n) as Node3D
 		if p != null:
@@ -353,8 +359,21 @@ func _is_grounded(player: Node3D, torso: RigidBody3D) -> bool:
 	var space := world.direct_space_state
 	if space == null:
 		return true
-	var from := torso.global_position
-	var to := from + Vector3.DOWN * 0.92
-	var query := PhysicsRayQueryParameters3D.create(from, to, 1)
-	var hit := space.intersect_ray(query)
-	return not hit.is_empty()
+	var exclude: Array[RID] = [torso.get_rid()]
+	var base := torso.global_position
+	var offsets: Array[Vector3] = [
+		Vector3.ZERO,
+		Vector3(0.20, 0.0, 0.0),
+		Vector3(-0.20, 0.0, 0.0),
+		Vector3(0.0, 0.0, 0.20),
+		Vector3(0.0, 0.0, -0.20),
+	]
+	for off in offsets:
+		var from := base + off
+		var to := from + Vector3.DOWN * 1.08
+		var query := PhysicsRayQueryParameters3D.create(from, to, 5)
+		query.exclude = exclude
+		var hit := space.intersect_ray(query)
+		if not hit.is_empty():
+			return true
+	return false

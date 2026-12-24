@@ -1,0 +1,13 @@
+Kenney Audio Assets — CC0 1.0 Universal (Public Domain)
+Source: https://kenney.nl/assets/category:Audio
+
+Packs curated into assets/audio/:
+- Impact Sounds (https://kenney.nl/assets/impact-sounds)
+- Interface Sounds (https://kenney.nl/assets/interface-sounds)
+- RPG Audio (https://kenney.nl/assets/rpg-audio)
+- Digital Audio (https://kenney.nl/assets/digital-audio)
+- Sci-Fi Sounds (https://kenney.nl/assets/sci-fi-sounds)
+- Music Jingles (https://kenney.nl/assets/music-jingles)
+- Voiceover Pack Fighter (https://kenney.nl/assets/voiceover-pack-fighter)
+
+License: Creative Commons Zero (CC0 1.0 Universal) — free for personal and commercial use with no attribution required (crediting Kenney.nl is appreciated).

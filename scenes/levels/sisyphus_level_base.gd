@@ -914,6 +914,7 @@ func _build_ribbon_terrain(cfg: Dictionary) -> void:
 	body.physics_material_override = _phys_ground
 	var shape := ConcavePolygonShape3D.new()
 	shape.set_faces(col_faces)
+	shape.backface_collision = true
 	var col_node := CollisionShape3D.new()
 	col_node.shape = shape
 	body.add_child(col_node)

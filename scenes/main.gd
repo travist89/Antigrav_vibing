@@ -6,6 +6,7 @@ const LevelManagerScript = preload("res://scenes/levels/level_manager.gd")
 const SkyboxLoader = preload("res://scenes/scenery/skybox_loader.gd")
 const PersonaCardPopupScript = preload("res://scenes/ui/persona_card_popup.gd")
 const TitleScreenScript = preload("res://scenes/ui/title_screen.gd")
+const PauseMenuScript = preload("res://scenes/ui/pause_menu.gd")
 const MustardCutsceneScript = preload("res://scenes/finale/mustard_heaven_cutscene.gd")
 const AgeTransitionCutsceneScript = preload("res://scenes/ui/age_transition_cutscene.gd")
 const DEFAULT_CONTROL_SCHEME_INDEX: int = 3
@@ -37,6 +38,7 @@ var _duat_env: Environment = null
 var _duat_saved_dir_light: Dictionary = {}
 var _persona_card: CanvasLayer = null
 var _title_screen: CanvasLayer = null
+var _pause_menu: CanvasLayer = null
 var _mustard_cutscene: Node3D = null
 var _age_cutscene: Node3D = null
 var _in_title_screen: bool = false
@@ -76,6 +78,22 @@ func _ready() -> void:
 		_title_screen.mouse_sensitivity_changed.connect(_on_mouse_sensitivity_changed)
 	if _title_screen.has_signal("preview_map_switch_requested"):
 		_title_screen.preview_map_switch_requested.connect(_on_title_preview_map_switch)
+
+	_pause_menu = PauseMenuScript.new()
+	_pause_menu.name = "PauseMenu"
+	add_child(_pause_menu)
+	if _pause_menu.has_method("set_can_pause_callback"):
+		_pause_menu.set_can_pause_callback(can_open_pause_menu)
+	if _pause_menu.has_signal("pause_opened"):
+		_pause_menu.pause_opened.connect(_on_pause_menu_opened)
+	if _pause_menu.has_signal("resume_requested"):
+		_pause_menu.resume_requested.connect(_on_pause_resume_requested)
+	if _pause_menu.has_signal("restart_requested"):
+		_pause_menu.restart_requested.connect(_on_pause_restart_requested)
+	if _pause_menu.has_signal("open_debug_requested"):
+		_pause_menu.open_debug_requested.connect(_on_pause_open_debug_requested)
+	if _pause_menu.has_signal("title_screen_requested"):
+		_pause_menu.title_screen_requested.connect(_on_pause_title_screen_requested)
 
 	if player != null and hud != null:
 		player.stats_updated.connect(hud.on_player_stats_updated)
@@ -211,6 +229,9 @@ func _on_age_model_selected(age_stage: int, model_index: int) -> void:
 	var stage_changed := (age_stage != _active_age_stage)
 	_active_age_stage = age_stage
 	_active_prototype_index = model_index
+	var am_age := get_node_or_null("/root/AudioManager")
+	if am_age != null and am_age.has_method("set_age_stage"):
+		am_age.set_age_stage(_active_age_stage)
 	if player != null and player.has_method("set_age_stage"):
 		var ctrl_info: Dictionary = player.set_age_stage(_active_age_stage)
 		if hud != null:
@@ -339,6 +360,10 @@ func _on_sky_launch_completed() -> void:
 	if afterlife_overlay != null and afterlife_overlay.has_method("play_fade_in"):
 		afterlife_overlay.play_fade_in(0.5)
 
+	var am_duat := get_node_or_null("/root/AudioManager")
+	if am_duat != null and am_duat.has_method("play_music_for_context"):
+		am_duat.play_music_for_context("duat")
+
 
 func _on_osiris_dialogue_changed(line: String) -> void:
 	if afterlife_overlay != null and afterlife_overlay.has_method("set_osiris_dialogue"):
@@ -443,6 +468,17 @@ func _respawn_from_afterlife(fade_from_whiteout: bool = false) -> void:
 
 	if fade_from_whiteout and afterlife_overlay != null and afterlife_overlay.has_method("play_whiteout_fade_out"):
 		afterlife_overlay.play_whiteout_fade_out(1.1)
+
+	if _level_manager != null and _level_manager.has_method("get_catalog_entries"):
+		var entries: Array = _level_manager.get_catalog_entries()
+		if _active_level_index >= 0 and _active_level_index < entries.size():
+			var cur_info: Dictionary = entries[_active_level_index] as Dictionary
+			var am_res := get_node_or_null("/root/AudioManager")
+			if am_res != null:
+				if am_res.has_method("set_surface_for_level"):
+					am_res.set_surface_for_level(str(cur_info.get("id", "stone")))
+				if am_res.has_method("play_music_for_context"):
+					am_res.play_music_for_context(_resolve_level_music_context(cur_info))
 
 	_in_respawn = false
 
@@ -627,11 +663,39 @@ func _on_level_selected(index: int) -> void:
 		if debug_menu.has_method("sync_level_selection"):
 			debug_menu.sync_level_selection(_active_level_index, _level_manager.get_active_milestones())
 
+	if is_instance_valid(_pause_menu) and _pause_menu.has_method("set_level_name"):
+		_pause_menu.set_level_name(str(info.get("name", "Sisyphus Hill")))
+
+	var am := get_node_or_null("/root/AudioManager")
+	if am != null:
+		if am.has_method("set_surface_for_level"):
+			am.set_surface_for_level(str(info.get("id", "stone")))
+		if am.has_method("play_music_for_context"):
+			am.play_music_for_context(_resolve_level_music_context(info))
+		if am.has_method("play_level_start"):
+			am.play_level_start()
+
+
+func _resolve_level_music_context(info: Dictionary) -> String:
+	var lvl_id := str(info.get("id", "")).to_lower()
+	if lvl_id.contains("mustard"):
+		return "mustard_heaven"
+	if info.has("age_stage"):
+		var st := int(info["age_stage"])
+		if st == PrototypeManager.AgeStage.YOUNG:
+			return "act_1"
+		if st == PrototypeManager.AgeStage.OLD:
+			return "act_3"
+	return "act_2"
+
 
 func _on_custom_level_summit() -> void:
 	if _advancing_level:
 		return
 	_advancing_level = true
+	var am := get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_summit"):
+		am.play_summit()
 	if player != null and player.has_method("notify_summit_reached"):
 		player.notify_summit_reached()
 	if _level_manager == null:
@@ -708,7 +772,51 @@ func _on_age_powerup_selected(powerup: Dictionary) -> void:
 		player.set_active_age_powerup(powerup)
 
 
+func can_open_pause_menu() -> bool:
+	return not _in_title_screen
+
+
+func _on_pause_menu_opened() -> void:
+	if debug_menu != null and debug_menu.has_method("close_drawer"):
+		debug_menu.close_drawer()
+
+
+func _on_pause_resume_requested() -> void:
+	get_tree().paused = false
+
+
+func _on_pause_restart_requested() -> void:
+	get_tree().paused = false
+	var state: int = int(player.get_player_state()) if (player != null and player.has_method("get_player_state")) else 0
+	var crossing_visible: bool = afterlife_crossing != null and afterlife_crossing.visible
+	if state != 0 or crossing_visible:
+		_respawn_from_afterlife(false)
+		return
+	if player != null and player.has_method("respawn"):
+		player.respawn()
+	elif player != null and player.has_method("respawn_to_hill_start"):
+		player.respawn_to_hill_start()
+
+
+func _on_pause_open_debug_requested() -> void:
+	get_tree().paused = false
+	if debug_menu != null and debug_menu.has_method("open_drawer"):
+		debug_menu.open_drawer()
+
+
+func _on_pause_title_screen_requested() -> void:
+	get_tree().paused = false
+	if debug_menu != null and debug_menu.has_method("close_drawer"):
+		debug_menu.close_drawer()
+	_open_title_screen()
+
+
 func _open_title_screen() -> void:
+	get_tree().paused = false
+	if is_instance_valid(_pause_menu) and _pause_menu.has_method("close_pause_menu"):
+		_pause_menu.close_pause_menu(false, false)
+	if debug_menu != null and debug_menu.has_method("close_drawer"):
+		debug_menu.close_drawer()
 	_in_title_screen = true
 	_in_cutscene = false
 	_in_age_cutscene = false
@@ -732,6 +840,9 @@ func _open_title_screen() -> void:
 		player.process_mode = Node.PROCESS_MODE_DISABLED
 	if is_instance_valid(_title_screen) and _title_screen.has_method("open_title_screen"):
 		_title_screen.open_title_screen(self, _active_prototype_index)
+	var am_title := get_node_or_null("/root/AudioManager")
+	if am_title != null and am_title.has_method("play_music_for_context"):
+		am_title.play_music_for_context("title")
 
 
 func _on_title_preview_map_switch() -> void:

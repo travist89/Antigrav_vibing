@@ -313,6 +313,9 @@ class BreakableWallNode extends Node3D:
 				_player.call("trigger_trick_callout", "WALL SHATTERED!", 1.8)
 			if _player.has_method("trigger_impact_crunch"):
 				_player.call("trigger_impact_crunch", global_position + Vector3(0.0, _wall_height * 0.5, 0.0), 1.0)
+		var am := get_node_or_null("/root/AudioManager")
+		if am != null and am.has_method("play_wall_shatter"):
+			am.play_wall_shatter()
 
 	func _update_debris(delta: float) -> void:
 		if _shatter_timer <= 0.0:
@@ -632,6 +635,9 @@ class SizeElixirNode extends Node3D:
 		if torso_pos.distance_to(pickup_center) <= PICKUP_RANGE or torso_pos.distance_to(global_position) <= PICKUP_RANGE:
 			if _player.has_method("apply_size_elixir"):
 				_player.call("apply_size_elixir", _target_scale, _duration)
+			var am := get_node_or_null("/root/AudioManager")
+			if am != null and am.has_method("play_pickup"):
+				am.play_pickup("wank_it" if _is_size_down else "ed_pill")
 			_active = false
 			_respawn_timer = RESPAWN_SECONDS
 			_set_active_visuals(false)

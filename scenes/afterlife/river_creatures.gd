@@ -143,6 +143,10 @@ func _execute_rip_apart() -> void:
 			if i % 3 == 0:
 				_creatures[i]["gib_idx"] = (i / 3) % _gibs.size()
 
+	var am := get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_death"):
+		am.play_death(true)
+
 
 func _apply_frenzy_forces() -> void:
 	if _target_bodies.is_empty():

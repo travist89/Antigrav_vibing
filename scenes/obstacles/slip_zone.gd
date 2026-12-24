@@ -38,6 +38,10 @@ func _physics_process(delta: float) -> void:
 func _on_body_entered(body: Node3D) -> void:
 	if body is RigidBody3D and not _bodies_inside.has(body):
 		_bodies_inside.append(body)
+		if (body.collision_layer & 2) != 0:
+			var am := get_node_or_null("/root/AudioManager")
+			if am != null and am.has_method("play_slip"):
+				am.play_slip()
 
 
 func _on_body_exited(body: Node3D) -> void:

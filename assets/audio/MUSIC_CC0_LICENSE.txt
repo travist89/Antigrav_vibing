@@ -1,0 +1,51 @@
+Broken Leg Sisyphus — CC0 Public Domain Orchestral Soundtrack
+==============================================================
+
+All 6 music tracks in `assets/audio/music/` are released under the
+Creative Commons Zero (CC0 1.0 Universal — Public Domain Dedication) license
+from OpenGameArt.org. No attribution is legally required, and all tracks are
+credited below for good stewardship.
+
+License: https://creativecommons.org/publicdomain/zero/1.0/
+
+1. 01_title_once_upon_a_time.mp3
+   - Title: Once Upon a Time (loop)
+   - Composer: TAD
+   - In-Game Context: Title Screen ("title")
+   - Source: https://opengameart.org/content/once-upon-a-time-loop
+   - License: CC0 1.0 Universal (Public Domain)
+
+2. 02_act1_at_home.mp3
+   - Title: Town Theme RPG
+   - Composer: cynicmusic (pixelsphere.org)
+   - In-Game Context: Act I — Young ("act_1")
+   - Source: https://opengameart.org/content/town-theme-rpg
+   - License: CC0 1.0 Universal (Public Domain)
+
+3. 03_act2_fantasy_orchestral.mp3
+   - Title: Fantasy Orchestral Theme
+   - Composer: Joth
+   - In-Game Context: Act II — Adult ("act_2")
+   - Source: https://opengameart.org/content/fantasy-orchestral-theme
+   - License: CC0 1.0 Universal (Public Domain)
+
+4. 04_act3_hope_battle.ogg
+   - Title: Hope (Orchestral Battle Music)
+   - Composer: MintoDog
+   - In-Game Context: Act III — Old ("act_3")
+   - Source: https://opengameart.org/content/hopeorchestral-battle-music
+   - License: CC0 1.0 Universal (Public Domain)
+
+5. 05_duat_great_labyrinth.ogg
+   - Title: Great Labyrinth (Orchestral Dungeon Music)
+   - Composer: MintoDog
+   - In-Game Context: Death River / Duat ("duat")
+   - Source: https://opengameart.org/content/great-labyrinthorchestral-dungeon-music
+   - License: CC0 1.0 Universal (Public Domain)
+
+6. 06_finale_fantasy_choir.mp3
+   - Title: Fantasy Choir I (from Fantasy Choir — 3 Orchestral Pieces)
+   - Composer: Cesar da Rocha (cesisco)
+   - In-Game Context: Mustard Heaven Finale ("mustard_heaven")
+   - Source: https://opengameart.org/content/fantasy-choir-3-orchestral-pieces
+   - License: CC0 1.0 Universal (Public Domain)

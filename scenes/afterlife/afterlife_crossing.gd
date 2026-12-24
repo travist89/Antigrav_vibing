@@ -109,6 +109,9 @@ func start_crossing(player: Node3D) -> void:
 	_boat_wheel_spin = 0.0
 	_entering_portal_idx = -1
 	_portal_whiteout_elapsed = 0.0
+	var am_duat := get_node_or_null("/root/AudioManager")
+	if am_duat != null and am_duat.has_method("set_surface"):
+		am_duat.set_surface("wood")
 	if is_instance_valid(boat) and boat.has_method("reset_sailing_pose"):
 		boat.reset_sailing_pose()
 	if is_instance_valid(player):
@@ -274,6 +277,9 @@ func _trigger_water_grab() -> void:
 
 	var torso := _get_player_torso()
 	var fell_pos := torso.global_position if is_instance_valid(torso) else global_position
+	var am_splash := get_node_or_null("/root/AudioManager")
+	if am_splash != null and am_splash.has_method("play_water_splash"):
+		am_splash.play_water_splash()
 	player_fell_in_water.emit(fell_pos)
 
 	if is_instance_valid(_player) and _player.has_method("on_water_grabbed"):
@@ -1177,6 +1183,9 @@ func _step_helm_and_sailing(delta: float) -> void:
 			can_grab = torso.global_position.distance_to(boat.get_helm_world_position()) <= 6.5
 		if _is_steering_boat or can_grab:
 			_is_steering_boat = not _is_steering_boat
+			var am_wheel := get_node_or_null("/root/AudioManager")
+			if am_wheel != null and am_wheel.has_method("play_boat_wheel"):
+				am_wheel.play_boat_wheel(_is_steering_boat)
 			if is_instance_valid(_player):
 				_player.set_meta("steering_duat_boat", _is_steering_boat)
 
@@ -1242,4 +1251,7 @@ func _step_helm_and_sailing(delta: float) -> void:
 		if dist <= 8.2:
 			_entering_portal_idx = i
 			_portal_whiteout_elapsed = 0.0
+			var am_portal := get_node_or_null("/root/AudioManager")
+			if am_portal != null and am_portal.has_method("play_pickup"):
+				am_portal.play_pickup("portal")
 			return

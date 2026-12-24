@@ -41,36 +41,40 @@ Everyone working on this repo needs the same core toolchain so scenes, physics, 
 
 ---
 
-## Controls (Default: Mario 64 Arcade — `F4`)
+## Controls
 | Input | Action |
 | :--- | :--- |
-| `W / A / S / D` | Crisp camera-relative run / climb (or drive docked wheelbarrow) |
-| `SPACE` | **Jump & Double-Jump** (on foot) / **Wheelbarrow Turbo Surge** (when docked) |
-| `Right-Click Drag` + `Scroll` | Global WoW-style camera orbit & zoom (works across all 10 control schemes) |
+| `W / A / S / D` | Camera-relative run / climb (or steer Death River / wheelbarrow) |
+| `SHIFT` | Sprint |
+| `SPACE` | **Jump & Double-Jump** (or Cast Vault / Turbo Surge) |
+| `Right-Click (Hold)` | Grab / Gecko Crawl (Young) / 3rd-Leg Action |
+| `Middle-Click Drag` or `ALT + Mouse` + `Scroll` | Camera orbit & zoom |
+| `Left-Click` | Swing Young melee weapon / contextual action |
 | `F` | Snap-load / unload your giant third leg into a nearby **Wheelbarrow Power-Up** |
-| `ESC` or `P` *(aliases: `~`, `F12`)* | Open / close the **6-Tab Game & Debug Menu** (`Levels`, `Character`, `Controls`, `Visuals`, `Physics`, `Audio & UI`) |
-| `PgUp` / `PgDn` | Cycle live across all **11 Sisyphus Hills** (Egypt Pyramid + 10 mega-long climbs) |
+| `ESC` | Open / close the **Pause Menu** (`Resume`, `Restart`, `Controls`, `Audio Volumes`, `Debug Console`, `Title Screen`, `Quit`) |
+| `~` *(tilde)* or `F12` | Open / close the **6-Tab Debug Console** (`Levels`, `Character`, `Controls`, `Visuals`, `Physics`, `Audio & UI`) |
+| `PgUp` / `PgDn` | Cycle live across all **12 Sisyphus Climbs** (Egypt Pyramid + 10 mega-long climbs + Level 11 Mustard Heaven) |
 | `F1` – `F10` | Hot-swap between all 10 control schemes live |
-| `0` – `5` / `Tab` | Hot-swap character models live (select Young vs. Middle Age in `ESC → Character`) |
+| `0` – `5` / `Tab` | Hot-swap character models live (select Young / Adult / Old in `~ → Character`) |
 | `[` / `]` | Cycle Egypt art styles on Level 0 (`0` = 6x4K Egypt sky, `7` = Scorpion King default) |
-| `V` / `Shift+V` | Mute audio / hot-reload & test custom squad voice clips |
-| `R` | Respawn player & reset course hazards/wheelbarrows |
+| `V` | Quick-mute / unmute audio *(also controllable via the bottom-right **HUD Media Player** & `ESC` Pause Menu)* |
+| `R` | Respawn player at checkpoint / reset course |
 
 ---
 
 ## Project Structure (Modular for Squad Collab)
-- `project.godot` — Godot 4.6.1 project config (Forward Plus + Jolt Physics + Input Map)
-- `scenes/main.tscn` / `scenes/main.gd` — Main wrapper (lighting, sky, level manager, player, afterlife, HUD, debug console)
-- `scenes/player/` — Player rig (`broken_leg_player.*`), 6 character models + Young/Middle Age variants (`prototypes/`), and 10 hot-swappable control schemes (`controls/`)
-- `scenes/level/` — **Level 0:** Chef's procedural Egypt Pyramid hill, terrain/grass shaders, and off-path boundary monitor
-- `scenes/levels/` — **Levels 1–10:** 10 mega-long (540m–640m) Sisyphus hills (`sisyphus_level_base.gd`), animated milestone mascots (`milestone_mascot.gd`), and `level_manager.gd`
-- `scenes/afterlife/` — Duat underworld crossing with Osiris ferryman, 32 swimming river creatures, caustic riverbed, and water-death swarm
-- `scenes/obstacles/` & `scenes/props/` — Wheelbarrow power-up, auto-fitting signs, rolling boulders, slip zones, NPCs, and 7-tier biting hazards
+- `project.godot` & `default_bus_layout.tres` — Godot 4.6.1 project config (Forward Plus, Jolt Physics, 5-bus audio layout)
+- `scenes/main.tscn` / `scenes/main.gd` — Main wrapper (lighting, sky, level manager, player, afterlife, HUD, pause & debug menus)
+- `scenes/player/` — Player rig (`broken_leg_player.*` with CCD & anti-tunnel floor guard), Young/Adult/Old character models (`prototypes/`), and hot-swappable control schemes (`controls/`)
+- `scenes/level/` — **Level 0:** Procedural Egypt Pyramid hill, terrain/grass shaders, and off-path boundary monitor
+- `scenes/levels/` — **Levels 1–11:** 10 mega-long Sisyphus climbs + Level 11 Mustard Heaven (`sisyphus_level_base.gd`), Jolt moving platform kit (`moving_platform_kit.gd`), Young melee pickups, animated milestone mascots (`milestone_mascot.gd`), and `level_manager.gd`
+- `scenes/afterlife/` — Duat underworld crossing with Osiris ferryman, steerable Death River lagoon, 32 swimming river creatures, and water-death swarm
+- `scenes/obstacles/` & `scenes/props/` — Wheelbarrow power-up, auto-fitting signs, rolling boulders, slip zones, Jolt ragdoll NPCs, and 7-tier biting hazards
 - `scenes/art/` — 10 Mummy-2 / Egypt art direction presets (for Level 0)
-- `scenes/audio/` & `assets/audio/` — Autoloaded `SfxManager` + disk auto-loading squad voice packs (`assets/audio/voice/`)
-- `scenes/ui/` — HUD, afterlife overlay, and redesigned 6-tab `ESC` Game & Debug Menu (`debug_menu.gd`)
+- `scenes/audio/` & `assets/audio/` — Autoloaded `AudioManager` (`Master/SFX/Voice/UI/Music` buses), 117 curated Kenney CC0 SFX, 6-track CC0 orchestral JRPG soundtrack, and 23 age-stage vocal clips (`young`/`adult`/`old`)
+- `scenes/ui/` — Live-Map Title Screen (`title_screen.gd`), `ESC` Pause Menu (`pause_menu.*`), `~` Debug Console (`debug_menu.gd`), bottom-right **HUD Media Player** (`music_hud_player.gd`), and afterlife overlay
 
-See [CHANGELOG.md](./CHANGELOG.md) for recent build notes and upcoming priorities.
+See [CHANGELOG.md](./CHANGELOG.md) for recent build notes and the **Future Development Roadmap**.
 
 ---
 
