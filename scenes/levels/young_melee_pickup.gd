@@ -641,5 +641,8 @@ func _physics_process(delta: float) -> void:
 	if player_pos.distance_to(global_position + Vector3(0.0, 0.8, 0.0)) <= pickup_radius:
 		if player.has_method("equip_young_melee_weapon"):
 			player.equip_young_melee_weapon(weapon_id)
+			var am := get_node_or_null("/root/AudioManager")
+			if am != null and am.has_method("play_pickup"):
+				am.play_pickup("weapon")
 			_respawn_timer = respawn_delay
 			_set_available(false)

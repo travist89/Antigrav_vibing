@@ -111,8 +111,8 @@ static func apply_young_variant(player: Node3D, proto_index: int) -> Dictionary:
 
 	var anim_root := Node3D.new()
 	anim_root.name = "YoungAnimRoot"
-	# Slight downward offset so compact young feet sit flush on the ground.
-	anim_root.position = Vector3(0.0, -0.08, 0.0)
+	# Exact vertical alignment so compact young shoes (-0.625) rest flush with Torso collider bottom (-0.65).
+	anim_root.position = Vector3(0.0, -0.025, 0.0)
 	skin_root.add_child(anim_root)
 
 	var skin_mat := StandardMaterial3D.new()

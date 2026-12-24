@@ -290,6 +290,14 @@ func _check_knock_player(dir: Vector3, center: Vector3 = _home_pos) -> void:
 			_player.trigger_trick_callout("BIG YEETUS VAULT!", 1.65)
 			if _player.has_method("trigger_impact_crunch"):
 				_player.trigger_impact_crunch(center, 0.8)
+		var am := get_node_or_null("/root/AudioManager")
+		if am != null:
+			if kind == ObstacleKind.GEYSER_BOUNCE and am.has_method("play_geyser_blast"):
+				am.play_geyser_blast()
+			elif kind == ObstacleKind.SWEEPER_BAR and am.has_method("play_sweeper_yeet"):
+				am.play_sweeper_yeet()
+			elif am.has_method("play_patrol_bonk"):
+				am.play_patrol_bonk()
 		if kind != ObstacleKind.GEYSER_BOUNCE and kind != ObstacleKind.WIND_CONVEYOR:
 			if _player.has_method("take_hazard_damage"):
 				_player.take_hazard_damage("moving_obstacle")

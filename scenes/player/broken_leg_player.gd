@@ -164,6 +164,7 @@ var _drop_shadow_root: Node3D = null
 # Active moving-platform rider velocity lock (so flat moving platforms feel like solid ground)
 var _platform_carry_vel: Vector3 = Vector3.ZERO
 var _platform_carry_frames: int = 0
+var _prev_torso_world_pos: Vector3 = Vector3.INF
 
 
 func set_platform_carry(plat_vel: Vector3) -> void:
@@ -636,6 +637,7 @@ func _physics_process(delta: float) -> void:
 	_update_red_fx(delta)
 	_update_juice_fx(delta)
 	_update_young_combat(delta)
+	_enforce_anti_tunnel_floor()
 	_update_drop_shadow_ring()
 	if _platform_carry_frames > 0:
 		_platform_carry_frames -= 1
@@ -702,12 +704,73 @@ func _physics_process(delta: float) -> void:
 
 # --- Helpers exposed to all modular Control Schemes ---
 
+func _enforce_anti_tunnel_floor() -> void:
+	if _player_state != PlayerState.CLIMBING or not is_instance_valid(torso) or torso.freeze:
+		_prev_torso_world_pos = Vector3.INF
+		return
+	var cur := torso.global_position
+	if not cur.is_finite():
+		_prev_torso_world_pos = Vector3.INF
+		return
+	if _prev_torso_world_pos.is_finite():
+		var dy := _prev_torso_world_pos.y - cur.y
+		# Only sweep when descending fast or moving significantly so overhangs/arches never false-trigger!
+		if dy > 0.18 and _prev_torso_world_pos.distance_squared_to(cur) < 64.0:
+			var world := get_world_3d()
+			if world != null and world.direct_space_state != null:
+				var exclude: Array[RID] = []
+				for rb in _all_bodies():
+					if is_instance_valid(rb):
+						exclude.append(rb.get_rid())
+				var from := _prev_torso_world_pos + Vector3.UP * 0.15
+				var to := cur + Vector3.DOWN * 0.66
+				var query := PhysicsRayQueryParameters3D.create(from, to, 1)
+				query.exclude = exclude
+				var hit := world.direct_space_state.intersect_ray(query)
+				if not hit.is_empty():
+					var hit_y: float = (hit["position"] as Vector3).y
+					var hit_n: Vector3 = (hit.get("normal", Vector3.UP) as Vector3)
+					if hit_n.y > 0.35 and cur.y < hit_y + 0.62:
+						var lift := (hit_y + 0.66) - cur.y
+						for rb in _all_bodies():
+							if is_instance_valid(rb) and not rb.freeze:
+								var xf := rb.global_transform
+								xf.origin.y += lift
+								PhysicsServer3D.body_set_state(rb.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, xf)
+								rb.global_transform = xf
+								if rb.linear_velocity.y < 0.0:
+									var v := rb.linear_velocity
+									v.y = 0.0
+									rb.linear_velocity = v
+						cur.y += lift
+	_prev_torso_world_pos = cur
+
+
 func is_torso_grounded() -> bool:
-	var space_state := get_world_3d().direct_space_state
+	var world := get_world_3d()
+	if world == null or world.direct_space_state == null:
+		return false
+	var space_state := world.direct_space_state
+	var exclude: Array[RID] = []
+	for rb in _all_bodies():
+		if is_instance_valid(rb):
+			exclude.append(rb.get_rid())
 	var origin := torso.global_position
-	var query := PhysicsRayQueryParameters3D.create(origin, origin + Vector3.DOWN * 0.85, 5)
-	var hit: Dictionary = space_state.intersect_ray(query)
-	return not hit.is_empty()
+	var offsets: Array[Vector3] = [
+		Vector3.ZERO,
+		Vector3(0.20, 0.0, 0.0),
+		Vector3(-0.20, 0.0, 0.0),
+		Vector3(0.0, 0.0, 0.20),
+		Vector3(0.0, 0.0, -0.20),
+	]
+	for off in offsets:
+		var start := origin + off
+		var query := PhysicsRayQueryParameters3D.create(start, start + Vector3.DOWN * 1.08, 5)
+		query.exclude = exclude
+		var hit: Dictionary = space_state.intersect_ray(query)
+		if not hit.is_empty():
+			return true
+	return false
 
 
 func is_leg_grounded() -> bool:
@@ -898,6 +961,10 @@ func trigger_sky_launch_death(reason: String) -> void:
 	# Red spray burst + real RigidBody3D physics pieces for head, arms, and stubby legs.
 	spawn_red_burst(explode_origin, 26, 4.2)
 	_spawn_physics_explosion_pieces(explode_origin)
+
+	var am := get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_death"):
+		am.play_death(false)
 
 	# Very light pop on Torso, GiantThigh, BrokenShin, and GiantFoot so pieces scatter nearby & bounce.
 	var pop_out: float = clampf(death_explosion_speed, 1.0, 12.0)
@@ -1524,6 +1591,7 @@ func _teleport_rig_to(target_torso_xform: Transform3D, initial_vel: Vector3) -> 
 	var base_torso_xform: Transform3D = _spawn_transforms.get(torso, torso.global_transform)
 	var safe_target: Transform3D = target_torso_xform if target_torso_xform.is_finite() else base_torso_xform
 	_last_teleport_xform = safe_target
+	_prev_torso_world_pos = Vector3.INF
 	var safe_vel: Vector3 = initial_vel if initial_vel.is_finite() else Vector3.ZERO
 
 	if _torso_mat != null:
@@ -1560,6 +1628,9 @@ func _teleport_rig_to(target_torso_xform: Transform3D, initial_vel: Vector3) -> 
 
 func respawn() -> void:
 	respawn_to_hill_start()
+	var am := get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_heal"):
+		am.play_heal()
 
 
 func notify_summit_reached() -> void:
@@ -1587,6 +1658,9 @@ func refill_health() -> void:
 	_hp = _max_hp
 	_damage_invuln_timer = 0.0
 	_sync_young_hud(false, true)
+	var am := get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_heal"):
+		am.play_heal()
 
 
 func get_hp() -> int:
@@ -1653,6 +1727,9 @@ func take_hazard_damage(source: String, custom_amount: int = -1) -> void:
 		trigger_trick_callout(reason, 2.2)
 		trigger_sky_launch_death(reason)
 	else:
+		var am := get_node_or_null("/root/AudioManager")
+		if am != null and am.has_method("play_hurt"):
+			am.play_hurt()
 		trigger_trick_callout("OUCH! -%d HP (%d/%d)" % [dmg, _hp, _max_hp], 1.6)
 
 
@@ -1718,6 +1795,9 @@ func swing_young_melee_weapon() -> bool:
 	var swing_cd := maxf(swing_dur, float(_young_melee_spec.get("cooldown", young_melee_swing_cooldown)))
 	_melee_swing_timer = swing_dur
 	_melee_swing_cooldown_timer = swing_cd
+	var am := get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_melee_swing"):
+		am.play_melee_swing(false)
 	_perform_young_melee_hit_check()
 	return true
 
@@ -1773,11 +1853,20 @@ func _perform_young_melee_hit_check() -> void:
 					enraged_patrol = true
 
 	if kills > 0:
+		var am_kill := get_node_or_null("/root/AudioManager")
+		if am_kill != null and am_kill.has_method("play_melee_hit"):
+			am_kill.play_melee_hit(_young_melee_weapon_id, true)
 		trigger_impact_crunch(origin + fwd * 1.1, 0.82)
 		trigger_trick_callout("BITER SMASHED!" if kills == 1 else "%d BITERS SMASHED!" % kills, 1.8)
 	elif enraged_patrol:
+		var am_enr := get_node_or_null("/root/AudioManager")
+		if am_enr != null and am_enr.has_method("play_melee_hit"):
+			am_enr.play_melee_hit(_young_melee_weapon_id, false)
 		trigger_impact_crunch(origin + fwd * 1.1, 0.65)
 	elif any_hit:
+		var am_hit := get_node_or_null("/root/AudioManager")
+		if am_hit != null and am_hit.has_method("play_melee_hit"):
+			am_hit.play_melee_hit(_young_melee_weapon_id, false)
 		trigger_impact_crunch(origin + fwd * 1.1, 0.55)
 		trigger_trick_callout("SWATTED OFF! WHACK AGAIN!" if knocked_off else "WHACK! HUGE KNOCKBACK!", 1.4)
 

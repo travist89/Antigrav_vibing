@@ -282,6 +282,9 @@ func receive_cast_punt(impulse: Vector3) -> bool:
 		_is_dead = true
 		_respawn_timer = 0.0
 		_spawn_physics_ragdoll(launch_vel, 3.8)
+		var am_sm := get_node_or_null("/root/AudioManager")
+		if am_sm != null and am_sm.has_method("play_biter_smash"):
+			am_sm.play_biter_smash()
 		return true
 	_aggro_timer = 7.5
 	_respawn_timer = 2.6
@@ -450,6 +453,9 @@ func _begin_fall_to_death(initial_vel: Vector3) -> void:
 			var out_sign := 1.0 if global_position.x >= cx_fall else -1.0
 			v.x = out_sign * maxf(absf(v.x), 6.5)
 	_spawn_physics_ragdoll(v, 3.8)
+	var am_fall := get_node_or_null("/root/AudioManager")
+	if am_fall != null and am_fall.has_method("play_biter_smash"):
+		am_fall.play_biter_smash()
 	if is_instance_valid(_player) and _player.has_method("trigger_trick_callout"):
 		_player.trigger_trick_callout("RING OUT! %s FELL!" % monster_name.to_upper(), 1.6)
 
@@ -620,6 +626,9 @@ func _step_patrol_knockback(delta: float, target_body: RigidBody3D) -> void:
 			_player.spawn_red_burst(target_body.global_position, 14 if is_enraged else 10, 3.8 if is_enraged else 3.2)
 		if is_instance_valid(_player) and _player.has_method("take_hazard_damage"):
 			_player.take_hazard_damage("moving_obstacle")
+		var am_bonk := get_node_or_null("/root/AudioManager")
+		if am_bonk != null and am_bonk.has_method("play_patrol_bonk"):
+			am_bonk.play_patrol_bonk()
 		if is_enraged and is_instance_valid(_player) and _player.has_method("trigger_trick_callout"):
 			_player.trigger_trick_callout("PATROL ENRAGED!", 1.8)
 
@@ -691,6 +700,9 @@ func _enter_latch(target_body: RigidBody3D) -> void:
 		_player.spawn_red_burst(global_position, 8, 2.8)
 	if is_instance_valid(_player) and _player.has_method("take_hazard_damage"):
 		_player.take_hazard_damage("biter")
+	var am_latch := get_node_or_null("/root/AudioManager")
+	if am_latch != null and am_latch.has_method("play_biter_latch"):
+		am_latch.play_biter_latch()
 
 
 func _detach() -> void:

@@ -164,6 +164,9 @@ func step_physics(player: Node3D, delta: float) -> Dictionary:
 			if bool(grab_info.get("found", false)):
 				_foot_grab_locked = true
 				_foot_grab_anchor = grab_info["point"] as Vector3
+				var am_hook := player.get_node_or_null("/root/AudioManager")
+				if am_hook != null and am_hook.has_method("play_ledge_hook"):
+					am_hook.play_ledge_hook()
 		if _foot_grab_locked:
 			var grav: float = float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8))
 			var grip_mult := 1.45 if pwr_id == "iron_foot_grip" else 1.0
@@ -279,6 +282,10 @@ func step_physics(player: Node3D, delta: float) -> Dictionary:
 				_foot_mat.friction = 1.05
 
 		player.update_tether(foot.global_position, _drag_target, 1.0 if is_hooked_above else 0.55)
+		if foot.linear_velocity.length() >= 8.5:
+			var am_flick := player.get_node_or_null("/root/AudioManager")
+			if am_flick != null and am_flick.has_method("play_melee_swing"):
+				am_flick.play_melee_swing(true)
 	elif _foot_grab_locked:
 		player.update_tether(foot.global_position, _foot_grab_anchor, 1.0)
 	else:
@@ -402,6 +409,9 @@ func _release_vault(player: Node3D) -> void:
 		thigh.apply_central_impulse(dir * (sling_power * 0.45))
 		_vault_cooldown = VAULT_COOLDOWN
 		_coyote_timer = 0.0
+		var am_sling := player.get_node_or_null("/root/AudioManager")
+		if am_sling != null and am_sling.has_method("play_jump"):
+			am_sling.play_jump(true)
 		if player.has_method("trigger_trick_callout"):
 			player.trigger_trick_callout("LEDGE SLINGSHOT!", 1.5)
 		if player.has_method("trigger_impact_crunch"):
@@ -428,6 +438,9 @@ func _release_vault(player: Node3D) -> void:
 
 	_vault_cooldown = VAULT_COOLDOWN
 	_coyote_timer = 0.0
+	var am_vault := player.get_node_or_null("/root/AudioManager")
+	if am_vault != null and am_vault.has_method("play_jump"):
+		am_vault.play_jump(ratio >= 0.45)
 	if ratio >= 0.72:
 		if player.has_method("trigger_trick_callout"):
 			player.trigger_trick_callout("MEGA POLE-VAULT!" if leg_scale >= 1.3 else "CAST POLE-VAULT!", 1.45)
@@ -466,6 +479,9 @@ func _trigger_roll_burst(player: Node3D, dir_sign: float) -> void:
 	_roll_cooldown = 0.45
 	_roll_timer = 0.45
 	_last_roll_dir = signf(dir_sign) if absf(dir_sign) > 0.01 else 1.0
+	var am := player.get_node_or_null("/root/AudioManager")
+	if am != null and am.has_method("play_roll"):
+		am.play_roll()
 
 
 func _check_roll_crush(player: Node3D, cam_basis: Basis) -> void:
@@ -499,6 +515,9 @@ func _check_roll_crush(player: Node3D, cam_basis: Basis) -> void:
 
 	if any_hit:
 		_roll_hit_cooldown = 0.25
+		var am_crush := player.get_node_or_null("/root/AudioManager")
+		if am_crush != null and am_crush.has_method("play_biter_smash"):
+			am_crush.play_biter_smash()
 		if player.has_method("trigger_impact_crunch"):
 			player.trigger_impact_crunch(last_hit_pos, 0.85)
 		if player.has_method("trigger_trick_callout"):
@@ -533,6 +552,9 @@ func _check_cast_punt(player: Node3D, hit_pos: Vector3, foot_pos: Vector3, swing
 					player.trigger_trick_callout("BITER SMASHED!" if killed else "THIRD-LEG PUNT!", 1.5)
 				if player.has_method("trigger_impact_crunch"):
 					player.trigger_impact_crunch(mn.global_position, 0.95)
+				var am := player.get_node_or_null("/root/AudioManager")
+				if am != null and am.has_method("play_biter_smash"):
+					am.play_biter_smash()
 				return
 
 	# 2. Punt rolling boulders!
@@ -546,6 +568,9 @@ func _check_cast_punt(player: Node3D, hit_pos: Vector3, foot_pos: Vector3, swing
 					player.trigger_trick_callout("BOULDER HOMERUN!", 1.6)
 				if player.has_method("trigger_impact_crunch"):
 					player.trigger_impact_crunch(rb.global_position, 0.9)
+				var am := player.get_node_or_null("/root/AudioManager")
+				if am != null and am.has_method("play_boulder_hit"):
+					am.play_boulder_hit()
 				return
 
 

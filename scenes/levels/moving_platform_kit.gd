@@ -119,6 +119,7 @@ class PlatformNodeBase extends Node3D:
 		if delta_pos.length_squared() < 1e-10 and absf(delta_yaw) < 1e-6:
 			return true
 
+		var next_deck_top_y := prev_deck_center.y + delta_pos.y + deck_half_size.y
 		var bodies := _get_active_bodies(player)
 		for rb in bodies:
 			rb.sleeping = false
@@ -127,6 +128,11 @@ class PlatformNodeBase extends Node3D:
 			if absf(delta_yaw) > 1e-5:
 				rel = rel.rotated(Vector3.UP, delta_yaw)
 			var next_pos := prev_deck_center + rel + delta_pos
+			# Prevent rising elevators/platforms from swallowing feet or lower limbs into the deck!
+			if rb == torso and next_pos.y < next_deck_top_y + 0.655:
+				next_pos.y = next_deck_top_y + 0.655
+			elif rb != torso and next_pos.y < next_deck_top_y + 0.28 and cur_xf.origin.y >= deck_top_y - 0.15:
+				next_pos.y = next_deck_top_y + 0.28
 			if next_pos.is_finite():
 				var next_xf := Transform3D(cur_xf.basis, next_pos)
 				PhysicsServer3D.body_set_state(rb.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, next_xf)
@@ -726,6 +732,10 @@ class SeesawPlatform extends PlatformNodeBase:
 		var accel := torque - _tilt_rad * _stiffness - _tilt_vel * _damping
 		_tilt_vel += accel * delta
 		_tilt_rad += _tilt_vel * delta
+		if absf(torque) > 0.1 and absf(_tilt_vel) > 0.22:
+			var am := get_node_or_null("/root/AudioManager")
+			if am != null and am.has_method("play_seesaw_creak"):
+				am.play_seesaw_creak()
 		if _tilt_rad > _max_tilt_rad:
 			_tilt_rad = _max_tilt_rad
 			if _tilt_vel > 0.0:
@@ -876,6 +886,9 @@ class CrumblingTilePlatform extends PlatformNodeBase:
 						):
 							_state = State.SHUDDERING
 							_timer = 0.0
+							var am_warn := get_node_or_null("/root/AudioManager")
+							if am_warn != null and am_warn.has_method("play_crumble"):
+								am_warn.play_crumble(false)
 
 			State.SHUDDERING:
 				_timer += delta
@@ -897,6 +910,9 @@ class CrumblingTilePlatform extends PlatformNodeBase:
 					_body.collision_layer = 0
 					if is_instance_valid(_collider_shape):
 						_collider_shape.disabled = true
+					var am_brk := get_node_or_null("/root/AudioManager")
+					if am_brk != null and am_brk.has_method("play_crumble"):
+						am_brk.play_crumble(true)
 
 			State.DROPPED:
 				_timer += delta
@@ -1078,6 +1094,9 @@ class PendulumHazard extends PlatformNodeBase:
 					_player.take_hazard_damage("moving_obstacle")
 				if _player.has_method("trigger_impact_crunch"):
 					_player.trigger_impact_crunch(bob_pos, 0.82)
+				var am_pend := get_node_or_null("/root/AudioManager")
+				if am_pend != null and am_pend.has_method("play_patrol_bonk"):
+					am_pend.play_patrol_bonk()
 
 
 static func spawn_pendulum(
@@ -1108,6 +1127,7 @@ class RollerPlatform extends PlatformNodeBase:
 	var _along_z: bool = true
 	var _push_strength: float = 1.0
 	var _spin_angle: float = 0.0
+	var _audio_cooldown: float = 0.0
 	var _body: AnimatableBody3D = null
 
 	func setup(
@@ -1185,6 +1205,8 @@ class RollerPlatform extends PlatformNodeBase:
 	func _physics_process(delta: float) -> void:
 		if delta <= 0.0 or not is_finite(delta) or not is_instance_valid(_body):
 			return
+		if _audio_cooldown > 0.0:
+			_audio_cooldown = maxf(0.0, _audio_cooldown - delta)
 		_spin_angle = wrapf(_spin_angle + _spin_speed * delta, -PI, PI)
 		if _along_z:
 			_body.transform = Transform3D(Basis.from_euler(Vector3(0.0, 0.0, _spin_angle)), Vector3.ZERO)
@@ -1221,6 +1243,11 @@ class RollerPlatform extends PlatformNodeBase:
 					rb.global_position += nudge_pos
 				if nudge_vel.is_finite():
 					rb.linear_velocity += nudge_vel
+			if _audio_cooldown <= 0.0:
+				_audio_cooldown = 0.70
+				var am_roll := get_node_or_null("/root/AudioManager")
+				if am_roll != null and am_roll.has_method("play_patrol_bonk"):
+					am_roll.play_patrol_bonk()
 
 
 static func spawn_roller(
@@ -1548,6 +1575,9 @@ class SpringPadPlatform extends PlatformNodeBase:
 				_player.trigger_trick_callout(_callout, 1.25)
 			if _player.has_method("trigger_impact_crunch"):
 				_player.trigger_impact_crunch(_origin, 0.65)
+			var am_spr := get_node_or_null("/root/AudioManager")
+			if am_spr != null and am_spr.has_method("play_spring_boing"):
+				am_spr.play_spring_boing()
 
 
 static func spawn_spring_pad(

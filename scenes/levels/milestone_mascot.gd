@@ -329,6 +329,9 @@ func _trigger_greeting() -> void:
 	if first_visit:
 		mascot_greeted.emit(milestone_index, milestone_title, mascot_name, quote)
 		_apply_persona_effect()
+		var am := get_node_or_null("/root/AudioManager")
+		if am != null and am.has_method("play_checkpoint"):
+			am.play_checkpoint(milestone_index >= 6)
 
 
 func _apply_persona_effect() -> void:
