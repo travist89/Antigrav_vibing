@@ -141,14 +141,15 @@ static func make_sculpted_rock(
 			var u := float(lon) / float(lon_segs)
 			var phi := u * TAU
 			var dir := Vector3(sin_t * cos(phi), cos_t, sin_t * sin(phi))
-			# Multi-octave organic rock displacement (seamless in phi via dir coordinates).
+			# Multi-octave chiseled granite displacement (seamless in phi via dir coordinates).
 			var n1 := sin(dir.x * 3.1 + ph) * cos(dir.y * 2.7 - ph * 0.6) * sin(dir.z * 3.4 + ph * 0.4)
 			var n2 := sin(dir.x * 6.3 - dir.z * 5.2 + ph * 1.3) * cos(dir.y * 5.8 + ph)
-			var crag := 1.0 + n1 * 0.22 + n2 * 0.09
+			var ridge := 1.0 - absf(sin(dir.x * 4.4 + dir.z * 3.8 + ph * 0.8) * cos(dir.y * 4.1 - ph))
+			var crag := 0.92 + n1 * 0.24 + n2 * 0.11 + (ridge - 0.5) * 0.16
 			# Slightly flatten bottom so rocks seat solidly into ground.
 			var y_flat := dir.y
 			if y_flat < -0.55:
-				y_flat = lerpf(y_flat, -0.58, 0.45)
+				y_flat = lerpf(y_flat, -0.58, 0.48)
 			var pos := Vector3(dir.x * stretch.x, y_flat * stretch.y, dir.z * stretch.z) * (radius * crag)
 			var idx := lat * (lon_segs + 1) + lon
 			grid[idx] = pos
@@ -312,7 +313,12 @@ static func make_sculpted_canopy(
 			var u := float(lon) / float(lon_segs)
 			var phi := u * TAU
 			var dir := Vector3(sin_t * cos(phi), cos_t, sin_t * sin(phi))
-			var puffs := 1.0 + 0.16 * sin(dir.x * 4.5 + ph) * cos(dir.z * 4.5 - ph) + 0.10 * sin(dir.y * 5.2 + dir.x * 3.0)
+			var puffs := (
+				1.0
+				+ 0.19 * sin(dir.x * 4.5 + ph) * cos(dir.z * 4.5 - ph)
+				+ 0.13 * sin(dir.y * 5.2 + dir.x * 3.4 - ph * 0.5)
+				+ 0.08 * cos(dir.x * 8.2 - dir.z * 7.6 + dir.y * 6.4 + ph)
+			)
 			var pos := Vector3(dir.x * stretch.x, dir.y * stretch.y, dir.z * stretch.z) * (radius * puffs)
 			var idx := lat * (lon_segs + 1) + lon
 			grid[idx] = pos
@@ -555,3 +561,266 @@ static func _add_quad(
 	st.add_vertex(c)
 	st.set_uv(uvd)
 	st.add_vertex(d)
+
+
+## High-detail gnarled tree trunk with flared root buttresses, gentle organic twist,
+## and visible upper branches reaching into the canopy (centered vertically on Y).
+static func make_tree_trunk(
+	base_r: float = 0.46,
+	top_r: float = 0.22,
+	height: float = 3.2,
+	seed_val: int = 1,
+	branch_count: int = 4
+) -> ArrayMesh:
+	var s_mod := absi(seed_val) % 7
+	var key := _cache_key("ttrunk", [base_r, top_r, height, s_mod, branch_count])
+	if _mesh_cache.has(key):
+		return _mesh_cache[key] as ArrayMesh
+
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	var ph := float(s_mod) * 1.91
+	var rings := 10
+	var segs := 14
+	var hy := height * 0.5
+	var grid: Array[Vector3] = []
+	var uvs: Array[Vector2] = []
+	grid.resize((rings + 1) * (segs + 1))
+	uvs.resize((rings + 1) * (segs + 1))
+
+	for r in range(rings + 1):
+		var v := float(r) / float(rings)
+		var y := lerpf(-hy, hy, v)
+		var base_rad := lerpf(base_r, top_r, pow(v, 0.72))
+		# Root buttress flare near bottom (v < 0.30)
+		var root_t := clampf(1.0 - v / 0.30, 0.0, 1.0)
+		var root_flare := root_t * root_t
+		# Subtle natural trunk bend
+		var bend_x := sin(v * PI + ph) * 0.14 * height * v * (1.0 - 0.35 * v)
+		var bend_z := cos(v * PI * 0.85 - ph) * 0.11 * height * v * (1.0 - 0.35 * v)
+		for s in range(segs + 1):
+			var u := float(s) / float(segs)
+			var ang := u * TAU
+			var twist := ang + v * 1.15 + ph
+			var root_lobe := maxf(0.0, sin(ang * 5.0 + ph)) * 0.58 * base_r * root_flare
+			var bark_rib := sin(twist * 7.0) * 0.055 * base_rad
+			var rr := base_rad * (1.0 + 0.32 * root_flare) + root_lobe + bark_rib
+			var idx := r * (segs + 1) + s
+			grid[idx] = Vector3(bend_x + cos(ang) * rr, y, bend_z + sin(ang) * rr)
+			uvs[idx] = Vector2(u * 2.0, v * 2.5)
+
+	for r in range(rings):
+		for s in range(segs):
+			var i00 := r * (segs + 1) + s
+			var i10 := i00 + 1
+			var i01 := (r + 1) * (segs + 1) + s
+			var i11 := i01 + 1
+			_add_quad(st, grid[i00], grid[i10], grid[i11], grid[i01], uvs[i00], uvs[i10], uvs[i11], uvs[i01])
+
+	# Visible angled upper limbs branching out into the crown
+	var bc := clampi(branch_count, 2, 5)
+	for b in range(bc):
+		var bf := float(b) / float(bc)
+		var b_ang := bf * TAU + ph * 0.7
+		var start_y := lerpf(hy * 0.28, hy * 0.78, fmod(bf * 1.618, 1.0))
+		var b_len := height * lerpf(0.36, 0.52, fmod(float(b * 3 + s_mod), 4.0) / 4.0)
+		var r0 := top_r * 0.62
+		var r1 := top_r * 0.22
+		var dir := Vector3(cos(b_ang) * 0.76, 0.65, sin(b_ang) * 0.76).normalized()
+		var side_a := dir.cross(Vector3.UP)
+		if side_a.length_squared() < 0.001:
+			side_a = Vector3.RIGHT
+		side_a = side_a.normalized()
+		var side_b := dir.cross(side_a).normalized()
+		var b_rings := 4
+		var b_segs := 7
+		var b_grid: Array[Vector3] = []
+		var b_uvs: Array[Vector2] = []
+		b_grid.resize((b_rings + 1) * (b_segs + 1))
+		b_uvs.resize((b_rings + 1) * (b_segs + 1))
+		var origin := Vector3(cos(b_ang) * top_r * 0.35, start_y, sin(b_ang) * top_r * 0.35)
+		for br in range(b_rings + 1):
+			var bt := float(br) / float(b_rings)
+			var center := origin + dir * (b_len * bt) + Vector3(0.0, 0.14 * b_len * bt * bt, 0.0)
+			var rad := lerpf(r0, r1, bt)
+			for bs in range(b_segs + 1):
+				var bu := float(bs) / float(b_segs)
+				var a := bu * TAU
+				var pt := center + (side_a * cos(a) + side_b * sin(a)) * rad
+				var bidx := br * (b_segs + 1) + bs
+				b_grid[bidx] = pt
+				b_uvs[bidx] = Vector2(bu, bt)
+		for br in range(b_rings):
+			for bs in range(b_segs):
+				var j00 := br * (b_segs + 1) + bs
+				var j10 := j00 + 1
+				var j01 := (br + 1) * (b_segs + 1) + bs
+				var j11 := j01 + 1
+				_add_quad(st, b_grid[j00], b_grid[j10], b_grid[j11], b_grid[j01], b_uvs[j00], b_uvs[j10], b_uvs[j11], b_uvs[j01])
+
+	st.generate_normals()
+	var mesh := st.commit()
+	_mesh_cache[key] = mesh
+	return mesh
+
+
+static func _append_organic_lobe(
+	st: SurfaceTool,
+	center: Vector3,
+	radius: float,
+	stretch: Vector3,
+	ph: float,
+	lon_segs: int,
+	lat_segs: int,
+	crag_mode: bool = false
+) -> void:
+	var grid: Array[Vector3] = []
+	var uvs: Array[Vector2] = []
+	grid.resize((lat_segs + 1) * (lon_segs + 1))
+	uvs.resize((lat_segs + 1) * (lon_segs + 1))
+
+	for lat in range(lat_segs + 1):
+		var v := float(lat) / float(lat_segs)
+		var theta := v * PI
+		var sin_t := sin(theta)
+		var cos_t := cos(theta)
+		for lon in range(lon_segs + 1):
+			var u := float(lon) / float(lon_segs)
+			var phi := u * TAU
+			var dir := Vector3(sin_t * cos(phi), cos_t, sin_t * sin(phi))
+			var disp: float
+			if crag_mode:
+				var n1 := sin(dir.x * 3.4 + ph) * cos(dir.y * 3.0 - ph * 0.6) * sin(dir.z * 3.6 + ph * 0.4)
+				var ridge := 1.0 - absf(sin(dir.x * 5.0 + dir.z * 4.2 + ph))
+				disp = 0.90 + n1 * 0.24 + (ridge - 0.5) * 0.18
+			else:
+				disp = (
+					1.0
+					+ 0.18 * sin(dir.x * 4.4 + ph) * cos(dir.z * 4.4 - ph)
+					+ 0.12 * sin(dir.y * 5.0 + dir.x * 3.2 - ph * 0.5)
+				)
+			var y_d := dir.y
+			if crag_mode and y_d < -0.5:
+				y_d = lerpf(y_d, -0.54, 0.5)
+			var pos := center + Vector3(dir.x * stretch.x, y_d * stretch.y, dir.z * stretch.z) * (radius * disp)
+			var idx := lat * (lon_segs + 1) + lon
+			grid[idx] = pos
+			uvs[idx] = Vector2(u * 2.0, v * 2.0)
+
+	for lat in range(lat_segs):
+		for lon in range(lon_segs):
+			var i00 := lat * (lon_segs + 1) + lon
+			var i10 := i00 + 1
+			var i01 := (lat + 1) * (lon_segs + 1) + lon
+			var i11 := i01 + 1
+			_add_quad(st, grid[i00], grid[i01], grid[i11], grid[i10], uvs[i00], uvs[i01], uvs[i11], uvs[i10])
+
+
+## Multi-lobe organic leafy tree crown (6 overlapping botanical bough clusters in 1 cached ArrayMesh).
+static func make_tree_crown_cluster(
+	radius: float = 1.85,
+	seed_val: int = 1,
+	stretch: Vector3 = Vector3(1.16, 0.88, 1.16)
+) -> ArrayMesh:
+	var s_mod := absi(seed_val) % 7
+	var key := _cache_key("crown_cl", [radius, s_mod, stretch])
+	if _mesh_cache.has(key):
+		return _mesh_cache[key] as ArrayMesh
+
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var ph := float(s_mod) * 1.87
+
+	# Central crown core
+	_append_organic_lobe(st, Vector3(0.0, radius * 0.12, 0.0), radius * 0.78, stretch, ph, 12, 8, false)
+	# 5 asymmetric outer/upper leafy bough puffs
+	for i in range(5):
+		var ang := float(i) * (TAU / 5.0) + ph * 0.45
+		var dist := radius * (0.48 + 0.14 * sin(float(i) * 2.1 + ph))
+		var oy := radius * (0.28 if (i % 2 == 0) else -0.06)
+		var lobe_r := radius * (0.56 if (i % 2 == 0) else 0.50)
+		var c := Vector3(cos(ang) * dist * stretch.x, oy * stretch.y, sin(ang) * dist * stretch.z)
+		_append_organic_lobe(st, c, lobe_r, stretch, ph + float(i + 1) * 1.37, 10, 7, false)
+
+	st.generate_normals()
+	var mesh := st.commit()
+	_mesh_cache[key] = mesh
+	return mesh
+
+
+## Irregular 6-lobe leafy bush / shrub mound (replaces single smooth green spheres!).
+static func make_bush_cluster(
+	radius: float = 0.88,
+	seed_val: int = 1
+) -> ArrayMesh:
+	var s_mod := absi(seed_val) % 7
+	var key := _cache_key("bush_cl", [radius, s_mod])
+	if _mesh_cache.has(key):
+		return _mesh_cache[key] as ArrayMesh
+
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var ph := float(s_mod) * 2.09
+
+	# Central mound + 5 irregular peripheral leafy clumps
+	_append_organic_lobe(st, Vector3(0.0, radius * 0.10, 0.0), radius * 0.68, Vector3(1.12, 0.82, 1.12), ph, 10, 7, false)
+	for i in range(5):
+		var ang := float(i) * (TAU / 5.0) + ph * 0.6
+		var dist := radius * (0.52 + 0.14 * cos(float(i) * 1.9 + ph))
+		var oy := radius * (-0.12 + 0.16 * float(i % 2))
+		var lobe_r := radius * (0.46 + 0.08 * float((i + s_mod) % 3))
+		_append_organic_lobe(
+			st,
+			Vector3(cos(ang) * dist, oy, sin(ang) * dist),
+			lobe_r,
+			Vector3(1.15, 0.76, 1.15),
+			ph + float(i + 1) * 1.63,
+			9, 6, false
+		)
+
+	st.generate_normals()
+	var mesh := st.commit()
+	_mesh_cache[key] = mesh
+	return mesh
+
+
+## Chiseled multi-rock mossy boulder outcrop (1 main fractured boulder + 2 satellite stones).
+static func make_rock_cluster(
+	radius: float = 1.35,
+	seed_val: int = 1,
+	stretch: Vector3 = Vector3(1.22, 0.84, 1.12)
+) -> ArrayMesh:
+	var s_mod := absi(seed_val) % 7
+	var key := _cache_key("rock_cl", [radius, s_mod, stretch])
+	if _mesh_cache.has(key):
+		return _mesh_cache[key] as ArrayMesh
+
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var ph := float(s_mod) * 1.73
+
+	# Primary fractured boulder
+	_append_organic_lobe(st, Vector3.ZERO, radius * 0.86, stretch, ph, 14, 9, true)
+	# Two wedged satellite boulders at base
+	var a1 := ph
+	var a2 := ph + 2.35
+	_append_organic_lobe(
+		st,
+		Vector3(cos(a1) * radius * 0.68, -radius * 0.18, sin(a1) * radius * 0.62),
+		radius * 0.52,
+		Vector3(1.15, 0.72, 1.05),
+		ph + 1.9, 10, 7, true
+	)
+	_append_organic_lobe(
+		st,
+		Vector3(cos(a2) * radius * 0.62, -radius * 0.24, sin(a2) * radius * 0.68),
+		radius * 0.44,
+		Vector3(1.08, 0.66, 1.18),
+		ph + 3.7, 10, 7, true
+	)
+
+	st.generate_normals()
+	var mesh := st.commit()
+	_mesh_cache[key] = mesh
+	return mesh

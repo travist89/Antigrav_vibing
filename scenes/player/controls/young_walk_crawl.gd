@@ -23,6 +23,8 @@ const CHARGE_TIME_MAX: float = 0.72
 
 const COYOTE_TIME: float = 0.16
 const JUMP_COOLDOWN: float = 0.28
+const WALL_CLIMB_SPEED: float = 6.2
+const WALL_SHIMMY_SPEED: float = 4.8
 
 var _coyote_timer: float = 0.0
 var _jump_cooldown: float = 0.0
@@ -33,6 +35,9 @@ var _crawl_blend: float = 0.0
 var _facing_yaw: float = 0.0
 var _roll_cooldown: float = 0.0
 var _roll_timer: float = 0.0
+var _on_climb_wall: bool = false
+var _climb_wall_normal: Vector3 = Vector3.BACK
+var _wall_coyote_timer: float = 0.0
 
 
 static func get_display_name() -> String:
@@ -53,6 +58,9 @@ func activate(player: Node3D) -> void:
 	_leap_charge = 0.0
 	_stride_phase = 0.0
 	_crawl_blend = 0.0
+	_on_climb_wall = false
+	_climb_wall_normal = Vector3.BACK
+	_wall_coyote_timer = 0.0
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if player != null:
 		player.hide_tether()
@@ -62,6 +70,8 @@ func activate(player: Node3D) -> void:
 func deactivate(player: Node3D) -> void:
 	_charging_leap = false
 	_leap_charge = 0.0
+	_on_climb_wall = false
+	_wall_coyote_timer = 0.0
 	if player != null:
 		_reset_anim_pose(player)
 
@@ -107,13 +117,31 @@ func _fire_charged_leap(player: Node3D) -> void:
 	var up_imp := lerpf(MIN_LEAP_UP, MAX_LEAP_UP, pow(ratio, 0.85)) * leap_mult
 	var fwd_imp := lerpf(3.0, MAX_LEAP_FWD, ratio) * leap_mult
 	var leap_vec := Vector3(move_dir.x * fwd_imp, up_imp, move_dir.z * fwd_imp)
+	var was_on_wall := _on_climb_wall or _wall_coyote_timer > 0.0
+	if was_on_wall:
+		# Leap cleanly up & over the cliff lip!
+		var lip_dir := Vector3(-_climb_wall_normal.x, 0.0, -_climb_wall_normal.z)
+		if lip_dir.length_squared() > 0.001:
+			lip_dir = lip_dir.normalized()
+		else:
+			lip_dir = move_dir if move_dir.length_squared() > 0.01 else Vector3.FORWARD
+		var steer := (lip_dir * 0.72 + move_dir * 0.45) if move_dir.length_squared() > 0.01 else lip_dir
+		steer = steer.normalized() if steer.length_squared() > 0.01 else lip_dir
+		var wall_up := maxf(up_imp, 22.0 * leap_mult)
+		var wall_fwd := maxf(fwd_imp, 10.5 * leap_mult)
+		leap_vec = Vector3(steer.x * wall_fwd, wall_up, steer.z * wall_fwd)
+		torso.linear_velocity = Vector3(torso.linear_velocity.x * 0.25, maxf(0.0, torso.linear_velocity.y * 0.25), torso.linear_velocity.z * 0.25)
+		_on_climb_wall = false
+		_wall_coyote_timer = 0.0
 	torso.apply_central_impulse(leap_vec)
 	_coyote_timer = 0.0
 	_jump_cooldown = JUMP_COOLDOWN
 	var am := player.get_node_or_null("/root/AudioManager")
 	if am != null and am.has_method("play_jump"):
-		am.play_jump(ratio >= 0.45)
-	if ratio >= 0.72 and player.has_method("trigger_trick_callout"):
+		am.play_jump(was_on_wall or ratio >= 0.45)
+	if was_on_wall and player.has_method("trigger_trick_callout"):
+		player.trigger_trick_callout("CLIFF-LIP LEAP!", 1.35)
+	elif ratio >= 0.72 and player.has_method("trigger_trick_callout"):
 		player.trigger_trick_callout("FULL-CHARGE LEAP!", 1.35)
 
 
@@ -147,7 +175,19 @@ func step_physics(player: Node3D, delta: float) -> Dictionary:
 		return {}
 
 	var grounded: bool = _is_grounded(player, torso)
-	if grounded:
+	var manual_crawl := Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+	var climb_wall := _find_climb_wall(player, torso.global_position) if manual_crawl else null
+	_on_climb_wall = climb_wall != null
+	if _on_climb_wall:
+		if climb_wall.has_method("get_wall_normal"):
+			var wn := climb_wall.get_wall_normal() as Vector3
+			if wn.length_squared() > 0.001:
+				_climb_wall_normal = wn.normalized()
+		_wall_coyote_timer = COYOTE_TIME
+	else:
+		_wall_coyote_timer = maxf(0.0, _wall_coyote_timer - delta)
+
+	if grounded or _on_climb_wall:
 		_coyote_timer = COYOTE_TIME
 	else:
 		_coyote_timer = maxf(0.0, _coyote_timer - delta)
@@ -167,16 +207,20 @@ func step_physics(player: Node3D, delta: float) -> Dictionary:
 
 	# Sprint on SHIFT, Gecko Crawl on RMB (or steep uphill auto-crawl).
 	var is_sprinting := Input.is_key_pressed(KEY_SHIFT) or Input.is_physical_key_pressed(KEY_SHIFT)
-	var manual_crawl := Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 	var horiz_speed := Vector2(torso.linear_velocity.x, torso.linear_velocity.z).length()
 	var steep_auto_crawl := is_moving and grounded and move_dir.z < -0.35 and horiz_speed < 2.2
-	var is_crawling := (manual_crawl or steep_auto_crawl) and not _charging_leap
+	var is_crawling := (manual_crawl or steep_auto_crawl) and (not _charging_leap or _on_climb_wall)
 
 	var charge_ratio := clampf(_leap_charge / CHARGE_TIME_MAX, 0.0, 1.0)
 	var target_crawl := 1.0 if is_crawling else (0.45 * charge_ratio if _charging_leap else 0.0)
 	_crawl_blend = lerpf(_crawl_blend, target_crawl, clampf(delta * 10.0, 0.0, 1.0))
 
-	if is_moving:
+	if _on_climb_wall:
+		var flat_wn := Vector3(_climb_wall_normal.x, 0.0, _climb_wall_normal.z)
+		if flat_wn.length_squared() > 0.001:
+			var wall_yaw := atan2(flat_wn.x, flat_wn.z)
+			_facing_yaw = lerp_angle(_facing_yaw, wall_yaw, clampf(delta * 12.0, 0.0, 1.0))
+	elif is_moving:
 		var target_yaw := atan2(-move_dir.x, -move_dir.z)
 		_facing_yaw = lerp_angle(_facing_yaw, target_yaw, clampf(delta * 10.0, 0.0, 1.0))
 
@@ -215,9 +259,39 @@ func step_physics(player: Node3D, delta: float) -> Dictionary:
 		if upright_torque.is_finite():
 			torso.apply_torque(upright_torque.limit_length(95.0))
 
-	# Movement force (walk / sprint vs high-traction crawl; allows moving while charging SPACE!).
+	# Movement force: Sheer Vine/Bush Wall Gecko Climb vs normal Walk / Sprint / Crawl!
 	var mech := str(player.get_meta("young_mechanic", ""))
-	if is_moving:
+	var anim_moving := is_moving
+	var anim_speed := horiz_speed
+	if _on_climb_wall:
+		var grav: float = float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8))
+		# Cancel downward gravity slip & press gently into the climbable wall
+		torso.apply_central_force(Vector3.UP * (torso.mass * grav * maxf(0.5, torso.gravity_scale)))
+		torso.apply_central_force(-_climb_wall_normal * (torso.mass * 14.0))
+		player.set_torso_grip(0.15, 0.25)
+
+		var climb_in := 0.0
+		if Input.is_action_pressed("move_forward") or Input.is_key_pressed(KEY_W):
+			climb_in += 1.0
+		if Input.is_action_pressed("move_back") or Input.is_key_pressed(KEY_S):
+			climb_in -= 1.0
+		var shimmy_in := 0.0
+		if Input.is_action_pressed("move_right") or Input.is_key_pressed(KEY_D):
+			shimmy_in += 1.0
+		if Input.is_action_pressed("move_left") or Input.is_key_pressed(KEY_A):
+			shimmy_in -= 1.0
+
+		var wall_right := _get_wall_right_axis(player, _climb_wall_normal)
+		var climb_mult := (1.18 if pwr_id == "gecko_grip" else 1.0)
+		var desired_wall_vel := Vector3.UP * (climb_in * WALL_CLIMB_SPEED * climb_mult) + wall_right * (shimmy_in * WALL_SHIMMY_SPEED * climb_mult)
+		var vel_err := desired_wall_vel - torso.linear_velocity
+		var wall_force := vel_err * (14.5 * torso.mass)
+		if wall_force.is_finite():
+			torso.apply_central_force(wall_force.limit_length(240.0))
+
+		anim_moving = absf(climb_in) > 0.05 or absf(shimmy_in) > 0.05
+		anim_speed = torso.linear_velocity.length()
+	elif is_moving:
 		var spd_mult := (1.22 if (mech == "sprint_flow" or mech == "all_rounder") else 1.0) * (1.28 if pwr_id == "turbo_sprint" else 1.0)
 		if is_sprinting and not is_crawling:
 			spd_mult *= SPRINT_MULT
@@ -244,15 +318,19 @@ func step_physics(player: Node3D, delta: float) -> Dictionary:
 				torso.apply_central_force(brake.limit_length(125.0))
 
 	# Animate the Young character's arms & legs walking, sprinting, or scrambling!
-	_animate_young_limbs(player, delta, is_moving, is_crawling, horiz_speed)
+	_animate_young_limbs(player, delta, anim_moving, is_crawling or _on_climb_wall, anim_speed)
 
 	var bar_title := "YOUNG READY"
 	var bar_ratio := clampf(horiz_speed / (WALK_SPEED * (SPRINT_MULT if is_sprinting else 1.0)), 0.0, 1.0)
 	var status_txt := ""
 	if _charging_leap:
-		bar_title = "CHARGE LEAP (RELEASE!)"
+		bar_title = "CLIFF-LIP LEAP (RELEASE!)" if _on_climb_wall else "CHARGE LEAP (RELEASE!)"
 		bar_ratio = charge_ratio
 		status_txt = "COILING LEAP %.0f%%" % (charge_ratio * 100.0)
+	elif _on_climb_wall:
+		bar_title = "VINE WALL CLIMB (W/S/A/D | SPACE: LEAP)"
+		bar_ratio = 1.0
+		status_txt = "GECKO WALL CLIMB!"
 	elif is_crawling:
 		bar_title = "GECKO CRAWL"
 		bar_ratio = _crawl_blend
@@ -265,7 +343,7 @@ func step_physics(player: Node3D, delta: float) -> Dictionary:
 		"bar_title": bar_title,
 		"bar_ratio": bar_ratio,
 		"status_text": status_txt,
-		"is_bracing": is_crawling or _charging_leap,
+		"is_bracing": is_crawling or _charging_leap or _on_climb_wall,
 	}
 
 
@@ -350,6 +428,36 @@ func _get_camera_relative_input(player: Node3D) -> Vector3:
 
 	var dir := right * raw_x + forward * (-raw_z)
 	return dir.normalized() if dir.length_squared() > 0.001 else Vector3.ZERO
+
+
+func _find_climb_wall(player: Node3D, world_pos: Vector3) -> Node3D:
+	var tree := player.get_tree()
+	if tree == null:
+		return null
+	for node in tree.get_nodes_in_group("young_climb_walls"):
+		if not (node is Node3D) or not is_instance_valid(node):
+			continue
+		var wall := node as Node3D
+		if not wall.visible:
+			continue
+		if wall.has_method("is_point_on_climb_wall") and bool(wall.is_point_on_climb_wall(world_pos)):
+			return wall
+	return null
+
+
+func _get_wall_right_axis(player: Node3D, wall_normal: Vector3) -> Vector3:
+	var cam: Camera3D = player.camera
+	if cam != null and is_instance_valid(cam):
+		var cam_right := cam.global_transform.basis.x
+		cam_right.y = 0.0
+		var proj := cam_right - wall_normal * cam_right.dot(wall_normal)
+		proj.y = 0.0
+		if proj.length_squared() > 0.001:
+			return proj.normalized()
+	var fallback := Vector3.UP.cross(wall_normal)
+	if fallback.length_squared() > 0.001:
+		return fallback.normalized()
+	return Vector3.RIGHT
 
 
 func _is_grounded(player: Node3D, torso: RigidBody3D) -> bool:

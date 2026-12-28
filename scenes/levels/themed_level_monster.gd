@@ -69,6 +69,7 @@ var _visual_root: Node3D = null
 var _body: StaticBody3D = null
 var _body_layer: int = 1
 var _solid_radius: float = 0.65
+var _settle_frames: int = 2
 
 
 func _ready() -> void:
@@ -80,6 +81,7 @@ func setup(level_node: Node3D, visual: Node3D, home_pos: Vector3, cfg: Dictionar
 	_level_ref = level_node
 	_home_pos = home_pos
 	global_position = home_pos
+	_settle_frames = 2
 	_phase = randf_range(0.0, TAU)
 
 	behavior = int(cfg.get("behavior", MonsterBehavior.BITER))
@@ -199,6 +201,7 @@ func reset_monster() -> void:
 	visible = true
 	rotation = Vector3.ZERO
 	global_position = _home_pos
+	_settle_frames = 2
 	_set_body_solid(true)
 
 
@@ -296,6 +299,9 @@ func receive_cast_punt(impulse: Vector3) -> bool:
 
 func _physics_process(delta: float) -> void:
 	if delta <= 0.0 or not is_finite(delta):
+		return
+	if _settle_frames > 0:
+		_settle_frames -= 1
 		return
 	_anim_time += delta
 	if _cooldown_timer > 0.0:
@@ -721,9 +727,16 @@ func _face_dir(dir: Vector3) -> void:
 
 
 func _sample_ground_y(x: float, z: float, fallback_y: float) -> float:
-	if is_instance_valid(_level_ref) and _level_ref.has_method("sample_surface_y"):
-		return float(_level_ref.sample_surface_y(x, z))
-	return fallback_y
+	var safe_fallback := fallback_y if is_finite(fallback_y) else _home_pos.y
+	var sampled := safe_fallback
+	if is_instance_valid(_level_ref):
+		if _level_ref.has_method("sample_ground_y"):
+			sampled = float(_level_ref.sample_ground_y(Vector3(x, safe_fallback, z)))
+		elif _level_ref.has_method("sample_surface_y"):
+			sampled = float(_level_ref.sample_surface_y(x, z))
+	if not is_finite(sampled) or sampled < -500.0 or absf(sampled - _home_pos.y) > 12.0:
+		return _home_pos.y
+	return sampled
 
 
 func _is_player_climbing() -> bool:

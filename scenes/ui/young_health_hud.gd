@@ -7,6 +7,8 @@ extends CanvasLayer
 const PANEL_BASE_POS := Vector2(18.0, 148.0)
 const BASE_BG_COLOR := Color(0.08, 0.09, 0.12, 0.82)
 const BASE_BORDER_COLOR := Color(0.95, 0.32, 0.36, 0.85)
+const LIVES_BG_COLOR := Color(0.14, 0.10, 0.14, 0.90)
+const LIVES_BORDER_COLOR := Color(0.98, 0.78, 0.28, 0.88)
 
 var _panel: PanelContainer = null
 var _panel_style: StyleBoxFlat = null
@@ -14,14 +16,21 @@ var _title_label: Label = null
 var _hp_count_label: Label = null
 var _hp_bar: ProgressBar = null
 var _hp_bar_fill: StyleBoxFlat = null
+var _lives_badge: PanelContainer = null
+var _lives_badge_style: StyleBoxFlat = null
+var _lives_label: Label = null
+var _lives_delta_label: Label = null
 var _weapon_label: Label = null
 
 var _age_stage: int = 1
 var _current_hp: int = 100
 var _max_hp: int = 100
+var _lives_count: int = 3
 var _shake_timer: float = 0.0
 var _flash_timer: float = 0.0
 var _heal_flash_timer: float = 0.0
+var _lives_gain_timer: float = 0.0
+var _lives_loss_timer: float = 0.0
 
 
 func _ready() -> void:
@@ -90,6 +99,45 @@ func _build_ui() -> void:
 	_hp_bar.add_theme_stylebox_override("fill", _hp_bar_fill)
 	vbox.add_child(_hp_bar)
 
+	# High-contrast Lives badge (always visible across Young, Adult, and Old during gameplay)
+	_lives_badge = PanelContainer.new()
+	_lives_badge.name = "LivesBadge"
+	_lives_badge_style = StyleBoxFlat.new()
+	_lives_badge_style.bg_color = LIVES_BG_COLOR
+	_lives_badge_style.border_color = LIVES_BORDER_COLOR
+	_lives_badge_style.set_border_width_all(1)
+	_lives_badge_style.set_corner_radius_all(6)
+	_lives_badge_style.content_margin_left = 10.0
+	_lives_badge_style.content_margin_right = 10.0
+	_lives_badge_style.content_margin_top = 3.0
+	_lives_badge_style.content_margin_bottom = 3.0
+	_lives_badge.add_theme_stylebox_override("panel", _lives_badge_style)
+	vbox.add_child(_lives_badge)
+
+	var lives_row := HBoxContainer.new()
+	lives_row.add_theme_constant_override("separation", 8)
+	_lives_badge.add_child(lives_row)
+
+	var lives_title := Label.new()
+	lives_title.text = "LIVES"
+	lives_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lives_title.add_theme_font_size_override("font_size", 11)
+	lives_title.add_theme_color_override("font_color", Color(0.96, 0.86, 0.66, 0.92))
+	lives_row.add_child(lives_title)
+
+	_lives_delta_label = Label.new()
+	_lives_delta_label.text = ""
+	_lives_delta_label.visible = false
+	_lives_delta_label.add_theme_font_size_override("font_size", 12)
+	lives_row.add_child(_lives_delta_label)
+
+	_lives_label = Label.new()
+	_lives_label.text = "♥ x 3"
+	_lives_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_lives_label.add_theme_font_size_override("font_size", 15)
+	_lives_label.add_theme_color_override("font_color", Color(1.0, 0.42, 0.48, 1.0))
+	lives_row.add_child(_lives_label)
+
 	_weapon_label = Label.new()
 	_weapon_label.text = "UNARMED — Grab a Slap Stick!"
 	_weapon_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -135,6 +183,31 @@ func _process(delta: float) -> void:
 		if _panel_style != null:
 			_panel_style.bg_color = BASE_BG_COLOR.lerp(Color(0.12, 0.48, 0.22, 0.94), ht)
 			_panel_style.border_color = BASE_BORDER_COLOR.lerp(Color(1.0, 0.88, 0.28, 1.0), ht)
+
+	if _lives_gain_timer > 0.0:
+		_lives_gain_timer = maxf(0.0, _lives_gain_timer - delta)
+		var gt := clampf(_lives_gain_timer / 0.75, 0.0, 1.0)
+		if _lives_badge_style != null:
+			_lives_badge_style.bg_color = LIVES_BG_COLOR.lerp(Color(0.18, 0.56, 0.26, 0.96), gt)
+			_lives_badge_style.border_color = LIVES_BORDER_COLOR.lerp(Color(1.0, 0.95, 0.36, 1.0), gt)
+		if _lives_gain_timer <= 0.0:
+			if _lives_badge_style != null:
+				_lives_badge_style.bg_color = LIVES_BG_COLOR
+				_lives_badge_style.border_color = LIVES_BORDER_COLOR
+			if _lives_delta_label != null:
+				_lives_delta_label.visible = false
+	elif _lives_loss_timer > 0.0:
+		_lives_loss_timer = maxf(0.0, _lives_loss_timer - delta)
+		var lt := clampf(_lives_loss_timer / 0.65, 0.0, 1.0)
+		if _lives_badge_style != null:
+			_lives_badge_style.bg_color = LIVES_BG_COLOR.lerp(Color(0.72, 0.08, 0.14, 0.96), lt)
+			_lives_badge_style.border_color = LIVES_BORDER_COLOR.lerp(Color(1.0, 0.24, 0.26, 1.0), lt)
+		if _lives_loss_timer <= 0.0:
+			if _lives_badge_style != null:
+				_lives_badge_style.bg_color = LIVES_BG_COLOR
+				_lives_badge_style.border_color = LIVES_BORDER_COLOR
+			if _lives_delta_label != null:
+				_lives_delta_label.visible = false
 
 
 func set_young_visible(is_visible: bool) -> void:
@@ -184,6 +257,34 @@ func update_health(current_hp: int, max_hp: int, damaged: bool = false, healed: 
 	elif healed:
 		_flash_timer = 0.0
 		_heal_flash_timer = 0.60
+
+
+func update_lives(lives: int, delta_change: int = 0) -> void:
+	_lives_count = maxi(0, lives)
+	if _lives_label != null:
+		_lives_label.text = "♥ x %d" % _lives_count
+		var col := Color(1.0, 0.42, 0.48, 1.0)
+		if _lives_count <= 1:
+			col = Color(1.0, 0.20, 0.24, 1.0)
+		elif _lives_count >= 5:
+			col = Color(1.0, 0.88, 0.34, 1.0)
+		_lives_label.add_theme_color_override("font_color", col)
+
+	if delta_change > 0:
+		_lives_loss_timer = 0.0
+		_lives_gain_timer = 0.75
+		if _lives_delta_label != null:
+			_lives_delta_label.text = "+%d" % delta_change
+			_lives_delta_label.add_theme_color_override("font_color", Color(0.55, 1.0, 0.52, 1.0))
+			_lives_delta_label.visible = true
+	elif delta_change < 0:
+		_lives_gain_timer = 0.0
+		_lives_loss_timer = 0.65
+		_shake_timer = maxf(_shake_timer, 0.42)
+		if _lives_delta_label != null:
+			_lives_delta_label.text = "%d" % delta_change
+			_lives_delta_label.add_theme_color_override("font_color", Color(1.0, 0.32, 0.32, 1.0))
+			_lives_delta_label.visible = true
 
 
 func update_weapon(weapon_name: String) -> void:
