@@ -494,7 +494,7 @@ static func _make_pebble_material(preset: Dictionary) -> StandardMaterial3D:
 	mat.vertex_color_use_as_albedo = true
 	mat.albedo_color = Color.WHITE
 	mat.roughness = float(preset.get("pebble_roughness", 0.88))
-	mat.metallic = 0.04
+	mat.metallic = float(preset.get("pebble_metallic", 0.04))
 	return mat
 
 
@@ -961,6 +961,37 @@ static func _get_theme_preset(theme_id: String) -> Dictionary:
 				"pebble_color_a": Color(0.64, 0.54, 0.32),
 				"pebble_color_b": Color(0.48, 0.40, 0.24),
 				"pebble_roughness": 0.86,
+			}
+		"internet", "inside_the_internet", "motherboard":
+			return {
+				# Glowing cyan/emerald fiber-optic grass + neon LED diode blossoms + SMD gold/obsidian pebbles
+				"grass_base": Color(0.04, 0.34, 0.36),
+				"grass_tip": Color(0.18, 0.96, 0.88),
+				"fern_base": Color(0.05, 0.26, 0.34),
+				"fern_tip": Color(0.14, 0.86, 0.72),
+				"backlight": Color(0.16, 0.92, 1.00),
+				"backlight_strength": 0.78,
+				"wind_speed": 1.55,
+				"wind_strength": 0.14,
+				"wind_gust": 0.07,
+				"grass_count": 1650,
+				"flower_count": 700,
+				"fern_count": 360,
+				"pebble_count": 780,
+				"grass_scale_min": 0.72,
+				"grass_scale_max": 1.32,
+				"fern_scale_min": 0.78,
+				"fern_scale_max": 1.35,
+				"flower_palette": [
+					Color(1.00, 0.16, 0.82), # Neon magenta LED diode
+					Color(0.12, 0.96, 1.00), # Electric cyan LED diode
+					Color(1.00, 0.82, 0.16), # Gold bus diode
+					Color(0.32, 1.00, 0.56), # Emerald packet LED
+				],
+				"pebble_color_a": Color(0.92, 0.74, 0.24), # Gold SMD solder pad
+				"pebble_color_b": Color(0.10, 0.12, 0.18), # Obsidian SMD microchip
+				"pebble_roughness": 0.24,
+				"pebble_metallic": 0.85,
 			}
 		_:
 			return {

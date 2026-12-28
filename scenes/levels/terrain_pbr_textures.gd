@@ -14,6 +14,7 @@ extends RefCounted
 ##   5 = urban/mustard specialty      (asphalt_city / cloud_mustard / cliff_granite)
 ##   6 = organic giant beanstalk      (dirt_cobble_path / grass_lush / cliff_mossy)
 ##   7 = cosmic Valhalla starstone    (marble_temple / basalt_volcanic / basalt_volcanic)
+##   8 = Inside the Internet (PCB)    (pcb_gold_traces / silicon_carbon / heatsink_fins)
 
 const GROUND_PBR_DIR := "res://assets/textures/pbr/ground"
 
@@ -26,6 +27,7 @@ const PATTERN_MODE_SETS: Dictionary = {
 	5: {"trail": "asphalt_city", "slope": "cloud_mustard", "cliff": "cliff_granite"},
 	6: {"trail": "dirt_cobble_path", "slope": "grass_lush", "cliff": "cliff_mossy"},
 	7: {"trail": "marble_temple", "slope": "basalt_volcanic", "cliff": "basalt_volcanic"},
+	8: {"trail": "pcb_gold_traces", "slope": "silicon_carbon", "cliff": "heatsink_fins"},
 }
 
 const THEME_NAME_SETS: Dictionary = {
@@ -42,6 +44,9 @@ const THEME_NAME_SETS: Dictionary = {
 	"mustard": {"trail": "cloud_mustard", "slope": "cloud_mustard", "cliff": "cliff_granite"},
 	"valhalla": {"trail": "marble_temple", "slope": "basalt_volcanic", "cliff": "basalt_volcanic"},
 	"mars": {"trail": "dirt_cobble_path", "slope": "basalt_volcanic", "cliff": "cliff_granite"},
+	"internet": {"trail": "pcb_gold_traces", "slope": "silicon_carbon", "cliff": "heatsink_fins"},
+	"inside_the_internet": {"trail": "pcb_gold_traces", "slope": "silicon_carbon", "cliff": "heatsink_fins"},
+	"motherboard": {"trail": "pcb_gold_traces", "slope": "silicon_carbon", "cliff": "heatsink_fins"},
 }
 
 static var _cache: Dictionary = {}
@@ -58,7 +63,7 @@ static func clear_cache() -> void:
 ##   slope_albedo, slope_normal, slope_rough
 ##   cliff_albedo, cliff_normal, cliff_rough
 static func get_pbr_pack(pattern_mode: int) -> Dictionary:
-	var mode := clampi(pattern_mode, 0, 7)
+	var mode := clampi(pattern_mode, 0, 8)
 	if _cache.has(mode):
 		return _cache[mode]
 
