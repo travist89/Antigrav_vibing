@@ -1,18 +1,19 @@
 extends RefCounted
 
-## Official 12-Level Lifecycle Campaign Order:
+## Official 13-Level Lifecycle Campaign Order:
 ## Act I (YOUNG):  0 Giant Beanstalk, 1 Grassy Knoll
-## Act II (ADULT): 2 San Francisco, 3 Great Wall, 4 Snowy Mountain, 5 Tokyo Escalator, 6 Egypt Pyramid
-## Act III (OLD):  7 Mount Olympus, 8 Mars Olympus Mons, 9 Volcano Caldera, 10 Cosmic Valhalla, 11 Mustard Heaven
+## Act II (ADULT): 2 San Francisco, 3 Inside the Internet, 4 Great Wall, 5 Snowy Mountain, 6 Tokyo Escalator, 7 Egypt Pyramid
+## Act III (OLD):  8 Mount Olympus, 9 Mars Olympus Mons, 10 Volcano Caldera, 11 Cosmic Valhalla, 12 Mustard Heaven
 
 const LEVEL_SCRIPTS: Array = [
 	preload("res://scenes/levels/level_08_giant_beanstalk.gd"),
 	preload("res://scenes/levels/level_03_grassy_knoll.gd"),
 	preload("res://scenes/levels/level_01_san_francisco.gd"),
+	preload("res://scenes/levels/level_12_inside_the_internet.gd"),
 	preload("res://scenes/levels/level_06_great_wall.gd"),
 	preload("res://scenes/levels/level_02_snowy_mountain.gd"),
 	preload("res://scenes/levels/level_07_tokyo_escalator.gd"),
-	null, # 6 = Built-in SisyphusHill (Egypt Pyramid & Scorpion King — Adult Climax!)
+	null, # 7 = Built-in SisyphusHill (Egypt Pyramid & Scorpion King — Adult Climax!)
 	preload("res://scenes/levels/level_04_mount_olympus.gd"),
 	preload("res://scenes/levels/level_09_mars_olympus_mons.gd"),
 	preload("res://scenes/levels/level_05_volcano_caldera.gd"),
@@ -21,12 +22,12 @@ const LEVEL_SCRIPTS: Array = [
 ]
 
 const LEVEL_AGE_STAGES: Array[int] = [
-	0, 0,             # YOUNG (Beanstalk, Grassy Knoll)
-	1, 1, 1, 1, 1,    # ADULT (SF, Great Wall, Snowy, Tokyo, Egypt)
-	2, 2, 2, 2, 2,    # OLD   (Olympus, Mars, Volcano, Valhalla, Mustard Heaven)
+	0, 0,                # YOUNG (Beanstalk, Grassy Knoll)
+	1, 1, 1, 1, 1, 1,    # ADULT (SF, Inside the Internet, Great Wall, Snowy, Tokyo, Egypt)
+	2, 2, 2, 2, 2,       # OLD   (Olympus, Mars, Volcano, Valhalla, Mustard Heaven)
 ]
 
-const EGYPT_LEVEL_INDEX: int = 6
+const EGYPT_LEVEL_INDEX: int = 7
 
 var _active_index: int = EGYPT_LEVEL_INDEX
 var _active_custom_level: Node3D = null

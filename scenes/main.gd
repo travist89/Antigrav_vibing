@@ -793,7 +793,7 @@ func _on_custom_level_summit() -> void:
 		)
 	else:
 		if hud != null and hud.has_method("show_transient_alert"):
-			hud.show_transient_alert("ALL 11 LEVELS CONQUERED!\nYOU HAVE ASCENDED TO MUSTARD HEAVEN!", 7.0)
+			hud.show_transient_alert("ALL %d LEVELS CONQUERED!\nYOU HAVE ASCENDED TO MUSTARD HEAVEN!" % LevelManagerScript.LEVEL_SCRIPTS.size(), 7.0)
 
 
 func _on_milestone_reached(milestone_idx: int, title: String, mascot_name: String, message: String) -> void:

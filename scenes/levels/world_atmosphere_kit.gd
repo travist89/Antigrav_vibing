@@ -23,6 +23,9 @@ const PRESET_ALIASES := {
 	"cosmic": "valhalla",
 	"heaven": "mustard",
 	"mustard_heaven": "mustard",
+	"inside_the_internet": "internet",
+	"motherboard": "internet",
+	"mt_motherboard": "internet",
 }
 
 
@@ -39,6 +42,7 @@ static func get_preset_names() -> PackedStringArray:
 		"volcano",
 		"valhalla",
 		"mustard",
+		"internet",
 	])
 
 
@@ -574,6 +578,54 @@ static func get_preset(preset_name: String) -> Dictionary:
 				"sun_rot_deg": Vector3(-36.0, 22.0, 0.0),
 				"bounce_color": Color(0.96, 0.86, 0.58),
 				"bounce_energy": 0.22,
+			}
+
+		"internet":
+			return {
+				# Deep synth-tech midnight-indigo sky + electric cyan-white sun + magenta-violet bounce
+				"sky_top": Color(0.03, 0.04, 0.14),
+				"sky_horizon": Color(0.08, 0.24, 0.42),
+				"sky_curve": 0.17,
+				"ground_bottom": Color(0.02, 0.04, 0.10),
+				"ground_horizon": Color(0.06, 0.18, 0.34),
+				"ground_curve": 0.05,
+				"sun_angle_max": 20.0,
+				"sun_curve": 0.16,
+				"sky_energy": 0.98,
+				"ambient_sky_contrib": 0.74,
+				"ambient_color": Color(0.24, 0.48, 0.72),
+				"ambient_energy": 0.52,
+				"tonemap_exposure": 1.06,
+				"tonemap_white": 5.4,
+				"ssao_radius": 1.35,
+				"ssao_intensity": 1.70,
+				"ssao_power": 1.42,
+				"ssao_detail": 0.62,
+				"ssao_horizon": 0.08,
+				"ssil_radius": 4.5,
+				"ssil_intensity": 0.55,
+				"ssil_normal_rejection": 1.0,
+				"glow_intensity": 0.48,
+				"glow_strength": 0.94,
+				"glow_bloom": 0.12,
+				"glow_hdr_threshold": 1.05,
+				"fog_color": Color(0.08, 0.38, 0.56),
+				"fog_light_energy": 1.04,
+				"fog_sun_scatter": 0.20,
+				"fog_depth_density": 0.58,
+				"fog_depth_begin": 70.0,
+				"fog_depth_end": 420.0,
+				"fog_depth_curve": 0.85,
+				"fog_aerial_perspective": 0.56,
+				"fog_sky_affect": 0.26,
+				"adjustment_brightness": 1.02,
+				"adjustment_contrast": 1.08,
+				"adjustment_saturation": 1.16,
+				"sun_color": Color(0.76, 0.96, 1.0),
+				"sun_energy": 1.15,
+				"sun_rot_deg": Vector3(-34.0, -36.0, 0.0),
+				"bounce_color": Color(0.86, 0.28, 0.96),
+				"bounce_energy": 0.28,
 			}
 
 		_:
