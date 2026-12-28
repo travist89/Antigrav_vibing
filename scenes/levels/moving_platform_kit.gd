@@ -112,14 +112,17 @@ class PlatformNodeBase extends Node3D:
 		if torso.linear_velocity.y > 4.0:
 			return false
 
-		var plat_vel := delta_pos / maxf(delta_sec, 0.001)
+		var plat_vel := Vector3(delta_pos.x, maxf(0.0, delta_pos.y), delta_pos.z) / maxf(delta_sec, 0.001)
 		if player.has_method("set_platform_carry"):
 			player.call("set_platform_carry", plat_vel)
 
 		if delta_pos.length_squared() < 1e-10 and absf(delta_yaw) < 1e-6:
 			return true
 
-		var next_deck_top_y := prev_deck_center.y + delta_pos.y + deck_half_size.y
+		# NEVER push the player downward into a deck: only apply upward/lateral carry cleanly!
+		var carry_delta := Vector3(delta_pos.x, maxf(0.0, delta_pos.y), delta_pos.z)
+		var next_deck_top_y := prev_deck_center.y + carry_delta.y + deck_half_size.y
+		var carrying_upward := delta_pos.y >= 0.0
 		var bodies := _get_active_bodies(player)
 		for rb in bodies:
 			rb.sleeping = false
@@ -127,12 +130,13 @@ class PlatformNodeBase extends Node3D:
 			var rel := cur_xf.origin - prev_deck_center
 			if absf(delta_yaw) > 1e-5:
 				rel = rel.rotated(Vector3.UP, delta_yaw)
-			var next_pos := prev_deck_center + rel + delta_pos
-			# Prevent rising elevators/platforms from swallowing feet or lower limbs into the deck!
-			if rb == torso and next_pos.y < next_deck_top_y + 0.655:
-				next_pos.y = next_deck_top_y + 0.655
-			elif rb != torso and next_pos.y < next_deck_top_y + 0.28 and cur_xf.origin.y >= deck_top_y - 0.15:
-				next_pos.y = next_deck_top_y + 0.28
+			var next_pos := prev_deck_center + rel + carry_delta
+			# Prevent rising elevators/platforms from swallowing torso or lower limbs into the deck!
+			if carrying_upward:
+				if rb == torso and next_pos.y < next_deck_top_y + 0.655:
+					next_pos.y = next_deck_top_y + 0.655
+				elif rb != torso and next_pos.y < next_deck_top_y + 0.32 and cur_xf.origin.y >= deck_top_y - 0.15:
+					next_pos.y = next_deck_top_y + 0.32
 			if next_pos.is_finite():
 				var next_xf := Transform3D(cur_xf.basis, next_pos)
 				PhysicsServer3D.body_set_state(rb.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, next_xf)
@@ -172,13 +176,17 @@ class PlatformNodeBase extends Node3D:
 
 		var col := CollisionShape3D.new()
 		col.name = "DeckCollider"
+		var orig_h := maxf(0.15, deck_size.y)
+		var thick_h := maxf(0.85, orig_h)
 		var box := BoxShape3D.new()
 		box.size = Vector3(
 			maxf(0.25, deck_size.x),
-			maxf(0.15, deck_size.y),
+			thick_h,
 			maxf(0.25, deck_size.z)
 		)
 		col.shape = box
+		# Shift thickened collider downward so the rideable top surface stays exact while preventing fast-fall tunneling!
+		col.position.y = (orig_h - thick_h) * 0.5
 		body.add_child(col)
 		return body
 
@@ -853,6 +861,7 @@ class CrumblingTilePlatform extends PlatformNodeBase:
 			else:
 				_body.position = _origin
 			_body.collision_layer = 1
+			_body.set_meta("platform_intangible", false)
 		if is_instance_valid(_collider_shape):
 			_collider_shape.disabled = false
 		if is_instance_valid(_visual_pivot):
@@ -908,6 +917,7 @@ class CrumblingTilePlatform extends PlatformNodeBase:
 					_fall_vel = 1.5
 					_set_warning_flash(true)
 					_body.collision_layer = 0
+					_body.set_meta("platform_intangible", true)
 					if is_instance_valid(_collider_shape):
 						_collider_shape.disabled = true
 					var am_brk := get_node_or_null("/root/AudioManager")
@@ -1368,6 +1378,7 @@ class PhaseBlockPlatform extends PlatformNodeBase:
 		_is_active = should_be_active
 		if is_instance_valid(_body):
 			_body.collision_layer = 1 if _is_active else 0
+			_body.set_meta("platform_intangible", not _is_active)
 		if is_instance_valid(_collider_shape):
 			_collider_shape.disabled = not _is_active
 

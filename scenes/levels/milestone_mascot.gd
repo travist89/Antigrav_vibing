@@ -14,7 +14,7 @@ signal persona_activated(persona: Dictionary)
 @export var milestone_title: String = "Milestone"
 @export var greeting_quote: String = "KEEP PUSHING, CHAMP!"
 @export var cheer_quotes: Array[String] = []
-@export var trigger_radius: float = 11.0
+@export var trigger_radius: float = 13.5
 @export var bubble_height: float = 2.85
 @export var accent_color: Color = Color(1.0, 0.84, 0.28, 1.0)
 
@@ -25,6 +25,7 @@ var _player: Node3D = null
 var _time: float = 0.0
 var _phase: float = 0.0
 var _greeted_once: bool = false
+var _persona_applied_once: bool = false
 var _cheer_timer: float = 0.0
 var _retrigger_cooldown: float = 0.0
 var _quote_cursor: int = 0
@@ -72,6 +73,7 @@ func configure_player(player_node: Node3D) -> void:
 
 func reset_mascot() -> void:
 	_greeted_once = false
+	_persona_applied_once = false
 	_cheer_timer = 0.0
 	_retrigger_cooldown = 0.0
 	_quote_cursor = 0
@@ -265,9 +267,23 @@ func _process(delta: float) -> void:
 		_retrigger_cooldown = maxf(0.0, _retrigger_cooldown - delta)
 
 	var player_pos := _get_player_pos()
-	var has_player := player_pos.is_finite() and _player != null and is_instance_valid(_player)
+	var player_climbing := (
+		_player != null
+		and is_instance_valid(_player)
+		and _player.visible
+		and _player.process_mode != Node.PROCESS_MODE_DISABLED
+		and (not _player.has_method("get_player_state") or int(_player.get_player_state()) == 0)
+	)
+	var has_player := is_visible_in_tree() and player_pos.is_finite() and player_climbing
 
 	if has_player:
+		var dx := player_pos.x - global_position.x
+		var dz := player_pos.z - global_position.z
+		var dist_xz := sqrt(dx * dx + dz * dz)
+		var dist_y := absf(player_pos.y - global_position.y)
+		if not _persona_applied_once and not _persona_data.is_empty() and dist_xz <= 4.4 and dist_y <= 2.6:
+			_apply_persona_effect(true)
+
 		var dist_sq := global_position.distance_squared_to(player_pos)
 		if dist_sq <= trigger_radius * trigger_radius:
 			if not _greeted_once or _retrigger_cooldown <= 0.0:
@@ -328,29 +344,31 @@ func _trigger_greeting() -> void:
 
 	if first_visit:
 		mascot_greeted.emit(milestone_index, milestone_title, mascot_name, quote)
-		_apply_persona_effect()
 		var am := get_node_or_null("/root/AudioManager")
 		if am != null and am.has_method("play_checkpoint"):
 			am.play_checkpoint(milestone_index >= 6)
 
 
-func _apply_persona_effect() -> void:
-	if _persona_data.is_empty() or _player == null or not is_instance_valid(_player):
+func _apply_persona_effect(emit_signal: bool = true) -> void:
+	if _persona_applied_once or _persona_data.is_empty() or _player == null or not is_instance_valid(_player):
 		return
+	_persona_applied_once = true
 	var effect := str(_persona_data.get("effect", ""))
 	if effect == "young_mechanic":
 		var mech := str(_persona_data.get("mechanic", ""))
 		_player.set_meta("young_mechanic", mech)
-		if _player.has_method("trigger_trick_callout"):
+		if emit_signal and _player.has_method("trigger_trick_callout"):
 			_player.trigger_trick_callout("%s: %s" % [str(_persona_data.get("name", "Persona")), str(_persona_data.get("ability", ""))], 2.2)
 	elif effect == "increase" or effect == "decrease":
 		var target_scale := float(_persona_data.get("target_scale", 1.0))
+		var p_name := str(_persona_data.get("name", "Persona"))
 		if _player.has_method("set_third_leg_scale"):
-			_player.set_third_leg_scale(target_scale)
-		if _player.has_method("trigger_trick_callout"):
+			_player.set_third_leg_scale(target_scale, "checkpoint:%s" % p_name)
+		if emit_signal and _player.has_method("trigger_trick_callout"):
 			var arrow := "▲ BIGGER" if effect == "increase" else "▼ SMALLER"
-			_player.trigger_trick_callout("%s — 3RD LEG %s (%.2fx)!" % [str(_persona_data.get("name", "Persona")), arrow, target_scale], 2.2)
-	persona_activated.emit(_persona_data)
+			_player.trigger_trick_callout("%s — 3RD LEG %s (%.2fx)!" % [p_name, arrow, target_scale], 2.2)
+	if emit_signal:
+		persona_activated.emit(_persona_data)
 
 
 func _get_player_pos() -> Vector3:

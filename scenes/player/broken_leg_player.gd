@@ -137,7 +137,7 @@ var _active_wheelbarrow: Node3D = null
 var _alert_text: String = ""
 var _alert_timer: float = 0.0
 
-# Dynamic 3rd-leg scaling (Adult defaults BIG, Old defaults SMALL + timed Size-Up Elixirs)
+# Dynamic 3rd-leg scaling (Adult defaults BIG, Old defaults SMALL; ED Pill / Wank It persist until next checkpoint/pickup/reset)
 var _base_third_leg_scale: float = 1.35
 var _elixir_scale: float = 1.0
 var _elixir_timer: float = 0.0
@@ -196,6 +196,9 @@ func _ready() -> void:
 			"linear": body.linear_damp,
 			"angular": body.angular_damp,
 		}
+	for ccd_body in [torso, giant_thigh, broken_shin, giant_foot]:
+		if is_instance_valid(ccd_body):
+			ccd_body.continuous_cd = true
 	for leg_body in [giant_thigh, broken_shin, giant_foot]:
 		if is_instance_valid(leg_body):
 			_third_leg_collision_cache[leg_body] = {
@@ -282,35 +285,45 @@ func set_age_stage(stage: int) -> Dictionary:
 func get_third_leg_scale() -> float:
 	if _age_stage == AgeStage.YOUNG:
 		return 0.0
-	if _elixir_timer > 0.0:
-		return _elixir_scale
 	return _base_third_leg_scale
 
 
-func set_third_leg_scale(scale_mult: float) -> void:
-	_base_third_leg_scale = clampf(scale_mult, 0.35, 2.2)
-	if _elixir_timer <= 0.0 and _age_stage != AgeStage.YOUNG:
+func set_third_leg_scale(scale_mult: float, reason: String = "explicit") -> void:
+	var prev_scale := get_third_leg_scale()
+	var next_scale := clampf(scale_mult, 0.35, 2.2)
+	_base_third_leg_scale = next_scale
+	_elixir_scale = next_scale
+	_elixir_timer = 0.0
+	if _age_stage != AgeStage.YOUNG:
+		if not is_equal_approx(prev_scale, next_scale):
+			print("[LegScale] Changed %.2f -> %.2f reason=%s" % [prev_scale, next_scale, reason])
 		_apply_third_leg_scale_visuals(_base_third_leg_scale)
 
 
-func apply_size_elixir(target_scale: float = 1.6, duration: float = 15.0) -> void:
+func apply_size_elixir(target_scale: float = 1.6, _duration: float = 15.0) -> void:
+	if _player_state != PlayerState.CLIMBING or not visible:
+		return
 	refill_health()
 	if _age_stage == AgeStage.YOUNG:
 		trigger_trick_callout("FULL HEAL!", 2.0)
 		return
+	var prev_scale := get_third_leg_scale()
 	var pwr := get_active_age_powerup_id()
 	var is_shrink := target_scale < 1.0
-	var final_dur := duration * (2.0 if pwr == "extended_elixir" else 1.0)
 	var final_scale := target_scale
 	if not is_shrink and pwr == "elixir_colossus":
 		final_scale = 2.0
-	_elixir_scale = clampf(final_scale, 0.4, 2.2)
-	_elixir_timer = maxf(1.0, final_dur)
-	_apply_third_leg_scale_visuals(_elixir_scale)
+	var next_scale := clampf(final_scale, 0.4, 2.2)
+	# ED Pill and Wank It are permanent until the next checkpoint persona, pickup, or level reset.
+	_base_third_leg_scale = next_scale
+	_elixir_scale = next_scale
+	_elixir_timer = 0.0
+	print("[LegScale] Changed %.2f -> %.2f reason=%s" % [prev_scale, next_scale, "wank_it" if is_shrink else "ed_pill"])
+	_apply_third_leg_scale_visuals(_base_third_leg_scale)
 	if is_shrink:
-		trigger_trick_callout("WANK IT! COMPACT 3RD LEG (%.0fs) & FULL HEAL!" % final_dur, 2.4)
+		trigger_trick_callout("WANK IT! COMPACT 3RD LEG & FULL HEAL!", 2.4)
 	else:
-		trigger_trick_callout("ED PILL! MASSIVE 3RD LEG (%.0fs) & FULL HEAL!" % final_dur, 2.4)
+		trigger_trick_callout("ED PILL! MASSIVE 3RD LEG & FULL HEAL!", 2.4)
 
 
 func set_active_age_powerup(powerup: Dictionary) -> void:
@@ -396,7 +409,8 @@ func _on_leg_body_child_entered(child: Node) -> void:
 
 func _apply_third_leg_scale_visuals(s: float) -> void:
 	var clamped := clampf(s, 0.35, 2.2)
-	var scale_changed := not is_equal_approx(_applied_third_leg_scale, clamped)
+	var prev_scale := _applied_third_leg_scale
+	var scale_changed := not is_equal_approx(prev_scale, clamped)
 	_applied_third_leg_scale = clamped
 
 	var mass_mult := lerpf(0.38, 1.55, clampf((clamped - 0.35) / 1.65, 0.0, 1.0))
@@ -451,17 +465,60 @@ func _apply_third_leg_scale_visuals(s: float) -> void:
 	if not scale_changed or _age_stage == AgeStage.YOUNG or _is_dismembered or not is_instance_valid(torso):
 		return
 
-	# Detach joints first so Jolt drops the old unscaled anchor frames.
+	# Detach joints first so Jolt drops the old unscaled anchor frames cleanly.
 	for entry in _joint_cache:
 		var joint: Joint3D = entry.get("joint") as Joint3D
 		if is_instance_valid(joint):
 			joint.node_a = NodePath("")
 			joint.node_b = NodePath("")
 
-	var preserved_vel: Vector3 = torso.linear_velocity if torso.linear_velocity.is_finite() else Vector3.ZERO
-	_snap_third_leg_chain_to_torso(torso.global_transform, clamped, preserved_vel)
-	if not _pending_joint_reattach:
-		_pending_scale_reattach = true
+	# Compute an upright yaw-only basis and exact ground clearance so the 3rd leg
+	# ALWAYS snaps 100% upright and cleanly above the terrain surface on every size change.
+	var torso_pos := torso.global_position
+	var b := torso.global_transform.basis
+	var fwd := Vector3(-b.z.x, 0.0, -b.z.z)
+	if fwd.length_squared() > 0.0001:
+		fwd = fwd.normalized()
+	else:
+		fwd = Vector3.FORWARD
+	var upright_basis := Basis.looking_at(fwd, Vector3.UP)
+
+	var ground_y := torso_pos.y - 0.6
+	var world := torso.get_world_3d()
+	if world != null and world.direct_space_state != null and torso_pos.is_finite():
+		var exclude: Array[RID] = []
+		for rb in _all_bodies():
+			if is_instance_valid(rb):
+				exclude.append(rb.get_rid())
+		var ray_from := torso_pos + Vector3(0.0, 2.0, 0.0)
+		var ray_to := torso_pos - Vector3(0.0, 8.0, 0.0)
+		var query := PhysicsRayQueryParameters3D.create(ray_from, ray_to, 1)
+		query.exclude = exclude
+		var hit := world.direct_space_state.intersect_ray(query)
+		if not hit.is_empty():
+			var hit_pos: Vector3 = hit["position"]
+			if hit_pos.is_finite():
+				ground_y = hit_pos.y
+
+	var scale_up_delta := maxf(0.0, clamped - prev_scale) if prev_scale > 0.0 else 0.0
+	var safe_y := maxf(torso_pos.y + scale_up_delta * 0.6, ground_y + 1.15 + maxf(0.0, clamped - 0.80) * 1.05)
+	var target_torso_xf := Transform3D(upright_basis, Vector3(torso_pos.x, safe_y, torso_pos.z))
+	if target_torso_xf.is_finite():
+		torso.global_transform = target_torso_xf
+		PhysicsServer3D.body_set_state(torso.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM, target_torso_xf)
+		torso.linear_velocity = Vector3.ZERO
+		torso.angular_velocity = Vector3.ZERO
+		PhysicsServer3D.body_set_state(torso.get_rid(), PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY, Vector3.ZERO)
+		PhysicsServer3D.body_set_state(torso.get_rid(), PhysicsServer3D.BODY_STATE_ANGULAR_VELOCITY, Vector3.ZERO)
+
+	_snap_third_leg_chain_to_torso(target_torso_xf, clamped, Vector3.ZERO)
+	# Use clean 1-tick freeze-bind reattach so scale changes take effect immediately with zero physics explosion!
+	for rb in [torso, giant_thigh, broken_shin, giant_foot]:
+		if is_instance_valid(rb):
+			rb.freeze = true
+	_pending_scale_reattach = false
+	_pending_unfreeze_frames = 0
+	_pending_joint_reattach = true
 
 
 func trigger_trick_callout(label: String, duration: float = 1.6) -> void:
@@ -515,12 +572,6 @@ func _update_juice_fx(delta: float) -> void:
 		if _hitstop_timer <= 0.0:
 			_hitstop_timer = 0.0
 			Engine.time_scale = 1.0
-
-	if _elixir_timer > 0.0:
-		_elixir_timer = maxf(0.0, _elixir_timer - delta)
-		if _elixir_timer <= 0.0 and _age_stage != AgeStage.YOUNG:
-			_apply_third_leg_scale_visuals(_base_third_leg_scale)
-			trigger_trick_callout("ELIXIR WORE OFF! BACK TO SMALL!", 2.0)
 
 	var idx := _dust_puffs.size() - 1
 	while idx >= 0:
@@ -895,8 +946,6 @@ func _track_progress_and_tumbles(hud_state: Dictionary, wb_active: bool, near_wb
 	var bar_ratio: float = clampf(float(hud_state.get("bar_ratio", 1.0)), 0.0, 1.0)
 	var is_bracing: bool = bool(hud_state.get("is_bracing", false))
 	var status_text: String = str(hud_state.get("status_text", ""))
-	if _elixir_timer > 0.0:
-		status_text = "ELIXIR BIG LEG: %.1fs" % _elixir_timer
 
 	stats_updated.emit(altitude, _best_altitude, _tumbles, bar_title, bar_ratio, is_bracing, status_text)
 
@@ -1530,6 +1579,11 @@ func _finish_joint_reattach() -> void:
 
 
 func respawn_to_hill_start() -> void:
+	var start_xform: Transform3D = _spawn_transforms.get(torso, torso.global_transform)
+	respawn_to_position(start_xform.origin)
+
+
+func respawn_to_position(target_origin: Vector3) -> void:
 	_player_state = PlayerState.CLIMBING
 	_sky_launch_timer = 0.0
 	_sky_launch_completed_emitted = false
@@ -1553,15 +1607,24 @@ func respawn_to_hill_start() -> void:
 		_active_scheme.deactivate(self)
 		_active_scheme.activate(self)
 
-	var start_xform: Transform3D = _spawn_transforms.get(torso, torso.global_transform)
+	if _elixir_timer > 0.0:
+		_elixir_timer = 0.0
+		if _age_stage != AgeStage.YOUNG and not is_equal_approx(_applied_third_leg_scale, _base_third_leg_scale):
+			print("[LegScale] Changed %.2f -> %.2f reason=respawn_clear_elixir" % [_applied_third_leg_scale, _base_third_leg_scale])
+			_apply_third_leg_scale_visuals(_base_third_leg_scale)
+
+	var target_xform: Transform3D = _spawn_transforms.get(torso, torso.global_transform)
+	if target_origin.is_finite():
+		target_xform.origin = target_origin
+
 	if _age_stage != AgeStage.YOUNG:
 		# Lift spawn height proportionally for larger 3rd-leg scales (e.g., Adult 1.35x) so the
-		# giant shin/foot never spawn embedded inside the StartPad floor and explode skyward!
+		# giant shin/foot never spawn embedded inside the floor and explode skyward!
 		var leg_s := get_third_leg_scale()
 		if leg_s > 1.0:
-			start_xform.origin.y += (leg_s - 1.0) * 1.35
-		# Detach joints cleanly and freeze all 4 bodies for 1 physics tick before binding
-		# so Jolt commits the exact StartPad transforms with zero 500 m/s launch impulse!
+			target_xform.origin.y += (leg_s - 1.0) * 1.35
+		# Detach all 3 joints cleanly and freeze all 4 bodies for 1 physics tick before binding
+		# so Jolt commits the exact target transforms with zero 500 m/s launch impulse!
 		for entry in _joint_cache:
 			var joint: Joint3D = entry.get("joint") as Joint3D
 			if is_instance_valid(joint):
@@ -1569,7 +1632,7 @@ func respawn_to_hill_start() -> void:
 				joint.node_b = NodePath("")
 		_pending_scale_reattach = false
 		_pending_unfreeze_frames = 0
-		_teleport_rig_to(start_xform, Vector3.ZERO)
+		_teleport_rig_to(target_xform, Vector3.ZERO)
 		for rb in [torso, giant_thigh, broken_shin, giant_foot]:
 			if is_instance_valid(rb):
 				rb.freeze = true
@@ -1580,7 +1643,7 @@ func respawn_to_hill_start() -> void:
 		_pending_unfreeze_frames = 0
 		if is_instance_valid(torso):
 			torso.freeze = false
-		_teleport_rig_to(start_xform, Vector3.ZERO)
+		_teleport_rig_to(target_xform, Vector3.ZERO)
 	_restore_dismembered_parts()
 	_reset_young_health()
 	_clear_young_melee_weapon()

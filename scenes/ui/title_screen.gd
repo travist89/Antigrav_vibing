@@ -109,6 +109,8 @@ func set_stage_world_vantage(world_pos: Vector3) -> void:
 
 
 func _on_stage_map_switch_requested() -> void:
+	if not _is_open:
+		return
 	if not _initial_map_loaded:
 		_initial_map_loaded = true
 		preview_map_switch_requested.emit()
@@ -151,6 +153,11 @@ func _play_scene_crossfade(emit_map_switch: bool) -> void:
 func close_title_screen() -> void:
 	_is_open = false
 	visible = false
+	if _fade_tween != null and _fade_tween.is_valid():
+		_fade_tween.kill()
+		_fade_tween = null
+	if is_instance_valid(_scene_fade_rect):
+		_scene_fade_rect.color.a = 0.0
 	if is_instance_valid(_stage) and _stage.has_method("deactivate_stage"):
 		_stage.call("deactivate_stage")
 
@@ -633,6 +640,8 @@ func _apply_chip_style(btn: Button, is_active: bool) -> void:
 
 
 func _on_stage_preview_changed(age_stage: int, model_index: int, leg_scale: float, time_left: float) -> void:
+	if not _is_open:
+		return
 	var age_name: String = AGE_NAMES[clampi(age_stage, 0, AGE_NAMES.size() - 1)]
 	if _badge_age_label != null:
 		_badge_age_label.text = "LIVE PREVIEW · %s" % age_name

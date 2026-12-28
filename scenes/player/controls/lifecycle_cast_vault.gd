@@ -20,6 +20,9 @@ const DRAG_DAMPING: float = 16.0
 const DRAG_MAX_FORCE: float = 290.0
 const DRAG_REACH_BASE: float = 4.6
 const FOOT_GRAB_RADIUS: float = 1.35
+const GRAB_POINT_CAPTURE_BASE: float = 2.35
+const GRAB_REACQUIRE_CD: float = 0.28
+const RMB_BUFFER_TIME: float = 0.15
 
 const CHARGE_TIME_MAX: float = 0.78
 const VAULT_COOLDOWN: float = 0.34
@@ -33,6 +36,12 @@ var _drag_target: Vector3 = Vector3.ZERO
 var _is_foot_grabbing: bool = false
 var _foot_grab_locked: bool = false
 var _foot_grab_anchor: Vector3 = Vector3.ZERO
+var _highlighted_grab_point: Node3D = null
+var _active_grab_point: Node3D = null
+var _grabbed_collider: Object = null
+var _last_released_grab: Node3D = null
+var _grab_reacquire_cd: float = 0.0
+var _rmb_buffer_timer: float = 0.0
 var _charging_vault: bool = false
 var _vault_charge: float = 0.0
 var _vault_cooldown: float = 0.0
@@ -81,10 +90,17 @@ func deactivate(player: Node3D) -> void:
 
 
 func _reset_state() -> void:
+	_clear_grab_visuals()
 	_is_dragging = false
 	_is_foot_grabbing = false
 	_foot_grab_locked = false
 	_foot_grab_anchor = Vector3.ZERO
+	_highlighted_grab_point = null
+	_active_grab_point = null
+	_grabbed_collider = null
+	_last_released_grab = null
+	_grab_reacquire_cd = 0.0
+	_rmb_buffer_timer = 0.0
 	_charging_vault = false
 	_vault_charge = 0.0
 	_vault_cooldown = 0.0
@@ -97,6 +113,13 @@ func _reset_state() -> void:
 	_was_foot_grounded = false
 
 
+func _clear_grab_visuals() -> void:
+	if is_instance_valid(_highlighted_grab_point) and _highlighted_grab_point.has_method("set_highlighted"):
+		_highlighted_grab_point.set_highlighted(false)
+	if is_instance_valid(_active_grab_point) and _active_grab_point.has_method("set_grabbed"):
+		_active_grab_point.set_grabbed(false)
+
+
 func handle_input(player: Node3D, event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
@@ -107,9 +130,14 @@ func handle_input(player: Node3D, event: InputEvent) -> void:
 			elif player != null:
 				player.hide_tether()
 		elif mb.button_index == MOUSE_BUTTON_RIGHT:
-			_is_foot_grabbing = mb.pressed
-			if not _is_foot_grabbing:
-				_foot_grab_locked = false
+			if mb.pressed:
+				_is_foot_grabbing = true
+				_rmb_buffer_timer = RMB_BUFFER_TIME
+			else:
+				if _is_foot_grabbing or _foot_grab_locked:
+					_on_rmb_released(player)
+				_is_foot_grabbing = false
+				_rmb_buffer_timer = 0.0
 	elif event is InputEventKey:
 		var ke := event as InputEventKey
 		if ke.keycode == KEY_SPACE:
@@ -136,6 +164,10 @@ func step_physics(player: Node3D, delta: float) -> Dictionary:
 	_roll_cooldown = maxf(0.0, _roll_cooldown - delta)
 	_roll_timer = maxf(0.0, _roll_timer - delta)
 	_roll_hit_cooldown = maxf(0.0, _roll_hit_cooldown - delta)
+	_grab_reacquire_cd = maxf(0.0, _grab_reacquire_cd - delta)
+	_rmb_buffer_timer = maxf(0.0, _rmb_buffer_timer - delta)
+	if _grab_reacquire_cd <= 0.0:
+		_last_released_grab = null
 
 	var torso: RigidBody3D = player.torso
 	var thigh: RigidBody3D = player.giant_thigh
@@ -153,24 +185,55 @@ func step_physics(player: Node3D, delta: float) -> Dictionary:
 	var pwr_id := str(player.get_active_age_powerup_id()) if player.has_method("get_active_age_powerup_id") else ""
 
 	# Sync RMB hold state defensively so releasing outside viewport never sticks.
-	_is_foot_grabbing = Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
-	if not _is_foot_grabbing:
-		_foot_grab_locked = false
+	var rmb_now := Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+	if _is_foot_grabbing and not rmb_now:
+		_on_rmb_released(player)
+	_is_foot_grabbing = rmb_now
+	if not _is_foot_grabbing and _rmb_buffer_timer <= 0.0 and _foot_grab_locked:
+		_release_active_grab()
 
-	# 0. Hold RMB: 3rd-Leg Foot Grab / Anchor (hang off ledges, walls, or anything solid!)
-	if _is_foot_grabbing:
+	# 0a. Magnetic Grab-Point Search & Highlight (sheer hook/bush/piton walls!)
+	var best_gp := _update_grab_point_highlight(player, foot, torso, leg_scale)
+
+	# 0b. Hold RMB (or 0.15s buffered RMB): 3rd-Leg Foot Grab / Magnetic Hook Catch
+	if _is_foot_grabbing or _rmb_buffer_timer > 0.0:
 		if not _foot_grab_locked:
-			var grab_info := _find_foot_grab_point(player, foot, leg_grounded)
-			if bool(grab_info.get("found", false)):
+			if best_gp != null and is_instance_valid(best_gp):
 				_foot_grab_locked = true
-				_foot_grab_anchor = grab_info["point"] as Vector3
+				_active_grab_point = best_gp
+				_grabbed_collider = best_gp
+				_foot_grab_anchor = _get_grab_point_pos(best_gp)
+				_rmb_buffer_timer = 0.0
+				if best_gp.has_method("set_grabbed"):
+					best_gp.set_grabbed(true)
 				var am_hook := player.get_node_or_null("/root/AudioManager")
 				if am_hook != null and am_hook.has_method("play_ledge_hook"):
 					am_hook.play_ledge_hook()
+			elif _is_foot_grabbing:
+				var grab_info := _find_foot_grab_point(player, foot, leg_grounded)
+				if bool(grab_info.get("found", false)):
+					_foot_grab_locked = true
+					_active_grab_point = null
+					_grabbed_collider = grab_info.get("collider", null)
+					_foot_grab_anchor = grab_info["point"] as Vector3
+					_rmb_buffer_timer = 0.0
+					var am_hook := player.get_node_or_null("/root/AudioManager")
+					if am_hook != null and am_hook.has_method("play_ledge_hook"):
+						am_hook.play_ledge_hook()
 		if _foot_grab_locked:
+			var grab_lost := false
+			if _active_grab_point != null:
+				grab_lost = _is_grab_target_gone(_active_grab_point)
+			elif _grabbed_collider != null:
+				grab_lost = _is_grab_target_gone(_grabbed_collider)
+			if grab_lost:
+				_release_active_grab()
+		if _foot_grab_locked:
+			if is_instance_valid(_active_grab_point):
+				_foot_grab_anchor = _get_grab_point_pos(_active_grab_point)
 			var grav: float = float(ProjectSettings.get_setting("physics/3d/default_gravity", 9.8))
 			var grip_mult := 1.45 if pwr_id == "iron_foot_grip" else 1.0
-			var anchor_err := _foot_grab_anchor - foot.global_position
+			var anchor_err := (_foot_grab_anchor - foot.global_position).limit_length(2.4)
 			foot.linear_velocity = foot.linear_velocity * 0.14
 			foot.angular_velocity = foot.angular_velocity * 0.22
 			var lock_force := (anchor_err * 620.0 - foot.linear_velocity * 38.0) * foot.mass * grip_mult
@@ -199,13 +262,33 @@ func step_physics(player: Node3D, delta: float) -> Dictionary:
 		_vault_charge = maxf(0.0, _vault_charge - delta * 4.5)
 	var charge_ratio := clampf(_vault_charge / CHARGE_TIME_MAX, 0.0, 1.0)
 
-	# 2. WASD Walk / Run + Hold SHIFT Sprint (1.45x) — allowed while charging SPACE!
+	# 2. WASD Walk / Run + Hold SHIFT Sprint (1.45x) OR Free Pendulum Swing Pumping when hanging!
 	var move_dir := _get_move_dir(cam_basis)
 	var is_moving := move_dir.length_squared() > 0.01
 	var is_sprinting := Input.is_key_pressed(KEY_SHIFT) or Input.is_physical_key_pressed(KEY_SHIFT)
 	var horiz_speed := Vector2(torso.linear_velocity.x, torso.linear_velocity.z).length()
 
-	if is_moving:
+	if _foot_grab_locked and not torso_grounded:
+		# Free pendulum hang with low air damping so body swings naturally under gravity!
+		player.set_torso_grip(0.12, 0.25)
+		if is_moving:
+			var r := torso.global_position - _foot_grab_anchor
+			var r_len := r.length()
+			var tang := move_dir
+			var r_hat := Vector3.DOWN
+			if r_len > 0.15:
+				r_hat = r / r_len
+				var proj := move_dir - r_hat * move_dir.dot(r_hat)
+				if proj.length_squared() > 0.001:
+					tang = proj.normalized()
+			var pump_force := tang * (38.0 * torso.mass)
+			# Gentle upward pump assist near swing peaks so arc builds hilariously higher!
+			var peak_factor := clampf(1.0 + r_hat.y, 0.15, 1.0)
+			if torso.linear_velocity.y > -1.2:
+				pump_force += Vector3.UP * (14.0 * torso.mass * peak_factor)
+			if pump_force.is_finite():
+				torso.apply_central_force(pump_force.limit_length(260.0))
+	elif is_moving:
 		# Nimble torso drive — smaller leg = nimbler walk, bigger leg = heavier weight to master!
 		var scale_speed_mult := lerpf(1.25, 0.82, clampf((leg_scale - 0.4) / 1.4, 0.0, 1.0))
 		if pwr_id == "silver_sprint":
@@ -219,15 +302,8 @@ func step_physics(player: Node3D, delta: float) -> Dictionary:
 		var dv := move_dir * max_spd - cur_h
 		var force := dv * (accel * 0.18) * torso.mass
 		torso.apply_central_force(force.limit_length(320.0 if is_sprinting else 245.0))
-		# While hanging from a foot-grab, let WASD swing & pull your torso up toward the anchored foot!
-		if _foot_grab_locked and not torso_grounded:
-			var to_anchor := _foot_grab_anchor - torso.global_position
-			var pull_up := Vector3.UP * (22.0 * torso.mass)
-			if to_anchor.length_squared() > 0.04:
-				pull_up += to_anchor.normalized() * (18.0 * torso.mass)
-			torso.apply_central_force(pull_up.limit_length(160.0))
 		# Light heel-skim assist while actively walking uphill so the cast doesn't snag like concrete on smooth slopes
-		elif (torso_grounded or leg_grounded) and not _foot_grab_locked:
+		if (torso_grounded or leg_grounded) and not _foot_grab_locked:
 			var leg_follow := (torso.global_position - shin.global_position)
 			leg_follow.y = 0.0
 			if leg_follow.length() > 1.35:
@@ -348,13 +424,17 @@ func step_physics(player: Node3D, delta: float) -> Dictionary:
 			status_txt = "COILING CAST %.0f%%" % (charge_ratio * 100.0)
 		bar_ratio = charge_ratio
 	elif _foot_grab_locked:
-		bar_title = "FOOT GRABBED! (HANGING)"
+		bar_title = "PENDULUM HANG! (WASD: SWING)"
 		bar_ratio = 1.0
-		status_txt = "HANGING! SPACE: SLINGSHOT  |  WASD: PULL UP"
+		status_txt = "SWINGING! SPACE OR RELEASE RMB TO CATAPULT!"
+	elif is_instance_valid(_highlighted_grab_point):
+		bar_title = "HOOK IN RANGE! (HOLD RMB)"
+		bar_ratio = 0.85
+		status_txt = "HOLD RMB TO CATCH GRAB HOOK!"
 	elif _is_foot_grabbing:
 		bar_title = "FOOT GRABBED! (HANGING)" if leg_grounded else "FOOT GRAB (TOUCH LEDGE)"
 		bar_ratio = 0.5
-		status_txt = "SWING FOOT ONTO LEDGE!"
+		status_txt = "SWING FOOT ONTO LEDGE OR HOOK!"
 	elif is_hooked_above:
 		bar_title = "LEDGE HOOKED! (HOLD SPACE)"
 		status_txt = "FOOT HOOKED ABOVE!"
@@ -390,32 +470,17 @@ func _release_vault(player: Node3D) -> void:
 	var ratio := clampf(_vault_charge / CHARGE_TIME_MAX, 0.12, 1.0)
 	var leg_scale: float = float(player.get_third_leg_scale()) if player.has_method("get_third_leg_scale") else 1.0
 	var was_foot_grabbed := _foot_grab_locked
-	_foot_grab_locked = false
+	var had_grab_point := is_instance_valid(_active_grab_point)
 
 	if _coyote_timer <= 0.0 and not was_foot_grabbed:
 		return
 
 	var leg_grounded: bool = player.is_leg_grounded() or was_foot_grabbed
-	var is_hooked_above := (leg_grounded and foot.global_position.y > torso.global_position.y + 0.42) or (was_foot_grabbed and foot.global_position.y > torso.global_position.y + 0.20)
+	var is_hooked_above := (leg_grounded and foot.global_position.y > torso.global_position.y + 0.42) or (was_foot_grabbed and (had_grab_point or foot.global_position.y > torso.global_position.y + 0.10))
 
-	# Case A: LEDGE SLINGSHOT (foot hooked or grabbed above torso — slingshot torso up & over the foot!)
-	if is_hooked_above:
-		var pwr_sling := str(player.get_active_age_powerup_id()) if player.has_method("get_active_age_powerup_id") else ""
-		var to_foot := (foot.global_position + Vector3(0.0, 1.6, 0.0) - torso.global_position)
-		var dir := to_foot.normalized()
-		var sling_mult := 1.50 if pwr_sling == "wise_hook" else (1.40 if pwr_sling == "iron_foot_grip" else 1.0)
-		var sling_power := lerpf(24.0, 48.0, ratio) * clampf(leg_scale, 0.55, 1.65) * sling_mult
-		torso.apply_central_impulse(dir * sling_power + Vector3(0.0, 10.0 * ratio, 0.0))
-		thigh.apply_central_impulse(dir * (sling_power * 0.45))
-		_vault_cooldown = VAULT_COOLDOWN
-		_coyote_timer = 0.0
-		var am_sling := player.get_node_or_null("/root/AudioManager")
-		if am_sling != null and am_sling.has_method("play_jump"):
-			am_sling.play_jump(true)
-		if player.has_method("trigger_trick_callout"):
-			player.trigger_trick_callout("LEDGE SLINGSHOT!", 1.5)
-		if player.has_method("trigger_impact_crunch"):
-			player.trigger_impact_crunch(foot.global_position, 0.75)
+	# Case A: FULL 4-BODY SWING CATAPULT / LEDGE SLINGSHOT (all 4 bodies rocket together!)
+	if is_hooked_above or was_foot_grabbed:
+		_launch_swing_catapult(player, ratio, false)
 		return
 
 	# Case B: CAST POLE-VAULT (committed Jump King arc powered by 3rd-leg size + Age Powerup!)
@@ -618,24 +683,201 @@ func _find_foot_grab_point(player: Node3D, foot: RigidBody3D, leg_grounded: bool
 		]
 		var best_dist := FOOT_GRAB_RADIUS + 0.01
 		var best_point := Vector3.ZERO
+		var best_collider: Object = null
 		var found := false
 		for d in dirs:
 			var query := PhysicsRayQueryParameters3D.create(origin, origin + d * FOOT_GRAB_RADIUS, 5)
 			query.exclude = exclude
 			var hit := space.intersect_ray(query)
 			if not hit.is_empty():
+				var col: Object = hit.get("collider", null)
+				if col != null and _is_grab_target_gone(col):
+					continue
 				var hp: Vector3 = hit["position"] as Vector3
 				var dist := origin.distance_to(hp)
 				if dist < best_dist:
 					best_dist = dist
 					var hn: Vector3 = (hit["normal"] as Vector3).normalized()
 					best_point = hp + hn * 0.25
+					best_collider = col
 					found = true
 		if found:
-			return {"found": true, "point": best_point}
-	if leg_grounded:
-		return {"found": true, "point": foot.global_position}
-	return {"found": false, "point": Vector3.ZERO}
+			return {"found": true, "point": best_point, "collider": best_collider}
+		if leg_grounded:
+			var down_query := PhysicsRayQueryParameters3D.create(origin, origin + Vector3.DOWN * 2.2, 5)
+			down_query.exclude = exclude
+			var down_hit := space.intersect_ray(down_query)
+			var down_col: Object = down_hit.get("collider", null) if not down_hit.is_empty() else null
+			return {"found": true, "point": foot.global_position, "collider": down_col}
+	elif leg_grounded:
+		return {"found": true, "point": foot.global_position, "collider": null}
+	return {"found": false, "point": Vector3.ZERO, "collider": null}
+
+
+func _is_grab_target_gone(target: Object) -> bool:
+	if not is_instance_valid(target):
+		return true
+	if target is Node:
+		var n := target as Node
+		if not n.is_inside_tree():
+			return true
+		if n.get_meta("platform_intangible", false) == true:
+			return true
+		if n is Node3D and not (n as Node3D).is_visible_in_tree():
+			return true
+		if n is CollisionObject3D:
+			var co := n as CollisionObject3D
+			if co.collision_layer == 0:
+				return true
+			var total_shapes := 0
+			var disabled_shapes := 0
+			for ch in co.get_children():
+				if ch is CollisionShape3D:
+					total_shapes += 1
+					if (ch as CollisionShape3D).disabled:
+						disabled_shapes += 1
+			if total_shapes > 0 and disabled_shapes == total_shapes:
+				return true
+	return false
+
+
+func _on_rmb_released(player: Node3D) -> void:
+	if not _foot_grab_locked:
+		_release_active_grab()
+		return
+	if player == null or not is_instance_valid(player.torso):
+		_release_active_grab()
+		return
+	var torso: RigidBody3D = player.torso
+	var torso_grounded: bool = player.is_torso_grounded()
+	var horiz_spd := Vector2(torso.linear_velocity.x, torso.linear_velocity.z).length()
+	var swinging_up := (not torso_grounded) and (torso.linear_velocity.y > 0.85 or (torso.linear_velocity.y > -0.6 and horiz_spd > 3.2))
+	if swinging_up and _vault_cooldown <= 0.0:
+		var swing_ratio := clampf(torso.linear_velocity.length() / 11.0, 0.25, 1.0)
+		_launch_swing_catapult(player, swing_ratio, true)
+	else:
+		_release_active_grab()
+
+
+func _release_active_grab() -> void:
+	if is_instance_valid(_active_grab_point):
+		if _active_grab_point.has_method("set_grabbed"):
+			_active_grab_point.set_grabbed(false)
+		_last_released_grab = _active_grab_point
+		_grab_reacquire_cd = GRAB_REACQUIRE_CD
+	_active_grab_point = null
+	_grabbed_collider = null
+	_foot_grab_locked = false
+
+
+func _launch_swing_catapult(player: Node3D, ratio: float, is_rmb_release: bool) -> void:
+	var torso: RigidBody3D = player.torso
+	var thigh: RigidBody3D = player.giant_thigh
+	var shin: RigidBody3D = player.broken_shin
+	var foot: RigidBody3D = player.giant_foot
+	if not is_instance_valid(torso):
+		_release_active_grab()
+		return
+
+	var cam_rig: Node3D = player.camera_rig
+	var cam_basis: Basis = cam_rig.get_flat_basis() if (cam_rig != null and cam_rig.has_method("get_flat_basis")) else Basis.IDENTITY
+	var move_dir := _get_move_dir(cam_basis)
+	var swing_h := Vector3(torso.linear_velocity.x, 0.0, torso.linear_velocity.z)
+	if move_dir.length_squared() < 0.01:
+		if swing_h.length_squared() > 1.0:
+			move_dir = swing_h.normalized()
+		else:
+			move_dir = -cam_basis.z
+			move_dir.y = 0.0
+			move_dir = move_dir.normalized() if move_dir.length_squared() > 0.01 else Vector3.FORWARD
+
+	var leg_scale: float = float(player.get_third_leg_scale()) if player.has_method("get_third_leg_scale") else 1.0
+	var pwr_sling := str(player.get_active_age_powerup_id()) if player.has_method("get_active_age_powerup_id") else ""
+	var sling_mult := 1.50 if pwr_sling == "wise_hook" else (1.40 if pwr_sling == "iron_foot_grip" else 1.0)
+
+	var clamped_ratio := clampf(ratio, 0.15, 1.0)
+	var up_vel := lerpf(10.0, 14.2, clamped_ratio) * clampf(leg_scale, 0.72, 1.45) * sling_mult
+	var fwd_vel := lerpf(6.0, 9.8, clamped_ratio) * clampf(leg_scale, 0.75, 1.45)
+	# Extra upward bonus (0.0..+3.5) earned strictly from actual live pendulum swing speed!
+	var live_swing_speed := torso.linear_velocity.length()
+	var swing_up_bonus := clampf((live_swing_speed - 1.5) / 8.5, 0.0, 1.0) * 3.5
+	var launch_h := move_dir * fwd_vel + swing_h * 0.42
+	if launch_h.length() > 18.0:
+		launch_h = launch_h.normalized() * 18.0
+	var launch_vel := Vector3(launch_h.x, minf(up_vel + swing_up_bonus, 22.0), launch_h.z)
+
+	var crunch_pos := foot.global_position if is_instance_valid(foot) else torso.global_position
+	_release_active_grab()
+
+	# Apply proportional launch velocity to ALL 4 bodies so shin (6.4kg) & foot (4.0kg)
+	# rocket together cleanly with torso instead of acting as dead weight!
+	for body in [torso, thigh, shin, foot]:
+		if body is RigidBody3D and is_instance_valid(body):
+			var rb := body as RigidBody3D
+			var dv := launch_vel - rb.linear_velocity
+			if dv.is_finite():
+				rb.apply_central_impulse(dv * rb.mass)
+
+	_vault_cooldown = VAULT_COOLDOWN
+	_coyote_timer = 0.0
+	var am_sling := player.get_node_or_null("/root/AudioManager")
+	if am_sling != null and am_sling.has_method("play_jump"):
+		am_sling.play_jump(true)
+	if player.has_method("trigger_trick_callout"):
+		player.trigger_trick_callout("SWING CATAPULT!" if is_rmb_release else "LEDGE SLINGSHOT!", 1.5)
+	if player.has_method("trigger_impact_crunch"):
+		player.trigger_impact_crunch(crunch_pos, 0.75)
+
+
+func _get_grab_point_pos(gp: Node3D) -> Vector3:
+	if gp.has_method("get_grab_world_pos"):
+		return gp.get_grab_world_pos() as Vector3
+	return gp.global_position
+
+
+func _update_grab_point_highlight(player: Node3D, foot: RigidBody3D, torso: RigidBody3D, leg_scale: float) -> Node3D:
+	var tree := player.get_tree()
+	if tree == null or not is_instance_valid(foot) or not is_instance_valid(torso):
+		return null
+
+	var scale_mult := clampf(leg_scale, 0.72, 1.35)
+	var foot_pos := foot.global_position
+	var torso_pos := torso.global_position
+	var best_gp: Node3D = null
+	var best_score := INF
+
+	for node in tree.get_nodes_in_group("climbable_grab_points"):
+		if not (node is Node3D) or not is_instance_valid(node):
+			continue
+		var gp := node as Node3D
+		if not gp.visible:
+			continue
+		if _grab_reacquire_cd > 0.0 and gp == _last_released_grab:
+			continue
+		var gp_pos := _get_grab_point_pos(gp)
+		var base_rad_var: Variant = gp.get("grab_radius")
+		var base_rad := float(base_rad_var) if (base_rad_var is float or base_rad_var is int) else GRAB_POINT_CAPTURE_BASE
+		var capture_rad := base_rad * scale_mult
+		var d_foot := foot_pos.distance_to(gp_pos)
+		var d_torso := torso_pos.distance_to(gp_pos)
+		var min_d := minf(d_foot, d_torso)
+		if min_d <= capture_rad:
+			# Slight preference for hooks above torso & closer to foot
+			var above_bonus := -0.45 if gp_pos.y > torso_pos.y + 0.25 else 0.0
+			var score := min_d + above_bonus
+			if score < best_score:
+				best_score = score
+				best_gp = gp
+
+	if _highlighted_grab_point != best_gp:
+		if is_instance_valid(_highlighted_grab_point) and _highlighted_grab_point != _active_grab_point:
+			if _highlighted_grab_point.has_method("set_highlighted"):
+				_highlighted_grab_point.set_highlighted(false)
+		_highlighted_grab_point = best_gp
+		if is_instance_valid(_highlighted_grab_point) and _highlighted_grab_point.has_method("set_highlighted"):
+			_highlighted_grab_point.set_highlighted(true)
+
+	return best_gp
 
 
 func _get_move_dir(cam_basis: Basis) -> Vector3:

@@ -431,11 +431,11 @@ static func _build_deck_san_francisco(
 	_add_mesh(root, arch, under_mat, Vector3(0.0, -sz.y, -sz.z * 0.42))
 	_add_mesh(root, arch, under_mat, Vector3(0.0, -sz.y, sz.z * 0.42))
 
-	# Brass corner rivets / rail stanchions
-	var post := _cyl(0.06, 0.075, roof_h * 1.05, 10)
+	# Brass corner rivets / rail stanchions (kept strictly flush at/below deck top for 100% open sky!)
+	var post := _cyl(0.06, 0.075, roof_h * 0.96, 10)
 	for sx_i in [-1.0, 1.0]:
 		for sz_i in [-1.0, 1.0]:
-			_add_mesh(root, post, trim_mat, Vector3(sx_i * sz.x * 0.47, -roof_h * 0.5, sz_i * sz.z * 0.47))
+			_add_mesh(root, post, trim_mat, Vector3(sx_i * sz.x * 0.47, -roof_h * 0.52, sz_i * sz.z * 0.47))
 
 	_add_glow_rim_bars(root, sz, glow_mat, -0.05, 0.085)
 
@@ -541,7 +541,7 @@ static func _build_deck_monumental(
 	var bot_mesh := MeshKit.make_beveled_box(Vector3(sz.x * 0.72, bot_h, sz.z * 0.72), 0.05)
 	_add_mesh(root, bot_mesh, trim_mat, Vector3(0.0, -cap_h - mid_h - bot_h * 0.5, 0.0))
 
-	# Ornate fluted corner finials / capitals
+	# Ornate fluted corner finials / capitals (strictly below y = 0.0 so decks & elevators always have 100% open sky!)
 	var fin_r := clampf(minf(sz.x, sz.z) * 0.065, 0.10, 0.24)
 	var fin_h := sz.y * 0.88
 	var col_mesh: Mesh = (
@@ -549,13 +549,13 @@ static func _build_deck_monumental(
 		if is_fluted
 		else _cyl(fin_r * 0.85, fin_r * 1.1, fin_h, 14)
 	)
-	var cap_dome := MeshKit.make_ornate_dome(fin_r * 1.15, fin_r * 0.85, 8, 16)
+	var cap_ring := MeshKit.make_torus(fin_r * 1.05, fin_r * 0.24, 16, 8)
 	for sx_i: float in [-1.0, 1.0]:
 		for sz_i: float in [-1.0, 1.0]:
 			var cx: float = sx_i * sz.x * 0.45
 			var cz: float = sz_i * sz.z * 0.45
-			_add_mesh(root, col_mesh, trim_mat, Vector3(cx, -fin_h * 0.52, cz))
-			_add_mesh(root, cap_dome, glow_mat, Vector3(cx, -0.02, cz), Vector3.ZERO, Vector3.ONE, false)
+			_add_mesh(root, col_mesh, trim_mat, Vector3(cx, -fin_h * 0.54, cz))
+			_add_mesh(root, cap_ring, glow_mat, Vector3(cx, -fin_r * 0.28, cz), Vector3.ZERO, Vector3.ONE, false)
 
 	_add_glow_rim_bars(root, sz, glow_mat, -0.055, 0.085)
 

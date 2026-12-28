@@ -10,6 +10,8 @@ const PauseMenuScript = preload("res://scenes/ui/pause_menu.gd")
 const MustardCutsceneScript = preload("res://scenes/finale/mustard_heaven_cutscene.gd")
 const AgeTransitionCutsceneScript = preload("res://scenes/ui/age_transition_cutscene.gd")
 const DEFAULT_CONTROL_SCHEME_INDEX: int = 3
+const STARTING_LIVES: int = 3
+const MAX_LIVES: int = 9
 
 @onready var player: Node3D = $BrokenLegPlayer
 @onready var hill: Node3D = $SisyphusHill
@@ -50,9 +52,11 @@ var _last_title_preview_map: int = -1
 var _has_last_checkpoint: bool = false
 var _last_checkpoint_pos: Vector3 = Vector3.ZERO
 var _last_checkpoint_title: String = ""
+var _lives: int = STARTING_LIVES
 
 
 func _ready() -> void:
+	add_to_group("game_life_manager")
 	_persona_card = PersonaCardPopupScript.new()
 	_persona_card.name = "PersonaCardPopup"
 	add_child(_persona_card)
@@ -172,6 +176,38 @@ func _ready() -> void:
 		# Keep screen clean by default — all options live inside MasterDebugMenu [~ / F12]
 		# while hotkeys (0-5, F1-F10, [ / ], PgUp/PgDn) remain active!
 		_set_floating_switchers_visible(false)
+
+	call_deferred("_sync_lives_hud", 0)
+
+
+func get_lives() -> int:
+	return _lives
+
+
+func award_extra_life(reason: String = "+1 LIFE!") -> void:
+	var prev_lives := _lives
+	_lives = mini(MAX_LIVES, _lives + 1)
+	var gained := _lives - prev_lives
+	_sync_lives_hud(1 if gained > 0 else 0)
+	var trimmed := reason.strip_edges()
+	var base_msg := trimmed if not trimmed.is_empty() else "+1 LIFE!"
+	var full_msg := (
+		"%s (%d %s)" % [base_msg, _lives, "LIFE" if _lives == 1 else "LIVES"]
+		if gained > 0
+		else "%s (MAX %d LIVES!)" % [base_msg, MAX_LIVES]
+	)
+	if hud != null and hud.has_method("show_transient_alert"):
+		hud.show_transient_alert(full_msg, 3.6)
+
+
+func _sync_lives_hud(delta_change: int = 0) -> void:
+	if player == null or not is_instance_valid(player):
+		return
+	var health_hud: Variant = player.get("_young_health_hud")
+	if health_hud == null or not is_instance_valid(health_hud):
+		health_hud = player.get_node_or_null("YoungHealthHud")
+	if is_instance_valid(health_hud) and health_hud.has_method("update_lives"):
+		health_hud.update_lives(_lives, delta_change)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -334,6 +370,41 @@ func _on_death_sky_launch_started(reason: String) -> void:
 
 
 func _on_sky_launch_completed() -> void:
+	_lives = maxi(0, _lives - 1)
+	_sync_lives_hud(-1)
+
+	# If lives remain (> 0), skip the Death River and respawn cleanly at checkpoint or Start Plaza!
+	if _lives > 0:
+		if afterlife_overlay != null and afterlife_overlay.has_method("hide_overlay"):
+			afterlife_overlay.hide_overlay()
+
+		if _level_manager != null and _level_manager.is_custom_level_active():
+			var active_lvl: Node3D = _level_manager.get_active_custom_level()
+			if is_instance_valid(active_lvl):
+				if _has_last_checkpoint and active_lvl.has_method("reset_course_state_preserve_checkpoints"):
+					active_lvl.reset_course_state_preserve_checkpoints()
+				elif active_lvl.has_method("reset_course_state"):
+					active_lvl.reset_course_state()
+		elif hill != null and hill.has_method("reset_course_state"):
+			hill.reset_course_state()
+
+		if _has_last_checkpoint and _last_checkpoint_pos.is_finite() and player != null and player.has_method("respawn_to_position"):
+			var target_origin := _last_checkpoint_pos + Vector3(0.0, 1.35, 3.0)
+			player.respawn_to_position(target_origin)
+		elif player != null and player.has_method("respawn_to_hill_start"):
+			player.respawn_to_hill_start()
+
+		if hud != null:
+			if hud.has_method("clear_transient_alerts"):
+				hud.clear_transient_alerts()
+			if hud.has_method("show_transient_alert"):
+				hud.show_transient_alert(
+					"LIFE LOST! %d %s REMAINING" % [_lives, "LIFE" if _lives == 1 else "LIVES"],
+					3.4
+				)
+		return
+
+	# 0 Lives left — send the player to the Death River (Duat Underworld)!
 	# Ensure hill default art environment is snapshotted before applying Duat lighting.
 	if not _art_defaults_captured and _art_manager != null:
 		_art_manager.capture_defaults(self)
@@ -420,7 +491,15 @@ func _respawn_from_afterlife(fade_from_whiteout: bool = false) -> void:
 		directional_light.rotation_degrees = _duat_saved_dir_light.get("rotation_degrees", Vector3(-45.0, 28.0, 0.0))
 		_duat_saved_dir_light.clear()
 
-	# 2. Re-enable active level (custom Levels 1–10 or Level 0 Egypt SisyphusHill).
+	# 2. Returning from Death River: restore full lives (3), clear checkpoint, reset 1-UP pickups,
+	#    and re-enable + reset the active level at the START of the level they left off on!
+	_lives = STARTING_LIVES
+	_has_last_checkpoint = false
+	_last_checkpoint_pos = Vector3.ZERO
+	_last_checkpoint_title = ""
+	if is_inside_tree():
+		get_tree().call_group("one_up_pickups", "reset_pickup")
+
 	var restored_custom := false
 	if _level_manager != null:
 		restored_custom = bool(_level_manager.restore_active_level_after_afterlife(self))
@@ -436,24 +515,11 @@ func _respawn_from_afterlife(fade_from_whiteout: bool = false) -> void:
 		if hill != null and hill.has_method("reset_course_state"):
 			hill.reset_course_state()
 
-	# 4. Respawn player cleanly back to StartPad (or last reached checkpoint).
+	# 4. Respawn player cleanly back to StartPad of the level they left off on (with their new Boon!).
 	if player != null and player.has_method("respawn_to_hill_start"):
 		player.respawn_to_hill_start()
 
-	var respawned_at_checkpoint := false
-	if _has_last_checkpoint and _last_checkpoint_pos.is_finite() and player != null:
-		var torso := player.get_node_or_null("Torso") as RigidBody3D
-		if is_instance_valid(torso):
-			var target_origin := _last_checkpoint_pos + Vector3(0.0, 1.35, 3.0)
-			var delta_shift := target_origin - torso.global_position
-			for part_name: String in ["Torso", "GiantThigh", "BrokenShin", "GiantFoot"]:
-				var body: RigidBody3D = player.get_node_or_null(part_name) as RigidBody3D
-				if is_instance_valid(body):
-					body.sleeping = false
-					body.linear_velocity = Vector3.ZERO
-					body.angular_velocity = Vector3.ZERO
-					body.global_position += delta_shift
-			respawned_at_checkpoint = true
+	_sync_lives_hud(STARTING_LIVES)
 
 	# 5. Restore active [M] art style on Level 0 (Egypt) & clear transient HUD alerts.
 	if not restored_custom and _art_defaults_captured and _art_manager != null and art_fx_root != null:
@@ -463,8 +529,8 @@ func _respawn_from_afterlife(fade_from_whiteout: bool = false) -> void:
 
 	if hud != null and hud.has_method("clear_transient_alerts"):
 		hud.clear_transient_alerts()
-	if respawned_at_checkpoint and hud != null and hud.has_method("show_transient_alert"):
-		hud.show_transient_alert("RESPAWNED AT CHECKPOINT: %s!" % _last_checkpoint_title, 4.0)
+	if hud != null and hud.has_method("show_transient_alert"):
+		hud.show_transient_alert("REBORN FROM THE DUAT! %d LIVES RESTORED!" % _lives, 4.0)
 
 	if fade_from_whiteout and afterlife_overlay != null and afterlife_overlay.has_method("play_whiteout_fade_out"):
 		afterlife_overlay.play_whiteout_fade_out(1.1)
@@ -638,7 +704,7 @@ func _on_level_selected(index: int) -> void:
 		_on_age_model_selected(target_age, _active_prototype_index)
 		if player != null and player.has_method("set_third_leg_scale"):
 			var default_scale := 1.0 if target_age == PrototypeManager.AgeStage.MIDDLE_AGE else (0.72 if target_age == PrototypeManager.AgeStage.OLD else 1.0)
-			player.set_third_leg_scale(default_scale)
+			player.set_third_leg_scale(default_scale, "level_start")
 
 	if _active_level_index == LevelManagerScript.EGYPT_LEVEL_INDEX and _art_manager != null and art_fx_root != null:
 		var art_info: Dictionary = _art_manager.apply_style(self, art_fx_root, _active_art_index)
@@ -647,6 +713,7 @@ func _on_level_selected(index: int) -> void:
 
 	if player != null and player.has_method("respawn_to_hill_start"):
 		player.respawn_to_hill_start()
+	_sync_lives_hud(0)
 
 	if hud != null:
 		if hud.has_method("clear_transient_alerts"):
@@ -698,6 +765,7 @@ func _on_custom_level_summit() -> void:
 		am.play_summit()
 	if player != null and player.has_method("notify_summit_reached"):
 		player.notify_summit_reached()
+	award_extra_life("+1 LIFE — LEVEL CLEARED!")
 	if _level_manager == null:
 		return
 	var next_idx := _active_level_index + 1
@@ -706,7 +774,7 @@ func _on_custom_level_summit() -> void:
 		var entries: Array = _level_manager.get_catalog_entries()
 		var next_name := str(entries[next_idx].get("name", "Next Level")) if next_idx < entries.size() else "Next Level"
 		if hud != null and hud.has_method("show_transient_alert"):
-			hud.show_transient_alert("SUMMIT CONQUERED!\nADVANCING TO %s..." % next_name, 3.2)
+			hud.show_transient_alert("SUMMIT CONQUERED! +1 LIFE (%d %s)\nADVANCING TO %s..." % [_lives, "LIFE" if _lives == 1 else "LIVES", next_name], 3.2)
 		var timer := get_tree().create_timer(3.2)
 		timer.timeout.connect(func() -> void:
 			if _advancing_level and is_inside_tree():
@@ -746,23 +814,17 @@ func _on_milestone_reached(milestone_idx: int, title: String, mascot_name: Strin
 func _on_milestone_warp_requested(pos: Vector3, title: String) -> void:
 	if player == null or not pos.is_finite():
 		return
-	var torso := player.get_node_or_null("Torso") as RigidBody3D
-	if not is_instance_valid(torso):
-		return
 	var target_origin := pos + Vector3(0.0, 1.35, 3.5)
-	var delta_shift := target_origin - torso.global_position
-	for part_name: String in ["Torso", "GiantThigh", "BrokenShin", "GiantFoot"]:
-		var body: RigidBody3D = player.get_node_or_null(part_name) as RigidBody3D
-		if is_instance_valid(body):
-			body.sleeping = false
-			body.linear_velocity = Vector3.ZERO
-			body.angular_velocity = Vector3.ZERO
-			body.global_position += delta_shift
+	if player.has_method("respawn_to_position"):
+		player.respawn_to_position(target_origin)
+	elif player.has_method("respawn_to_hill_start"):
+		player.respawn_to_hill_start()
 	if hud != null and hud.has_method("show_transient_alert"):
 		hud.show_transient_alert("WARPED TO %s!" % title, 3.0)
 
 
 func _on_persona_checkpoint_triggered(persona: Dictionary) -> void:
+	# 3rd-leg scale is applied once inside milestone_mascot.gd; here we only display the persona card.
 	if _persona_card != null and _persona_card.has_method("show_persona"):
 		_persona_card.show_persona(persona, 4.4)
 
@@ -882,6 +944,8 @@ func _on_title_preview_map_switch() -> void:
 func _on_title_start_game(model_index: int) -> void:
 	_in_title_screen = false
 	_active_prototype_index = model_index
+	_lives = STARTING_LIVES
+	_sync_lives_hud(0)
 	if is_instance_valid(_title_screen) and _title_screen.has_method("close_title_screen"):
 		_title_screen.close_title_screen()
 	if hud != null:
