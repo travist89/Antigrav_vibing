@@ -71,6 +71,18 @@ class FullMountainData extends RefCounted:
 	var body: StaticBody3D = null
 	var mesh: ArrayMesh = null
 	var samples: Array[Dictionary] = []
+	var path_chains: Array = []
+	var plateaus: Array = []
+	var plat_x: PackedFloat32Array = PackedFloat32Array()
+	var plat_y: PackedFloat32Array = PackedFloat32Array()
+	var plat_z: PackedFloat32Array = PackedFloat32Array()
+	var plat_rx: PackedFloat32Array = PackedFloat32Array()
+	var plat_rz: PackedFloat32Array = PackedFloat32Array()
+	var seg_ax: PackedFloat32Array = PackedFloat32Array()
+	var seg_az: PackedFloat32Array = PackedFloat32Array()
+	var seg_bx: PackedFloat32Array = PackedFloat32Array()
+	var seg_bz: PackedFloat32Array = PackedFloat32Array()
+	var seg_hw: PackedFloat32Array = PackedFloat32Array()
 	var chasm_x: PackedFloat32Array = PackedFloat32Array()
 	var chasm_y: PackedFloat32Array = PackedFloat32Array()
 	var chasm_z: PackedFloat32Array = PackedFloat32Array()
@@ -204,6 +216,97 @@ class FullMountainData extends RefCounted:
 				continue
 			if dx_n * dx_n + dz_n * dz_n <= 1.0:
 				return true
+		return false
+
+	## Returns true whenever world (x, z) lies inside any plateau ellipse expanded by `margin`.
+	func is_inside_plateau(x: float, z: float, margin: float = 0.0) -> bool:
+		var count := plat_x.size()
+		for i in range(count):
+			var rx := maxf(0.5, plat_rx[i] + margin)
+			var rz := maxf(0.5, plat_rz[i] + margin)
+			var dx_n := (x - plat_x[i]) / rx
+			if absf(dx_n) > 1.0:
+				continue
+			var dz_n := (z - plat_z[i]) / rz
+			if absf(dz_n) > 1.0:
+				continue
+			if dx_n * dx_n + dz_n * dz_n <= 1.0:
+				return true
+		return false
+
+	## Exact boundary check matching the glowing boundary light-beams to the centimeter!
+	## Returns true if (x, z) lies inside StartPad, any plateau, or any path_chain corridor (+ margin).
+	func is_point_inside_bounds(x: float, z: float, margin: float = 0.0) -> bool:
+		# 1. StartPad circular safe footprint.
+		var start_r := 12.5 + margin
+		if x * x + z * z <= start_r * start_r:
+			return true
+		# 2. Any plateau (checkpoints, summit, terraces, secret balconies).
+		if is_inside_plateau(x, z, margin):
+			return true
+		# 3. Exact Catmull-Rom path_chain segments (matching build_path_boundary_beams).
+		var n_segs := seg_ax.size()
+		if n_segs > 0:
+			for i in range(n_segs):
+				var lim := seg_hw[i] + margin
+				var ax := seg_ax[i]
+				var bx := seg_bx[i]
+				if x < minf(ax, bx) - lim or x > maxf(ax, bx) + lim:
+					continue
+				var az := seg_az[i]
+				var bz := seg_bz[i]
+				if z < minf(az, bz) - lim or z > maxf(az, bz) + lim:
+					continue
+				var abx := bx - ax
+				var abz := bz - az
+				var ab2 := abx * abx + abz * abz
+				var t_seg := 0.0
+				if ab2 > 0.0001:
+					t_seg = clampf(((x - ax) * abx + (z - az) * abz) / ab2, 0.0, 1.0)
+				var ddx := x - (ax + abx * t_seg)
+				var ddz := z - (az + abz * t_seg)
+				if ddx * ddx + ddz * ddz <= lim * lim:
+					return true
+			return false
+		# 4. Fallback: walk raw path_chains if seg_* arrays were not populated.
+		for raw_chain in path_chains:
+			if not (raw_chain is Dictionary):
+				continue
+			var chain: Dictionary = raw_chain
+			var chain_w := maxf(3.0, float(chain.get("width", 11.0)))
+			var raw_wps: Variant = chain.get("waypoints", [])
+			if not (raw_wps is Array):
+				continue
+			var wp_list: Array = raw_wps
+			var prev_pos := Vector3.ZERO
+			var prev_hw := chain_w * 0.5
+			var has_prev := false
+			for item in wp_list:
+				var cur_pos := Vector3.ZERO
+				var cur_hw := chain_w * 0.5
+				if item is Vector3:
+					cur_pos = item as Vector3
+				elif item is Dictionary:
+					var d: Dictionary = item
+					cur_pos = d.get("pos", Vector3.ZERO) as Vector3
+					cur_hw = maxf(1.5, float(d.get("width", chain_w)) * 0.5)
+				else:
+					continue
+				if has_prev:
+					var lim := (prev_hw + cur_hw) * 0.5 + margin
+					var abx := cur_pos.x - prev_pos.x
+					var abz := cur_pos.z - prev_pos.z
+					var ab2 := abx * abx + abz * abz
+					var t_seg := 0.0
+					if ab2 > 0.0001:
+						t_seg = clampf(((x - prev_pos.x) * abx + (z - prev_pos.z) * abz) / ab2, 0.0, 1.0)
+					var ddx := x - (prev_pos.x + abx * t_seg)
+					var ddz := z - (prev_pos.z + abz * t_seg)
+					if ddx * ddx + ddz * ddz <= lim * lim:
+						return true
+				prev_pos = cur_pos
+				prev_hw = cur_hw
+				has_prev = true
 		return false
 
 
@@ -994,6 +1097,18 @@ static func build_full_mountain_terrain(
 	data.body = body
 	data.mesh = arr_mesh
 	data.samples = all_samples
+	data.path_chains = path_chains.duplicate(true)
+	data.plateaus = plateaus.duplicate(true)
+	data.plat_x = plat_x
+	data.plat_y = plat_y
+	data.plat_z = plat_z
+	data.plat_rx = plat_rx
+	data.plat_rz = plat_rz
+	data.seg_ax = seg_ax
+	data.seg_az = seg_az
+	data.seg_bx = seg_bx
+	data.seg_bz = seg_bz
+	data.seg_hw = seg_hw
 	data.chasm_x = chasm_x
 	data.chasm_y = chasm_y
 	data.chasm_z = chasm_z
@@ -1001,6 +1116,549 @@ static func build_full_mountain_terrain(
 	data.chasm_rz = chasm_rz
 	data.chasm_depth = chasm_depth
 	return data
+
+
+## Builds continuous glowing path boundary light-beams + low-profile glowing boundary pylons
+## along the left/right edges of every path_chain, automatically omitting intersections,
+## plateau/plaza interiors, and carved chasm jump lips.
+static func build_path_boundary_beams(
+	parent: Node3D,
+	mountain_data: FullMountainData,
+	path_chains: Array,
+	plateaus: Array,
+	theme_color: Color = Color(0.28, 0.96, 1.0)
+) -> Node3D:
+	if parent == null or mountain_data == null or path_chains.is_empty():
+		return null
+
+	var beam_root := Node3D.new()
+	beam_root.name = "PathBoundaryBeams"
+	parent.add_child(beam_root)
+
+	# 1. Normalize plateaus into fast flat arrays (including any passed directly).
+	var p_x := PackedFloat32Array()
+	var p_z := PackedFloat32Array()
+	var p_rx := PackedFloat32Array()
+	var p_rz := PackedFloat32Array()
+	for raw_p in plateaus:
+		if not (raw_p is Dictionary):
+			continue
+		var pd: Dictionary = raw_p
+		var p_pos: Vector3 = pd.get("pos", pd.get("center", Vector3.ZERO)) as Vector3
+		var prx := maxf(2.0, float(pd.get("rx", pd.get("radius_x", 9.0))))
+		var prz := maxf(2.0, float(pd.get("rz", pd.get("radius_z", 8.5))))
+		p_x.append(p_pos.x)
+		p_z.append(p_pos.z)
+		p_rx.append(prx)
+		p_rz.append(prz)
+	var n_local_plats := p_x.size()
+
+	# 2. Subdivide every path_chain along its Catmull-Rom curve in ~3.2m steps.
+	var parsed_chains: Array[Dictionary] = []
+	var default_w := 11.0
+	for raw_chain in path_chains:
+		if not (raw_chain is Dictionary):
+			continue
+		var chain: Dictionary = raw_chain
+		var chain_w := maxf(3.0, float(chain.get("width", default_w)))
+		var raw_wps: Variant = chain.get("waypoints", [])
+		if not (raw_wps is Array):
+			continue
+		var wp_list: Array = raw_wps
+		var pts: Array[Vector3] = []
+		var wts: Array[float] = []
+		for item in wp_list:
+			if item is Vector3:
+				pts.append(item as Vector3)
+				wts.append(chain_w)
+			elif item is Dictionary:
+				var d: Dictionary = item
+				pts.append(d.get("pos", Vector3.ZERO) as Vector3)
+				wts.append(maxf(3.0, float(d.get("width", chain_w))))
+		var n_pts := pts.size()
+		if n_pts < 2:
+			continue
+
+		var c_pts: Array[Vector3] = []
+		var c_hws := PackedFloat32Array()
+		for i in range(n_pts - 1):
+			var i0 := maxi(0, i - 1)
+			var i1 := i
+			var i2 := i + 1
+			var i3 := mini(n_pts - 1, i + 2)
+			var d_seg := pts[i1].distance_to(pts[i2])
+			var sub := clampi(int(ceil(d_seg / 3.2)), 1, 48)
+			var k_start := 0 if i == 0 else 1
+			for k in range(k_start, sub + 1):
+				var u := float(k) / float(sub)
+				var p := _catmull_rom_vec3(pts[i0], pts[i1], pts[i2], pts[i3], u)
+				var hw := maxf(1.5, lerpf(wts[i1], wts[i2], u) * 0.5)
+				c_pts.append(p)
+				c_hws.append(hw)
+
+		var n_c := c_pts.size()
+		if n_c < 2:
+			continue
+
+		var c_rights: Array[Vector3] = []
+		c_rights.resize(n_c)
+		var prev_fwd := Vector3.FORWARD
+		for r in range(n_c):
+			var r0 := maxi(0, r - 1)
+			var r1 := mini(n_c - 1, r + 1)
+			var tang := c_pts[r1] - c_pts[r0]
+			var fwd_xz := Vector3(tang.x, 0.0, tang.z)
+			if fwd_xz.length_squared() > 0.0001:
+				fwd_xz = fwd_xz.normalized()
+			else:
+				fwd_xz = prev_fwd
+			prev_fwd = fwd_xz
+			var right := fwd_xz.cross(Vector3.UP)
+			if right.length_squared() > 0.0001:
+				right = right.normalized()
+			else:
+				right = Vector3.RIGHT
+			c_rights[r] = right
+
+		var seg_ax := PackedFloat32Array()
+		var seg_az := PackedFloat32Array()
+		var seg_bx := PackedFloat32Array()
+		var seg_bz := PackedFloat32Array()
+		var seg_hw := PackedFloat32Array()
+		var min_x := INF
+		var max_x := -INF
+		var min_z := INF
+		var max_z := -INF
+		var max_hw := 0.0
+		for r in range(n_c - 1):
+			var pa := c_pts[r]
+			var pb := c_pts[r + 1]
+			var hw_m := (c_hws[r] + c_hws[r + 1]) * 0.5
+			seg_ax.append(pa.x)
+			seg_az.append(pa.z)
+			seg_bx.append(pb.x)
+			seg_bz.append(pb.z)
+			seg_hw.append(hw_m)
+			min_x = minf(min_x, minf(pa.x, pb.x))
+			max_x = maxf(max_x, maxf(pa.x, pb.x))
+			min_z = minf(min_z, minf(pa.z, pb.z))
+			max_z = maxf(max_z, maxf(pa.z, pb.z))
+			max_hw = maxf(max_hw, hw_m)
+
+		parsed_chains.append({
+			"pts": c_pts,
+			"hws": c_hws,
+			"rights": c_rights,
+			"seg_ax": seg_ax,
+			"seg_az": seg_az,
+			"seg_bx": seg_bx,
+			"seg_bz": seg_bz,
+			"seg_hw": seg_hw,
+			"min_x": min_x - max_hw - 1.5,
+			"max_x": max_x + max_hw + 1.5,
+			"min_z": min_z - max_hw - 1.5,
+			"max_z": max_z + max_hw + 1.5,
+		})
+
+	var n_chains := parsed_chains.size()
+	if n_chains == 0:
+		return beam_root
+
+	# 3. Extract contiguous valid left/right boundary runs (skipping overlaps, plateaus, chasms).
+	var runs_pts: Array = []
+	var runs_norms: Array = []
+
+	for ci in range(n_chains):
+		var cdict: Dictionary = parsed_chains[ci]
+		var c_pts: Array[Vector3] = cdict["pts"]
+		var c_hws: PackedFloat32Array = cdict["hws"]
+		var c_rights: Array[Vector3] = cdict["rights"]
+		var own_ax: PackedFloat32Array = cdict["seg_ax"]
+		var own_az: PackedFloat32Array = cdict["seg_az"]
+		var own_bx: PackedFloat32Array = cdict["seg_bx"]
+		var own_bz: PackedFloat32Array = cdict["seg_bz"]
+		var own_hw: PackedFloat32Array = cdict["seg_hw"]
+		var n_own_segs := own_ax.size()
+		var n_c := c_pts.size()
+
+		for side_sign in [-1.0, 1.0]:
+			var cur_pts: Array[Vector3] = []
+			var cur_norms: Array[Vector3] = []
+
+			for r in range(n_c):
+				var p := c_pts[r]
+				var right := c_rights[r]
+				var hw := c_hws[r]
+				var out_n := Vector3(right.x * side_sign, 0.0, right.z * side_sign)
+				var bx := p.x + out_n.x * hw
+				var bz := p.z + out_n.z * hw
+
+				# Skip inside Start Plaza / any mountain plateau interior (+0.35m clean rim).
+				var blocked := mountain_data.is_inside_plateau(bx, bz, 0.35)
+				if not blocked and n_local_plats > 0:
+					for pi in range(n_local_plats):
+						var rx := p_rx[pi] + 0.35
+						var rz := p_rz[pi] + 0.35
+						var dx_n := (bx - p_x[pi]) / rx
+						if absf(dx_n) > 1.0:
+							continue
+						var dz_n := (bz - p_z[pi]) / rz
+						if absf(dz_n) > 1.0:
+							continue
+						if dx_n * dx_n + dz_n * dz_n <= 1.0:
+							blocked = true
+							break
+
+				# Skip inside carved chasms (keep jump lips wide open).
+				if not blocked and mountain_data.is_inside_chasm(bx, bz, 1.2):
+					blocked = true
+
+				# Skip if inside ANY other path_chain (keep intersections & branches open).
+				if not blocked:
+					for cj in range(n_chains):
+						if cj == ci:
+							continue
+						var od: Dictionary = parsed_chains[cj]
+						if bx < float(od["min_x"]) or bx > float(od["max_x"]) or bz < float(od["min_z"]) or bz > float(od["max_z"]):
+							continue
+						var o_ax: PackedFloat32Array = od["seg_ax"]
+						var o_az: PackedFloat32Array = od["seg_az"]
+						var o_bx: PackedFloat32Array = od["seg_bx"]
+						var o_bz: PackedFloat32Array = od["seg_bz"]
+						var o_hw: PackedFloat32Array = od["seg_hw"]
+						for si in range(o_ax.size()):
+							var ax := o_ax[si]
+							var az := o_az[si]
+							var abx := o_bx[si] - ax
+							var abz := o_bz[si] - az
+							var ab2 := abx * abx + abz * abz
+							var t_seg := 0.0
+							if ab2 > 0.0001:
+								t_seg = clampf(((bx - ax) * abx + (bz - az) * abz) / ab2, 0.0, 1.0)
+							var ddx := bx - (ax + abx * t_seg)
+							var ddz := bz - (az + abz * t_seg)
+							var lim := o_hw[si] * 0.98
+							if ddx * ddx + ddz * ddz < lim * lim:
+								blocked = true
+								break
+						if blocked:
+							break
+
+				# Skip hairpin self-intersections on the same chain (non-adjacent segments).
+				if not blocked and n_own_segs > 6:
+					for si in range(n_own_segs):
+						if abs(si - r) <= 3:
+							continue
+						var ax := own_ax[si]
+						var az := own_az[si]
+						var abx := own_bx[si] - ax
+						var abz := own_bz[si] - az
+						var ab2 := abx * abx + abz * abz
+						var t_seg := 0.0
+						if ab2 > 0.0001:
+							t_seg = clampf(((bx - ax) * abx + (bz - az) * abz) / ab2, 0.0, 1.0)
+						var ddx := bx - (ax + abx * t_seg)
+						var ddz := bz - (az + abz * t_seg)
+						var lim := own_hw[si] * 0.88
+						if ddx * ddx + ddz * ddz < lim * lim:
+							blocked = true
+							break
+
+				if blocked:
+					if cur_pts.size() >= 2:
+						runs_pts.append(cur_pts)
+						runs_norms.append(cur_norms)
+					cur_pts = []
+					cur_norms = []
+				else:
+					var by := mountain_data.eval_y(bx, bz)
+					var pt := Vector3(bx, by, bz)
+					if not cur_pts.is_empty():
+						var prev_pt := cur_pts[cur_pts.size() - 1]
+						var jump_d := Vector2(pt.x - prev_pt.x, pt.z - prev_pt.z).length()
+						if jump_d > 7.5:
+							if cur_pts.size() >= 2:
+								runs_pts.append(cur_pts)
+								runs_norms.append(cur_norms)
+							cur_pts = []
+							cur_norms = []
+					cur_pts.append(pt)
+					cur_norms.append(out_n)
+
+			if cur_pts.size() >= 2:
+				runs_pts.append(cur_pts)
+				runs_norms.append(cur_norms)
+
+	if runs_pts.is_empty():
+		return beam_root
+
+	# 4. Build bold, chunky 3D glowing boundary light-beams:
+	#    (a) Thick 3D Glowing Core Rail: 0.34m x 0.34m continuous 3D square prism tube at eval_y + 0.52m
+	#    (b) Wide Glowing Ground Curb Strip: 0.72m wide flat glowing band hugging eval_y + 0.08m
+	#    (c) Tall Translucent Force-Field Curtain: eval_y + 0.08m -> eval_y + 1.38m (alpha 0.34 -> 0.06)
+	var st_curtain := SurfaceTool.new()
+	st_curtain.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	var st_core := SurfaceTool.new()
+	st_core.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	var st_curb := SurfaceTool.new()
+	st_curb.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	var core_tint := theme_color.lerp(Color.WHITE, 0.42)
+	var col_bot := Color(theme_color.r, theme_color.g, theme_color.b, 0.34)
+	var col_mid := Color(core_tint.r, core_tint.g, core_tint.b, 0.24)
+	var col_top := Color(theme_color.r, theme_color.g, theme_color.b, 0.06)
+	var col_core := Color(1.0, 1.0, 1.0, 1.0)
+	var col_curb := Color(theme_color.r, theme_color.g, theme_color.b, 0.88)
+
+	var pylon_positions: Array[Vector3] = []
+	var pylon_spacing := 10.0
+
+	var rail_half_w := 0.17 # 0.34m wide
+	var rail_half_h := 0.17 # 0.34m tall
+	var rail_center_y := 0.52
+	var curb_half_w := 0.36 # 0.72m wide
+
+	for ri in range(runs_pts.size()):
+		var pts_run: Array[Vector3] = runs_pts[ri]
+		var norms_run: Array[Vector3] = runs_norms[ri]
+		var count := pts_run.size()
+		if count < 2:
+			continue
+
+		var run_dist := 0.0
+		var next_pylon_d := 0.0
+		for i in range(count):
+			var p := pts_run[i]
+			if i > 0:
+				run_dist += p.distance_to(pts_run[i - 1])
+			if i == 0 or run_dist >= next_pylon_d:
+				pylon_positions.append(p)
+				next_pylon_d = run_dist + pylon_spacing
+			elif i == count - 1 and run_dist - (next_pylon_d - pylon_spacing) >= 4.2:
+				pylon_positions.append(p)
+
+		for i in range(count - 1):
+			var pa := pts_run[i]
+			var pb := pts_run[i + 1]
+			var na := norms_run[i]
+			var nb := norms_run[i + 1]
+
+			# (a) Tall Translucent Force-Field Curtain: eval_y + 0.08m -> eval_y + 0.52m -> eval_y + 1.38m
+			var a0 := Vector3(pa.x, pa.y + 0.08, pa.z)
+			var b0 := Vector3(pb.x, pb.y + 0.08, pb.z)
+			var a1 := Vector3(pa.x, pa.y + 0.52, pa.z)
+			var b1 := Vector3(pb.x, pb.y + 0.52, pb.z)
+			var a2 := Vector3(pa.x, pa.y + 1.38, pa.z)
+			var b2 := Vector3(pb.x, pb.y + 1.38, pb.z)
+
+			# Lower curtain quad
+			st_curtain.set_color(col_bot); st_curtain.add_vertex(a0)
+			st_curtain.set_color(col_bot); st_curtain.add_vertex(b0)
+			st_curtain.set_color(col_mid); st_curtain.add_vertex(a1)
+
+			st_curtain.set_color(col_bot); st_curtain.add_vertex(b0)
+			st_curtain.set_color(col_mid); st_curtain.add_vertex(b1)
+			st_curtain.set_color(col_mid); st_curtain.add_vertex(a1)
+
+			# Upper curtain quad
+			st_curtain.set_color(col_mid); st_curtain.add_vertex(a1)
+			st_curtain.set_color(col_mid); st_curtain.add_vertex(b1)
+			st_curtain.set_color(col_top); st_curtain.add_vertex(a2)
+
+			st_curtain.set_color(col_mid); st_curtain.add_vertex(b1)
+			st_curtain.set_color(col_top); st_curtain.add_vertex(b2)
+			st_curtain.set_color(col_top); st_curtain.add_vertex(a2)
+
+			# (b) Thick 3D Glowing Core Rail: 0.34m x 0.34m 4-sided square prism tube at eval_y + 0.52m
+			var ca := Vector3(pa.x, pa.y + rail_center_y, pa.z)
+			var cb := Vector3(pb.x, pb.y + rail_center_y, pb.z)
+			var a_in_bot := ca - na * rail_half_w - Vector3(0.0, rail_half_h, 0.0)
+			var a_out_bot := ca + na * rail_half_w - Vector3(0.0, rail_half_h, 0.0)
+			var a_out_top := ca + na * rail_half_w + Vector3(0.0, rail_half_h, 0.0)
+			var a_in_top := ca - na * rail_half_w + Vector3(0.0, rail_half_h, 0.0)
+
+			var b_in_bot := cb - nb * rail_half_w - Vector3(0.0, rail_half_h, 0.0)
+			var b_out_bot := cb + nb * rail_half_w - Vector3(0.0, rail_half_h, 0.0)
+			var b_out_top := cb + nb * rail_half_w + Vector3(0.0, rail_half_h, 0.0)
+			var b_in_top := cb - nb * rail_half_w + Vector3(0.0, rail_half_h, 0.0)
+
+			# Top face
+			st_core.set_color(col_core); st_core.add_vertex(a_in_top)
+			st_core.set_color(col_core); st_core.add_vertex(b_in_top)
+			st_core.set_color(col_core); st_core.add_vertex(a_out_top)
+			st_core.set_color(col_core); st_core.add_vertex(b_in_top)
+			st_core.set_color(col_core); st_core.add_vertex(b_out_top)
+			st_core.set_color(col_core); st_core.add_vertex(a_out_top)
+
+			# Bottom face
+			st_core.set_color(col_core); st_core.add_vertex(a_out_bot)
+			st_core.set_color(col_core); st_core.add_vertex(b_out_bot)
+			st_core.set_color(col_core); st_core.add_vertex(a_in_bot)
+			st_core.set_color(col_core); st_core.add_vertex(b_out_bot)
+			st_core.set_color(col_core); st_core.add_vertex(b_in_bot)
+			st_core.set_color(col_core); st_core.add_vertex(a_in_bot)
+
+			# Outer face
+			st_core.set_color(col_core); st_core.add_vertex(a_out_top)
+			st_core.set_color(col_core); st_core.add_vertex(b_out_top)
+			st_core.set_color(col_core); st_core.add_vertex(a_out_bot)
+			st_core.set_color(col_core); st_core.add_vertex(b_out_top)
+			st_core.set_color(col_core); st_core.add_vertex(b_out_bot)
+			st_core.set_color(col_core); st_core.add_vertex(a_out_bot)
+
+			# Inner face
+			st_core.set_color(col_core); st_core.add_vertex(a_in_bot)
+			st_core.set_color(col_core); st_core.add_vertex(b_in_bot)
+			st_core.set_color(col_core); st_core.add_vertex(a_in_top)
+			st_core.set_color(col_core); st_core.add_vertex(b_in_bot)
+			st_core.set_color(col_core); st_core.add_vertex(b_in_top)
+			st_core.set_color(col_core); st_core.add_vertex(a_in_top)
+
+			# End-caps for clean solid tube terminals
+			if i == 0:
+				st_core.set_color(col_core); st_core.add_vertex(a_in_bot)
+				st_core.set_color(col_core); st_core.add_vertex(a_in_top)
+				st_core.set_color(col_core); st_core.add_vertex(a_out_bot)
+				st_core.set_color(col_core); st_core.add_vertex(a_in_top)
+				st_core.set_color(col_core); st_core.add_vertex(a_out_top)
+				st_core.set_color(col_core); st_core.add_vertex(a_out_bot)
+			if i == count - 2:
+				st_core.set_color(col_core); st_core.add_vertex(b_out_bot)
+				st_core.set_color(col_core); st_core.add_vertex(b_out_top)
+				st_core.set_color(col_core); st_core.add_vertex(b_in_bot)
+				st_core.set_color(col_core); st_core.add_vertex(b_out_top)
+				st_core.set_color(col_core); st_core.add_vertex(b_in_top)
+				st_core.set_color(col_core); st_core.add_vertex(b_in_bot)
+
+			# (c) Wide Glowing Ground Curb Strip: 0.72m wide flat glowing band hugging eval_y + 0.08m
+			var ain_x := pa.x - na.x * curb_half_w
+			var ain_z := pa.z - na.z * curb_half_w
+			var aout_x := pa.x + na.x * curb_half_w
+			var aout_z := pa.z + na.z * curb_half_w
+			var bin_x := pb.x - nb.x * curb_half_w
+			var bin_z := pb.z - nb.z * curb_half_w
+			var bout_x := pb.x + nb.x * curb_half_w
+			var bout_z := pb.z + nb.z * curb_half_w
+
+			var ga_in := Vector3(ain_x, mountain_data.eval_y(ain_x, ain_z) + 0.08, ain_z)
+			var ga_out := Vector3(aout_x, mountain_data.eval_y(aout_x, aout_z) + 0.08, aout_z)
+			var gb_in := Vector3(bin_x, mountain_data.eval_y(bin_x, bin_z) + 0.08, bin_z)
+			var gb_out := Vector3(bout_x, mountain_data.eval_y(bout_x, bout_z) + 0.08, bout_z)
+
+			st_curb.set_color(col_curb); st_curb.add_vertex(ga_in)
+			st_curb.set_color(col_curb); st_curb.add_vertex(gb_in)
+			st_curb.set_color(col_curb); st_curb.add_vertex(ga_out)
+
+			st_curb.set_color(col_curb); st_curb.add_vertex(gb_in)
+			st_curb.set_color(col_curb); st_curb.add_vertex(gb_out)
+			st_curb.set_color(col_curb); st_curb.add_vertex(ga_out)
+
+	var curtain_mesh := st_curtain.commit()
+	var curtain_mat := StandardMaterial3D.new()
+	curtain_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	curtain_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	curtain_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	curtain_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	curtain_mat.vertex_color_use_as_albedo = true
+	curtain_mat.albedo_color = Color(1.30, 1.30, 1.30, 1.0)
+	var curtain_mi := MeshInstance3D.new()
+	curtain_mi.name = "BoundaryEnergyCurtain"
+	curtain_mi.mesh = curtain_mesh
+	curtain_mi.material_override = curtain_mat
+	curtain_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	beam_root.add_child(curtain_mi)
+
+	st_core.generate_normals()
+	var core_mesh := st_core.commit()
+	var core_mat := StandardMaterial3D.new()
+	core_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	core_mat.albedo_color = core_tint
+	core_mat.roughness = 0.22
+	core_mat.metallic = 0.12
+	core_mat.emission_enabled = true
+	core_mat.emission = theme_color
+	core_mat.emission_energy_multiplier = 1.45
+	var core_mi := MeshInstance3D.new()
+	core_mi.name = "BoundaryCoreBeam"
+	core_mi.mesh = core_mesh
+	core_mi.material_override = core_mat
+	core_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	beam_root.add_child(core_mi)
+
+	var curb_mesh := st_curb.commit()
+	var curb_mat := StandardMaterial3D.new()
+	curb_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	curb_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	curb_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	curb_mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	curb_mat.vertex_color_use_as_albedo = true
+	curb_mat.albedo_color = Color(1.40, 1.40, 1.40, 1.0)
+	var curb_mi := MeshInstance3D.new()
+	curb_mi.name = "BoundaryGroundCurb"
+	curb_mi.mesh = curb_mesh
+	curb_mi.material_override = curb_mat
+	curb_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	beam_root.add_child(curb_mi)
+
+	# 5. Chunkier glowing boundary pylon posts (MultiMeshInstance3D, every ~10m).
+	#    1.25m tall, 0.24m wide metallic posts topped with a bright 0.32m glowing beacon orb.
+	var n_pylons := pylon_positions.size()
+	if n_pylons > 0:
+		var post_mesh := CylinderMesh.new()
+		post_mesh.top_radius = 0.105
+		post_mesh.bottom_radius = 0.135
+		post_mesh.height = 1.25
+		post_mesh.radial_segments = 10
+		var post_mat := StandardMaterial3D.new()
+		post_mat.albedo_color = Color(0.16, 0.19, 0.24)
+		post_mat.roughness = 0.34
+		post_mat.metallic = 0.78
+		post_mat.emission_enabled = true
+		post_mat.emission = theme_color
+		post_mat.emission_energy_multiplier = 0.45
+
+		var post_mm := MultiMesh.new()
+		post_mm.transform_format = MultiMesh.TRANSFORM_3D
+		post_mm.mesh = post_mesh
+		post_mm.instance_count = n_pylons
+
+		var cap_mesh := SphereMesh.new()
+		cap_mesh.radius = 0.16
+		cap_mesh.height = 0.32
+		cap_mesh.radial_segments = 12
+		cap_mesh.rings = 8
+		var cap_mat := StandardMaterial3D.new()
+		cap_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		cap_mat.albedo_color = Color(core_tint.r * 2.2, core_tint.g * 2.2, core_tint.b * 2.2, 1.0)
+
+		var cap_mm := MultiMesh.new()
+		cap_mm.transform_format = MultiMesh.TRANSFORM_3D
+		cap_mm.mesh = cap_mesh
+		cap_mm.instance_count = n_pylons
+
+		for i in range(n_pylons):
+			var bp := pylon_positions[i]
+			# Grounded cleanly at eval_y - 0.12m -> 1.25m tall post center at eval_y + 0.505m, 0.32m orb at eval_y + 1.24m.
+			post_mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(bp.x, bp.y + 0.505, bp.z)))
+			cap_mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(bp.x, bp.y + 1.24, bp.z)))
+
+		var post_mmi := MultiMeshInstance3D.new()
+		post_mmi.name = "BoundaryPylonPosts"
+		post_mmi.multimesh = post_mm
+		post_mmi.material_override = post_mat
+		post_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		beam_root.add_child(post_mmi)
+
+		var cap_mmi := MultiMeshInstance3D.new()
+		cap_mmi.name = "BoundaryPylonBeacons"
+		cap_mmi.multimesh = cap_mm
+		cap_mmi.material_override = cap_mat
+		cap_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		beam_root.add_child(cap_mmi)
+
+	return beam_root
 
 
 ## Deterministic 2D value noise + multi-octave FBM for organic rock strata & hillsides.

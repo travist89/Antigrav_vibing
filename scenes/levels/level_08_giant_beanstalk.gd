@@ -545,15 +545,22 @@ func _build_level() -> void:
 		cliff3_cfg
 	)
 
+	var spring_pos := Vector3(4.0, 74.15, -301.2)
 	var shroom_vis := PlatformThemeFactory.make_spring_pad_visual(THEME_ID, 2.3)
 	var fairy_spring := MovingPlatformKit.spawn_spring_pad(
 		_hazards_root,
-		Vector3(4.0, 74.15, -301.2),
+		spring_pos,
 		2.3,
 		Vector3(0.0, 17.8, -7.4),
 		shroom_vis,
 		{"name": "FairyShroomSpringPad", "callout": "FAIRY SHROOM LAUNCH!", "cooldown": 0.55}
 	)
+	# Stationary spring pad: disable sync_to_physics so Jolt never snaps SpringPadBody back to (0,0,0) on StartPad!
+	var spring_body := fairy_spring.get_node_or_null("SpringPadBody") as AnimatableBody3D
+	if spring_body != null:
+		spring_body.sync_to_physics = false
+		spring_body.position = spring_pos
+		spring_body.global_position = spring_pos
 	register_moving_platform(fairy_spring)
 	spawn_sign(_course_root, _ground_pos(mountain, -1.8, -299.2), "STEP ON THE FAIRY SHROOM\nTO LEAP TO THE CASTLE GATE!", -20.0)
 
