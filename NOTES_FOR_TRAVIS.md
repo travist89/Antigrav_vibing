@@ -1,6 +1,23 @@
 # Notes for Travis — Project Status & Handoff
 
-## Latest Status Update (Dec 28 — 3D World Rebuild, Inside the Internet & Next Priorities)
+## Latest Status Update (Dec 31 — 30-Obstacle Expansion Kit, Thick Boundary Light-Beams, Exact OOB Death & Wave 1)
+
+### What Landed on `main`
+- **30-Obstacle Expansion Kit (`obstacle_expansion_a..f.gd` + `obstacle_expansion_kit.gd`):** 30 brand-new Jolt-safe physics-comedy obstacles + Low-Gravity & True Ice physics modifiers (Wipeout Sweeper Bars, Swinging Bells/Wrecking Balls, Rolling Boulder Chutes, Crosswind Gust Zones, Ballistic Catapults, Interlocking Spinning Gears, 3rd-Leg Ziplines, Clearer Fall Guys Door Dash Gates, Bouncy Mushroom/Cloud Chains, Tilting Domino Planks, Takeshi's Castle Stepping Stones, Updraft Tornado Vortices, Mousetrap Flippers, 360° Tilt Arenas, Sweeping Lasers, Overhead Crushers, Spring-Loaded Boxing Gloves, Giant Hamster Wheels, Pop-Up Pillar Grids, Magnetic Repulsor Pillars, Swinging Rope Bridges, Giant Steamrollers, Buzzsaw Pendulums, Seesaw Catapults, Sliding Wall-Crushers, Rotating Multi-Arm Bridge Spokes, Proximity Blast Mines, Bumper Slaloms, Moving Laser Walls, & Giant Tipping Splash Buckets).
+- **Thick 3D Path Boundary Light-Beams + Strict Entire-Body Ground-Touch OOB Death (`world_terrain_builder.gd`, `sculpted_level_base.gd`):** Chunky glowing 3D energy rail + ground curb + force-field curtain + pylons tracing exact playable bounds; touching ground outside the beams with your **entire body** kills you (`0.16s` debounce), while airborne jumps/swings or having 1 foot inside stays legal.
+- **Universal Frame-0 Sky-Spawn Fix (`sculpted_level_base.gd`):** `_sync_all_jolt_body_transforms()` teleports all `AnimatableBody3D` obstacles cleanly before frame 0.
+- **Beanstalk StartPad Fix & Wave 1 Maps Overhauled:** Removed stray StartPad mushroom cap on Beanstalk; rebuilt **Grassy Knoll**, **Great Wall**, **Snowy Mountain**, and focused **Tokyo Escalator** with unique 3D path silhouettes and restored themed Biters.
+
+### Important Next-Pass Note — Redo Pass Across All Maps (Except Egypt & Death River)
+- **ALL campaign maps EXCEPT Egypt 30s Speedrun and Death River need a dedicated redo/polish pass** using this new locked structure & difficulty progression plan:
+  - **3–4 focused obstacle types per level** (2–3 brand-new debut toys + 1–2 returning favorites, spaced cleanly for Young → Adult → Old difficulty progression — zero kitchen-sink clutter).
+  - **Unique 3D path silhouette** per world (no two maps sharing the same ramp/switchback layout).
+  - **Thick glowing Boundary Light-Beams + verified entire-body OOB ground death** + **restored themed Biters** + **1 rare hard `+1 Life`** per map.
+  - Remaining Old worlds (**Mount Olympus**, **Mars Olympus Mons**, **Volcano Caldera**, **Cosmic Valhalla**, **Mustard Heaven**) plus alignment passes on earlier maps will all follow this structure.
+
+---
+
+## Previous Status Update (Dec 28 — 3D World Rebuild, Inside the Internet & Next Priorities)
 
 ### What Landed on `main` Today
 - **PR #44 (`099ab2e`) — 3D World Rebuild Engine, High-Fidelity Pilots & 360° Death River:**

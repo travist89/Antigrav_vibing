@@ -30,6 +30,7 @@ const GROUND_MIST_SEA_SHADER := preload("res://scenes/scenery/ground_mist_sea.gd
 @export var ground_friction: float = 0.88
 @export var enable_off_path_death: bool = true
 @export var fall_below_path_margin: float = 16.0
+@export var oob_ground_debounce: float = 0.16
 @export var off_path_death_reason: String = "TUMBLED INTO THE ABYSS! BACK TO THE DUAT!"
 
 var _player_node: Node3D = null
@@ -63,6 +64,7 @@ var _summit_pos: Vector3 = Vector3(0.0, 120.0, -360.0)
 var _summit_emitted: bool = false
 var _off_path_emitted: bool = false
 var _off_path_grace: float = 0.65
+var _oob_ground_timer: float = 0.0
 
 
 func _ready() -> void:
@@ -73,6 +75,34 @@ func _ready() -> void:
 		if cand is Node3D:
 			_player_node = cand as Node3D
 	_build_level()
+	_sync_all_jolt_body_transforms()
+
+
+func _sync_all_jolt_body_transforms() -> void:
+	## Prevents Jolt Physics frame-0 kinematic sweep sky-launches (500 m/s from origin)
+	## whenever obstacles/platforms call add_child() before setup() positions them.
+	var stack: Array[Node] = [self]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is Node3D:
+			(n as Node3D).force_update_transform()
+		if n is AnimatableBody3D:
+			var ab := n as AnimatableBody3D
+			var rid := ab.get_rid()
+			if rid.is_valid():
+				var xf := ab.global_transform
+				PhysicsServer3D.body_set_mode(rid, PhysicsServer3D.BODY_MODE_STATIC)
+				PhysicsServer3D.body_set_state(rid, PhysicsServer3D.BODY_STATE_TRANSFORM, xf)
+				PhysicsServer3D.body_set_mode(rid, PhysicsServer3D.BODY_MODE_KINEMATIC)
+				PhysicsServer3D.body_set_state(rid, PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY, Vector3.ZERO)
+				PhysicsServer3D.body_set_state(rid, PhysicsServer3D.BODY_STATE_ANGULAR_VELOCITY, Vector3.ZERO)
+		elif n is StaticBody3D:
+			var sb := n as StaticBody3D
+			var rid := sb.get_rid()
+			if rid.is_valid():
+				PhysicsServer3D.body_set_state(rid, PhysicsServer3D.BODY_STATE_TRANSFORM, sb.global_transform)
+		for c in n.get_children():
+			stack.append(c)
 
 
 func _ensure_containers() -> void:
@@ -184,6 +214,7 @@ func reset_course_state(preserve_visited_mascots: bool = false) -> void:
 	_summit_emitted = false
 	_off_path_emitted = false
 	_off_path_grace = 0.65
+	_oob_ground_timer = 0.0
 
 	if is_instance_valid(_hazards_root):
 		for child in _hazards_root.get_children():
@@ -423,6 +454,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if _player_node.has_method("get_player_state") and int(_player_node.get_player_state()) != 0:
 		_off_path_emitted = false
+		_oob_ground_timer = 0.0
 		return
 	if _off_path_emitted or _summit_emitted:
 		return
@@ -448,24 +480,95 @@ func _physics_process(delta: float) -> void:
 			_trigger_off_path_death()
 			return
 
-	# 3. Safe zones, moving platforms, and grab points protect the player from relative-drop checks.
+	# 3. Strict Entire-Body Ground-Touch Out-of-Bounds Death
+	#    (flying/swinging/ziplining over bounds or keeping ANY body part inside bounds is 100% legal!).
+	if _mountain_data != null and _mountain_data.has_method("is_point_inside_bounds"):
+		var is_airborne := (torso is RigidBody3D and absf((torso as RigidBody3D).linear_velocity.y) > 6.5)
+		if is_airborne:
+			_oob_ground_timer = 0.0
+		else:
+			var parts := _get_active_player_body_parts()
+			var all_parts_oob := not parts.is_empty()
+			var any_part_touching_ground := false
+			for part in parts:
+				var pp := part.global_position
+				if not pp.is_finite():
+					all_parts_oob = false
+					break
+				if bool(_mountain_data.call("is_point_inside_bounds", pp.x, pp.z, 0.25)) or _is_xz_inside_safe_platform_or_zone(pp):
+					all_parts_oob = false
+					break
+				var gy := float(_mountain_data.call("eval_y", pp.x, pp.z))
+				if pp.y <= gy + 1.05:
+					any_part_touching_ground = true
+			if all_parts_oob and any_part_touching_ground:
+				_oob_ground_timer += delta
+				if _oob_ground_timer >= oob_ground_debounce:
+					_trigger_off_path_death("OUT OF BOUNDS! STAY INSIDE THE LIGHT BEAMS!")
+					return
+			else:
+				_oob_ground_timer = 0.0
+
+	# 4. Safe zones, moving platforms, and grab points protect the player from relative-drop checks.
 	if _is_point_protected(p):
 		return
 
-	# 4. Relative drop check: only kills if player has fallen > fall_below_path_margin (16m)
+	# 5. Relative drop check: only kills if player has fallen > fall_below_path_margin (16m)
 	#    below the nearest registered waypoint or terrace!
 	var nearest_y := _nearest_anchor_y(p)
 	if nearest_y > -9999.0 and p.y < nearest_y - fall_below_path_margin:
 		_trigger_off_path_death()
 
 
+func _get_active_player_body_parts() -> Array[Node3D]:
+	var parts: Array[Node3D] = []
+	if _player_node == null or not is_instance_valid(_player_node):
+		return parts
+	var torso := _player_node.get_node_or_null("Torso") as Node3D
+	if is_instance_valid(torso):
+		parts.append(torso)
+	for leg_name in ["GiantThigh", "BrokenShin", "GiantFoot"]:
+		var part := _player_node.get_node_or_null(leg_name) as Node3D
+		if is_instance_valid(part) and part.is_visible_in_tree():
+			parts.append(part)
+	return parts
+
+
+func _is_on_any_moving_platform(p: Vector3) -> bool:
+	for plat in _moving_platforms:
+		if is_instance_valid(plat) and plat.has_method("is_point_safe") and bool(plat.call("is_point_safe", p)):
+			return true
+	return false
+
+
+func _is_xz_inside_safe_platform_or_zone(p: Vector3) -> bool:
+	# Honor any terraces registered directly on the level (e.g. cliff/custom decks) with +0.25m margin.
+	for ter in _registered_terraces:
+		var c: Vector3 = ter["center"]
+		var rx := maxf(0.5, float(ter["radius_x"]) + 0.25)
+		var rz := maxf(0.5, float(ter["radius_z"]) + 0.25)
+		var dx_n := (p.x - c.x) / rx
+		if absf(dx_n) > 1.0:
+			continue
+		var dz_n := (p.z - c.z) / rz
+		if absf(dz_n) > 1.0:
+			continue
+		if dx_n * dx_n + dz_n * dz_n <= 1.0:
+			return true
+	if _is_on_any_moving_platform(p):
+		return true
+	for box in _safe_zone_boxes:
+		if box.has_point(p):
+			return true
+	return false
+
+
 func _is_point_protected(p: Vector3) -> bool:
 	for box in _safe_zone_boxes:
 		if box.has_point(p):
 			return true
-	for plat in _moving_platforms:
-		if is_instance_valid(plat) and plat.has_method("is_point_safe") and bool(plat.call("is_point_safe", p)):
-			return true
+	if _is_on_any_moving_platform(p):
+		return true
 	for gp in _grab_points:
 		if not is_instance_valid(gp):
 			continue
@@ -498,11 +601,36 @@ func _nearest_anchor_y(p: Vector3) -> float:
 	return best_y
 
 
-func _trigger_off_path_death() -> void:
+func _trigger_off_path_death(custom_reason: String = "") -> void:
 	if _off_path_emitted:
 		return
 	_off_path_emitted = true
-	player_left_main_path.emit(off_path_death_reason)
+	player_left_main_path.emit(off_path_death_reason if custom_reason.is_empty() else custom_reason)
+
+
+func _resolve_beam_theme_color(cfg: Dictionary) -> Color:
+	if cfg.has("beam_color") and cfg["beam_color"] is Color:
+		return cfg["beam_color"] as Color
+	var lvl_id := str(get_level_info().get("id", name)).to_lower()
+	if lvl_id.contains("beanstalk") or lvl_id.contains("knoll") or lvl_id.contains("grassy"):
+		return Color(0.42, 0.96, 0.50) # Emerald-gold
+	if lvl_id.contains("san_francisco") or lvl_id.contains("francisco"):
+		return Color(1.0, 0.74, 0.24) # Warm amber-gold
+	if lvl_id.contains("tokyo") or lvl_id.contains("escalator") or lvl_id.contains("internet") or lvl_id.contains("cyber"):
+		return Color(0.20, 0.94, 1.0) # Electric cyan
+	if lvl_id.contains("great_wall") or lvl_id.contains("wall"):
+		return Color(1.0, 0.44, 0.22) # Crimson-gold
+	if lvl_id.contains("snowy") or lvl_id.contains("glacier") or lvl_id.contains("ice"):
+		return Color(0.44, 0.96, 1.0) # Icy aurora-cyan
+	if lvl_id.contains("volcano") or lvl_id.contains("caldera"):
+		return Color(1.0, 0.58, 0.14) # Molten gold
+	if lvl_id.contains("mustard") or lvl_id.contains("heaven") or lvl_id.contains("valhalla") or lvl_id.contains("cosmic"):
+		return Color(1.0, 0.88, 0.34) # Heavenly gold
+	if lvl_id.contains("mars"):
+		return Color(1.0, 0.62, 0.24) # Martian amber-gold
+	if lvl_id.contains("olympus"):
+		return Color(0.96, 0.86, 0.38) # Olympian gold
+	return Color(0.28, 0.96, 1.0)
 
 
 # --- Terrain & Built-In Plaza Builders ---
@@ -536,6 +664,9 @@ func build_full_mountain(
 			Vector3(p_pos.x - prx - 2.0, p_pos.y - 4.0, p_pos.z - prz - 2.0),
 			Vector3((prx + 2.0) * 2.0, 14.0, (prz + 2.0) * 2.0)
 		))
+	if data != null and not bool(merged.get("disable_boundary_beams", false)):
+		var beam_color := _resolve_beam_theme_color(merged)
+		WorldTerrainBuilder.build_path_boundary_beams(_course_root, data, path_chains, plateaus, beam_color)
 	return _mountain_data
 
 
